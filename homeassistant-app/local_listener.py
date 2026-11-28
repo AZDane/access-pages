@@ -276,7 +276,8 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
                     return
                 self.send_response(response.status)
                 for name, value in response_headers:
-                    self.send_header(name, value)
+                    # Keep the sink safe even if header parsing or validation changes.
+                    self.send_header(name, value.replace("\r", "").replace("\n", ""))
                 self.send_header("Content-Length", str(len(payload)))
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Connection", "close")

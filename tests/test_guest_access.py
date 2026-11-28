@@ -167,6 +167,22 @@ class GuestAccessSecurityTests(unittest.TestCase):
         handler.send_response.assert_not_called()
         handler.send_header.assert_not_called()
 
+    def test_local_listener_forwards_safe_response_headers(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        response = Mock(status=200)
+        response.read.return_value = b'ok'
+        response.getheader.side_effect = lambda name: 'text/plain' if name == 'Content-Type' else None
+        with (patch.object(listener, 'local_dns_allowed', return_value=True),
+              patch.object(listener, '_routes', return_value={'page-a': '127.77.0.2'}),
+              patch.object(listener, 'HTTPConnection') as upstream):
+            upstream.return_value.getresponse.return_value = response
+            handler._proxy('GET')
+        handler._deny.assert_not_called()
+        handler.send_response.assert_called_once_with(200)
+        self.assertIn(('Content-Type', 'text/plain'),
+                      [call.args for call in handler.send_header.call_args_list])
+
     def test_local_listener_rechecks_dns_and_certificate_after_body_read(self):
         listener = self._local_listener()
         for expired in (False, True):
