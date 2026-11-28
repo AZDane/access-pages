@@ -29,14 +29,14 @@ class ReviewAlertTests(unittest.TestCase):
 
     def test_hardened_and_both_backport_reviews_are_included_without_renewal(self):
         entries = hardened_reviews(Path('packaging'))
-        self.assertEqual(len(entries), 30)
+        self.assertEqual(len(entries), 26)
         self.assertEqual({e['id'] for e in entries if e['type'] == 'hardened-runtime'},
                          REVIEWED_CVES)
-        self.assertEqual({e['review_due'] for e in entries}, {'2026-11-26'})
-        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 5)
-        planned = alerts({'dispositions': entries}, date(2026, 11, 26))
-        self.assertEqual(len(planned), 1)
-        body = next(iter(planned.values()))['body']
+        self.assertEqual({e['review_due'] for e in entries}, {'2026-11-26', '2026-12-05'})
+        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 4)
+        planned = alerts({'dispositions': entries}, date(2026, 11, 28))
+        self.assertEqual(len(planned), 2)
+        body = '\n'.join(item['body'] for item in planned.values())
         self.assertIn('expired', body)
         for entry in entries:
             self.assertIn(entry['id'], body)

@@ -10,6 +10,7 @@ import unittest
 from security import runtime_backports as backports
 DIRECTORY = Path(__file__).resolve().parents[1] / 'packaging/minimal/patches'
 NOW = datetime(2026, 11, 19, 12, tzinfo=timezone.utc)
+HARDENED_NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
 
 
 class RuntimeBackportTests(unittest.TestCase):
@@ -28,14 +29,14 @@ class RuntimeBackportTests(unittest.TestCase):
 
     def test_review_expiry_is_exclusive_and_cannot_be_silently_extended(self):
         manifest = json.loads((DIRECTORY / 'manifest.json').read_text())
-        backports.validate_manifest(manifest, NOW)
-        for when in (datetime(2026, 11, 18, tzinfo=timezone.utc),
-                     datetime(2026, 11, 26, tzinfo=timezone.utc)):
+        backports.validate_manifest(manifest, HARDENED_NOW)
+        for when in (datetime(2026, 11, 27, tzinfo=timezone.utc),
+                     datetime(2026, 12, 5, tzinfo=timezone.utc)):
             with self.assertRaises(ValueError):
                 backports.validate_manifest(manifest, when)
         manifest['review_before'] = '2026-12-26T00:00:00+00:00'
         with self.assertRaises(ValueError):
-            backports.validate_manifest(manifest, NOW)
+            backports.validate_manifest(manifest, HARDENED_NOW)
 
     def test_standalone_manifest_cannot_replace_hardened_base_or_paths(self):
         manifest = json.loads((DIRECTORY.parents[1] / 'standalone/manifest.json').read_text())
@@ -100,15 +101,15 @@ class RuntimeBackportTests(unittest.TestCase):
                              patch_sha256=backports.digest(patch))
             manifest_path = patch_dir / 'manifest.json'
             manifest_path.write_text(json.dumps(manifest))
-            targets[1].write_bytes(b'vendor drift\n')
+            targets[0].write_bytes(b'vendor drift\n')
             with self.assertRaises(ValueError):
-                backports.prepare(root, patch_dir, NOW)
-            self.assertEqual(targets[0].read_bytes(), b'old = True\n')
-            targets[1].write_bytes(b'old = True\n')
+                backports.prepare(root, patch_dir, HARDENED_NOW)
+            self.assertEqual(targets[0].read_bytes(), b'vendor drift\n')
+            targets[0].write_bytes(b'old = True\n')
             cache = targets[0].parent / '__pycache__' / (targets[0].stem + '.cpython-315.pyc')
             cache.parent.mkdir()
             cache.write_bytes(b'stale bytecode')
-            backports.prepare(root, patch_dir, NOW)
+            backports.prepare(root, patch_dir, HARDENED_NOW)
             self.assertFalse(cache.exists())
             self.assertTrue(all(target.read_bytes() == b'new = True\n' for target in targets))
             retained = json.loads((root / 'usr/share/access-pages/runtime-backports.json').read_text())

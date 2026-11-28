@@ -20,9 +20,11 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.evidence = self.root / 'evidence'
         self.evidence.mkdir()
-        self.now = datetime(2026, 11, 19, 12, tzinfo=timezone.utc)
         self.image = 'sha256:' + 'a' * 64
         self.policy = json.loads(Path('packaging/minimal/applicability.json').read_text())
+        self.now = datetime.fromisoformat(self.policy['reviewed_at']) + timedelta(hours=12)
+        self.policy['decisions'] = {cve: {'disposition': 'unreachable', 'reason': 'fixture'}
+                                    for cve in REVIEWED_CVES}
         for name in self.policy['controls_sha256']:
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -76,8 +78,8 @@ class ApplicabilityDecisionTests(unittest.TestCase):
 
     def test_expiry_is_exclusive_and_cannot_exceed_seven_days(self):
         with self.assertRaises(ValueError):
-            self.check(now=datetime(2026, 11, 26, tzinfo=timezone.utc))
-        self.policy['review_before'] = '2026-12-01T00:00:00+00:00'
+            self.check(now=datetime.fromisoformat(self.policy['review_before']))
+        self.policy['review_before'] = (self.now + timedelta(days=30)).isoformat()
         self.save()
         with self.assertRaises(ValueError):
             self.check()
@@ -143,7 +145,8 @@ class ApplicabilityDecisionTests(unittest.TestCase):
 
     def test_glibc_aliases_internal_entrypoints_and_loaded_forms_require_review(self):
         for symbol in ('__isoc23_vswscanf', '__nldbl_vfwscanf', 'rpmatch', 'advance',
-                       'step', '__re_compile_pattern', 're_search_2', 'regexec'):
+                       'step', '__re_compile_pattern', 're_search_2', 'regexec',
+                       'glob', 'glob64', 'globfree', 'iconv', 'iconv_open'):
             with self.subTest(symbol=symbol), self.assertRaises(ValueError):
                 verify_glibc_consumers([{'path': '/new/consumer', 'needed': [],
                                         'undefined': [symbol]}])
@@ -152,6 +155,16 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_glibc_consumers([{'path': '/new/consumer', 'undefined': [],
                                     'needed': ['libform.so.6']}])
+
+    def test_unreferenced_cpp_iconv_import_must_stay_unreferenced(self):
+        cpp = {'path': '/usr/lib/libstdc++.so.6.0.36', 'undefined':
+               ['iconv', 'iconv_open', 'iconv_close'], 'needed': []}
+        mpdec = {'path': '/usr/lib/libmpdec++.so.4.0.1', 'undefined': [],
+                 'needed': ['libstdc++.so.6']}
+        verify_glibc_consumers([cpp, mpdec])
+        with self.assertRaises(ValueError):
+            verify_glibc_consumers([cpp, mpdec, {'path': '/new/consumer',
+                                   'undefined': [], 'needed': ['libmpdec++.so.4']}])
 
 
 class QurlApplicabilityTests(unittest.TestCase):

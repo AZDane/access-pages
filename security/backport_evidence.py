@@ -14,9 +14,10 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 PATCHED_IDS = {
-    'amd64': {'CGA-8fcw-58f5-fpfm': 'CVE-2026-103995', 'CGA-m8px-jh69-pj3g': 'CVE-2026-115559'},
-    'arm64': {'CGA-2qh6-r99g-mcx2': 'CVE-2026-103995', 'CGA-6xgj-68hx-crr2': 'CVE-2026-115559'},
+    'amd64': {'CGA-m8px-jh69-pj3g': 'CVE-2026-115559'},
+    'arm64': {'CGA-6xgj-68hx-crr2': 'CVE-2026-115559'},
 }
+VENDOR_FIXED_HTTP_SHA256 = 'a7cbea0d057eb87747c590e88cbf8a24e2e35ca3bc26b99b69f21c91a0f1c857'
 
 
 def verify(inventory, image_id, architecture, runtime_directory, publisher, now=None):
@@ -44,6 +45,9 @@ def verify(inventory, image_id, architecture, runtime_directory, publisher, now=
         raise ValueError('Runtime probe changed since validation')
     if validate_runtime(observations, architecture):
         raise ValueError('Runtime backport regression failed')
+    if (inventory['files']['/usr/lib/python3.15/http/client.py'] != VENDOR_FIXED_HTTP_SHA256
+            or observations['library_sha256']['http.client'] != VENDOR_FIXED_HTTP_SHA256):
+        raise ValueError('Vendor HTTP fix missing or changed')
     modules = {'CVE-2026-103995': 'http.client', 'CVE-2026-115559': 'imaplib'}
     for patch in manifest['patches']:
         patch_file = ROOT / 'packaging/minimal/patches' / patch['patch_file']

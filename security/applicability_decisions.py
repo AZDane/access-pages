@@ -19,9 +19,8 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWED_CVES = {
-    'CVE-2026-100290', 'CVE-2026-115819',
-    'CVE-2026-107496', 'CVE-2026-115791', 'CVE-2026-119586',
-    'CVE-2026-124249', 'CVE-2026-124317', 'CVE-2026-128241',
+    'CVE-2026-107496', 'CVE-2026-119586',
+    'CVE-2026-121758', 'CVE-2026-124024', 'CVE-2026-126765',
     'CVE-2026-16052', 'CVE-2026-19552', 'CVE-2026-88822',
     'CVE-2026-88823', 'CVE-2026-95691', 'CVE-2026-95692',
     'CVE-2026-35190', 'CVE-2026-84786', 'CVE-2026-95690',
@@ -44,6 +43,13 @@ def verify_glibc_consumers(native):
     # The source review also follows internal rpmatch/legacy regexp callers.
     # The complete native inventory is separately pinned, including providers.
     regex = re.compile(r'(regcomp|regexec|re_compile|re_search|re_match|re_comp|re_exec)')
+    needed_by = {}
+    for entry in native:
+        for library in entry['needed']:
+            needed_by.setdefault(library, set()).add(entry['path'])
+    if needed_by.get('libmpdec++.so.4') or needed_by.get('libstdc++.so.6', set()) - {
+            '/usr/lib/libmpdec++.so.4.0.1'}:
+        raise ValueError('C++ iconv dependency closure changed')
     for entry in native:
         if any('wscanf' in symbol for symbol in entry['undefined']):
             raise ValueError('Wide scanf consumer requires reassessment')
@@ -54,6 +60,13 @@ def verify_glibc_consumers(native):
                     raise ValueError('glibc regex consumer requires reassessment')
         if any('libform' in library for library in entry['needed']):
             raise ValueError('Loaded form library requires reassessment')
+        symbols = set(entry['undefined'])
+        if symbols & {'glob', 'glob64', 'globfree', 'globfree64'}:
+            raise ValueError('glibc glob consumer requires reassessment')
+        iconv = symbols & {'iconv', 'iconv_open', 'iconv_close', 'iconv_open_into'}
+        if iconv and (entry['path'] != '/usr/lib/libstdc++.so.6.0.36'
+                      or iconv != {'iconv', 'iconv_open', 'iconv_close'}):
+            raise ValueError('glibc iconv consumer requires reassessment')
 
 
 def verify_qurl(report, runtime, policy, advisories):

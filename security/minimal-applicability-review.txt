@@ -1,5 +1,70 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+Production runtime maintenance reassessment — 2026-11-28 UTC
+
+This section supersedes the 2026-11-19 runtime inventory and dispositions below;
+the historical text is retained to show why prior decisions changed. The new
+official Chainguard Python index is
+sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f;
+amd64 manifest sha256:ab63e38ce442f2b46aba7f1a786c2cf7e0f4da3cebe36c720bb9518bc6e19fd7
+and arm64 manifest sha256:1f35cc22df729f680708718d926d107ee412c63a52e6b489913a9ce40f595b9f.
+The official package inventories have 30 packages each. The new Python package
+is 3.15.2_git20261127-r0, glibc is 2.44-r30 and Expat is 2.11.0-r0. These
+are publisher-built packages; no library was transplanted from another image.
+
+Fresh OSV queries against each exact architecture inventory return 52 matching
+Chainguard records and 20 unique CVEs per architecture. Current publisher JSON
+was fetched for all 104 architecture-specific records. For the new base,
+CVE-2026-103995 is vendor-fixed in the installed Python (publisher fixed event
+3.15.2_git20261120-r0; installed 20261127-r0), and both installed and executed
+http.client.py hash to a7cbea0d057eb87747c590e88cbf8a24e2e35ca3bc26b99b69f21c91a0f1c857.
+The full 15-check HTTP/IMAP defect probe and pinned upstream Python security
+suite passed locally on the amd64 candidate (396 tests, 5 skips). The hardened
+HTTP backport is removed; the IMAP backport remains because the current vendor
+imaplib.py is still the reviewed vulnerable input hash. Standalone Alpine's
+official 3.15.2-alpine index remains unchanged and still needs all three
+existing standalone patches.
+
+Publisher fixed events and current inventory also retire six earlier bounded
+decisions: glibc CVE-2026-100290 and CVE-2026-115819 (fixed at 2.44-r20),
+Python CVE-2026-115791 and CVE-2026-124249 (fixed at
+3.15.2_git20261113-r0), and Expat CVE-2026-124317 and CVE-2026-128241
+(fixed at 2.11.0-r0). The old HTTP, archive-CLI and CookieJar watch records
+disappeared from the new matching OSV feed. Their removal follows the
+publisher fixed events and version checks above, not an assumed clean scan.
+All 52 currently matching IDs per architecture are watched; any disappearance
+requires another review. Raw scanner findings remain unfiltered.
+
+Three newly reported glibc CVEs remain unfixed and receive new bounded
+application-path assessments, not a vendor-fixed label:
+
+* CVE-2026-121758 is an ISO-2022-CN-EXT to UTF-8 iconv decoder overread when
+  the caller controls both input and selected source encoding. The application
+  neither selects that encoding nor calls iconv. Only libstdc++ imports iconv
+  symbols in the exact native inventory. Its sole DT_NEEDED consumer is
+  libmpdec++, which has no DT_NEEDED consumer in the image. Python _decimal
+  uses the separate C libmpdec library. The pinned source inventory excludes
+  ctypes/cffi and arbitrary native loading.
+* CVE-2026-124024 is an IBM1390/IBM1399 iconv encoder overread on UCS-4 input,
+  requiring caller-controlled encoding and carefully placed input bytes. The
+  same iconv call-path exclusion applies.
+* CVE-2026-126765 is a double free in libc glob after a narrowly timed
+  allocation failure while prefixing matches. No inventoried ELF imports
+  glob/glob64/globfree; the application's pathlib glob calls use Python's
+  scandir implementation and do not call libc glob. The source review found
+  no native bridge. The gate rejects newly imported glob or iconv consumers
+  and changes to the dormant C++ dependency closure.
+
+The glibc source advisories are:
+https://sourceware.org/pipermail/libc-alpha/2026-November/182214.html
+https://sourceware.org/pipermail/libc-alpha/2026-November/182215.html
+https://sourceware.org/pipermail/libc-alpha/2026-November/182262.html
+
+These exclusions apply to the exact shipped application and installed native
+inventory, not arbitrary Python code or hostile replacement of native modules.
+The three vulnerable glibc routines remain present. Native arm64 CI evidence
+and full image-bound scan/publisher gate results are required before promotion.
+
 Scope and adoption
 
 These are proposed, owner-controlled application applicability assessments, not
