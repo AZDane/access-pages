@@ -146,7 +146,8 @@ class ApplicabilityDecisionTests(unittest.TestCase):
     def test_glibc_aliases_internal_entrypoints_and_loaded_forms_require_review(self):
         for symbol in ('__isoc23_vswscanf', '__nldbl_vfwscanf', 'rpmatch', 'advance',
                        'step', '__re_compile_pattern', 're_search_2', 'regexec',
-                       'glob', 'glob64', 'globfree', 'iconv', 'iconv_open'):
+                       'glob', 'glob64', 'globfree', '__glob64', '__globfree',
+                       'iconv', 'iconv_open'):
             with self.subTest(symbol=symbol), self.assertRaises(ValueError):
                 verify_glibc_consumers([{'path': '/new/consumer', 'needed': [],
                                         'undefined': [symbol]}])

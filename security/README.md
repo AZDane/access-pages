@@ -29,7 +29,8 @@ base in a local-only test image. Its 15 defect probes and pinned upstream suite
 passed under QEMU (396 tests, 5 skips); a cached amd64 standalone image passed
 the same tests. This test-only replay does not satisfy the native production
 package gate. The standalone assessment expiry remains unchanged pending owner
-review and subsequent native CI.
+review and subsequent native CI. See `standalone-review-2026-11-28.md` for the
+image identities, hashes, procedure and limits.
 
 ## Hardened release candidate (2026-11-19)
 

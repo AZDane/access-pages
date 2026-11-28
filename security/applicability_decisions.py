@@ -61,7 +61,8 @@ def verify_glibc_consumers(native):
         if any('libform' in library for library in entry['needed']):
             raise ValueError('Loaded form library requires reassessment')
         symbols = set(entry['undefined'])
-        if symbols & {'glob', 'glob64', 'globfree', 'globfree64'}:
+        if symbols & {'glob', 'glob64', 'globfree', 'globfree64',
+                      '__glob', '__glob64', '__globfree', '__globfree64'}:
             raise ValueError('glibc glob consumer requires reassessment')
         iconv = symbols & {'iconv', 'iconv_open', 'iconv_close', 'iconv_open_into'}
         if iconv and (entry['path'] != '/usr/lib/libstdc++.so.6.0.36'
