@@ -34,6 +34,18 @@ disappeared from the new matching OSV feed. Their removal follows the
 publisher fixed events and version checks above, not an assumed clean scan.
 All 52 currently matching IDs per architecture are watched; any disappearance
 requires another review. Raw scanner findings remain unfiltered.
+Compared with the last successful main native run 45106203483, each new base
+loses 13 matching IDs (the six fixed CVEs above and vendor-fixed HTTP), gains
+nine IDs for the three new glibc CVEs, and retains 43. Of the retained records,
+27 full publisher JSON records changed: all 27 changed status from detection to
+pending_upstream_fix; six also gained CVSS v3 scores and references for the
+already-reviewed OpenSSL QUIC/CMS findings CVE-2026-107494 and
+CVE-2026-121482; three gained references for DANE finding CVE-2026-84786.
+The current records keep the same CVE scope and affected components for the
+retained cases. No changed record claims a vendor fix. The current publisher
+records are pinned by exact whole-record hashes; the removed records are not
+silently omitted from the rationale. Current official Go advisories and all
+nine qURL findings per architecture still match the exact existing review.
 
 Three newly reported glibc CVEs remain unfixed and receive new bounded
 application-path assessments, not a vendor-fixed label:
@@ -62,8 +74,32 @@ https://sourceware.org/pipermail/libc-alpha/2026-November/182262.html
 
 These exclusions apply to the exact shipped application and installed native
 inventory, not arbitrary Python code or hostile replacement of native modules.
-The three vulnerable glibc routines remain present. Native arm64 CI evidence
-and full image-bound scan/publisher gate results are required before promotion.
+The three vulnerable glibc routines remain present. Native candidate artifacts
+from PR #109 run 46192640498 bind all observations to amd64 image
+sha256:7b1d2a3bb1d47d56e5f2e50ee17476322dcc989f2027cac907861ef861a5fb3d
+and arm64 image
+sha256:ba38dc053538cacb74d9e92ad3dfe35f9fc015e12408980b77bfb55cdb170868.
+Both passed all 15 HTTP/IMAP defect probes and the pinned upstream suite
+(396 tests, 5 skips each). The arm64 packaged runtime checks passed. The amd64
+packaged run passed 596 unit tests and demonstrated enforced AppArmor denial of
+sh, nsenter and infocmp before the reviewer gate stopped the job. Both native
+inventories contain 143 ELF files, no glob imports, and only the dormant C++
+iconv imports described above. The full unfiltered Trivy reports have nine
+qURL findings per architecture; no Wolfi finding is hidden by the scanner.
+The independent OSV publisher query still reports all 52 architecture-specific
+runtime advisories. Full image-bound advisory gates stop at the unchanged
+expired review date, as designed. PR review and renewed native verification
+are required before promotion.
+Against the last successful main native artifacts, all 30 application source
+hashes/imports/calls, the complete qURL function inventory, actual TLS ciphers,
+the reviewed Python ssl/cookie/archive modules, and OpenSSL/SQLite native bytes
+are unchanged on both architectures. Expat changed from 2.10.0 to vendor-fixed
+2.11.0 and still rejects unsupported multibyte conversions. The 16 retained
+bounded decisions therefore retain their trigger-path evidence under the exact
+new image hashes; the three new glibc decisions are assessed above. Neither
+AppArmor nor container isolation is presented as a patch for a reachable libc
+bug: those controls limit process and executable behavior, while the glibc
+dispositions depend on absent application/native call paths.
 
 Scope and adoption
 

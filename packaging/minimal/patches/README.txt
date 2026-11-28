@@ -9,12 +9,15 @@ vendor signature is not claimed to cover these local changes.
 
 The installer verifies original module bytes, patch bytes and final module bytes,
 then removes affected cached bytecode. A changed base or expired review stops the
-build. Review is due before 2026-11-26 00:00 UTC, independently of the unchanged
-production vulnerability baseline. Remove these backports when a reviewed vendor
-image includes the fixes and passes the same native tests.
+build. Review is due before 2026-12-05 00:00 UTC, independently of the unchanged
+production vulnerability baseline. Remove this remaining backport when a reviewed
+vendor image includes the IMAP fix and passes the same native tests.
 
-CVE-2026-103995: official merged Python 3.15 backport, including the follow-up
-Content-Length optional-whitespace compatibility fix:
+CVE-2026-103995: the current official Chainguard runtime includes this fix, so
+the hardened manifest no longer applies this patch. The file remains here for
+the separately pinned standalone Alpine manifest, whose vendor module is older.
+The original upstream change includes the follow-up Content-Length
+optional-whitespace compatibility fix:
 https://github.com/python/cpython/commit/5b9e3d044764cf59329fb8147177f54a88d1fb49
 
 CVE-2026-115559: official merged STARTTLS fix; identical six-line library change

@@ -7,6 +7,30 @@ its Debian baseline remain as historical policy for the older runtime.
 Image secret/configuration checks and repository/history checks remain separate.
 No finding is deleted, hidden, or assigned a lower severity by this policy.
 
+## Production runtime refresh proposed in PR #109 (2026-11-28)
+
+The draft maintenance PR pins a newer official Chainguard Python runtime. Its
+vendor-fixed HTTP module replaces the hardened HTTP backport after exact-file,
+defect-probe and upstream regression checks on native amd64 and arm64. The IMAP
+backport remains necessary. Current OSV and publisher records yield 52 runtime
+advisories and 20 CVEs on each architecture: one exact IMAP backport, 16
+previously bounded application-path decisions, and three new glibc proposals.
+Six older bounded decisions and the HTTP backport are retired by verified
+publisher fixed events and installed versions. The complete unfiltered scan
+and publisher evidence remain separate; the draft does not renew the expired
+applicability or standalone backport assessments. See
+`minimal-applicability-review.txt` and PR #109's retained native artifacts for
+the current technical evidence and limitations. Owner approval of the residual
+risk decisions is required before dates are renewed and the full gates rerun.
+The official `python:3.15.2-alpine` and `python:3.15-alpine` tags still resolve
+to the pinned standalone digest; 3.15.3 is not published. The three exact
+standalone patch inputs and outputs were replayed against that official arm64
+base in a local-only test image. Its 15 defect probes and pinned upstream suite
+passed under QEMU (396 tests, 5 skips); a cached amd64 standalone image passed
+the same tests. This test-only replay does not satisfy the native production
+package gate. The standalone assessment expiry remains unchanged pending owner
+review and subsequent native CI.
+
 ## Hardened release candidate (2026-11-19)
 
 PR #100 proposes the evaluated Chainguard runtime for version 0.1.164. Both

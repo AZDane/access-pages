@@ -430,8 +430,8 @@
         "verify_unreachable.py": "b74868871d1e8c6b262c872329bd72da8d3bc265b7bb3baa99a6d6c408115a67"
       },
       "inputs_sha256": {
-        "native.json": "4756b6af61b9fa49e539b833983f90d9de217941c2cb3c5c51eedca5c37f7abc",
-        "runtime.json": "85ef277920fbe1428d89e39d4139d17e413ebf9e5c120ba78e865f21112e8ed4"
+        "native.json": "6969f1d0358ceca7f537769a3f046957cacabb7c980798947ac6e6a2ec9177d9",
+        "runtime.json": "34b5a75ed598dcb5cda5856ff132e9c51f4d7fe82174b2c56c5f7e24fd035206"
       }
     }
   },
@@ -445,7 +445,7 @@
     "packaging/minimal/patches/CVE-2026-115559.patch": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
     "packaging/minimal/patches/manifest.json": "b7cf0644e49c14df650f821320ed6064ebaf2e8b549e8a80270a48cfcd7d5a11",
     "packaging/minimal/prepare.py": "0b11b8a3b6a4e1f7305a45a090febf0f155fbd440f8427ec508cb5e7083e5aec",
-    "security/minimal-applicability-review.txt": "6d76827c0bfaa1ba5d57a01b40a56b05484bad99c8707c30d7c4fbe0fe247ad0",
+    "security/minimal-applicability-review.txt": "699ba205336538d73ed51609e62648c01d89f5bb7bc493c638258d20975ecbc5",
     "security/runtime_backports.py": "5502b74a5d8939d7610598e39a041980c9a52e867645ba771e5fab15fe8a95d1",
     "tests/check_packaged_image.sh": "2fa23119f8e722e21d3534d200a28b669fcaf276a116db8c33606affef86b3c1"
   },
