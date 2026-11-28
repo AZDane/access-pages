@@ -9,7 +9,7 @@ import unittest
 
 from security import runtime_backports as backports
 DIRECTORY = Path(__file__).resolve().parents[1] / 'packaging/minimal/patches'
-NOW = datetime(2026, 11, 19, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
 HARDENED_NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
 
 

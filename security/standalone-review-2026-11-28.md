@@ -1,7 +1,10 @@
 # Standalone Alpine backport review — November 28, 2026
 
-This is test evidence for a proposed renewal, not a change to the expired
-standalone manifest or an approval to promote an image.
+The maintainer approved renewing the standalone assessment on this evidence,
+subject to native production packaging and image-bound verification. The
+manifest review is dated November 28 and expires exclusively at December 5
+00:00 UTC, the existing seven-day maximum. This review does not approve
+promoting an image before the full native gates pass.
 
 The official `python:3.15.2-alpine` and `python:3.15-alpine` tags both resolve to
 index `sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd`.
@@ -36,6 +39,4 @@ These checks confirm the unchanged Alpine base and exact patches behave as
 expected on amd64 and emulated arm64. The arm64 test image contains the patched
 Python modules, not a complete production application build. The amd64 image is
 a cached earlier build. Native architecture package builds, full confinement
-checks and image-bound production gates remain necessary after the owner reviews
-and approves the proposed assessment renewal. The current expired manifest
-continues to block those production builds.
+checks and image-bound production gates remain necessary before promotion.

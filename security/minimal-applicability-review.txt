@@ -1,5 +1,25 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+Owner-approved reassessment — 2026-11-28 UTC
+
+The maintainer approved the 19 bounded runtime CVE dispositions and three
+qURL component-absence dispositions documented below for the exact reviewed
+application, runtime, native binaries, and confinement controls. This approval
+does not classify vulnerable components as patched or cover arbitrary Python
+code or changed native consumers. The applicability policy review is dated
+2026-11-28 00:00 UTC and expires exclusively at 2026-12-05 00:00 UTC, the
+existing seven-day maximum. Promotion still requires fresh, complete evidence
+from both final native images and every required PR check.
+
+The classification is explicit: official vendor fixes retire HTTP
+CVE-2026-103995 and six older glibc/Python/Expat assessments; the still
+vendor-unfixed IMAP CVE-2026-115559 is covered by the retained exact backport;
+the other 19 runtime CVEs remain installed and have bounded applicability
+decisions. The qURL advisories remain visible in the unfiltered scanner report
+and have separate exact-binary component-absence decisions. Publisher records,
+source and binary hashes, collector hashes, and invalidation checks remain
+mandatory.
+
 Production runtime maintenance reassessment — 2026-11-28 UTC
 
 This section supersedes the 2026-11-19 runtime inventory and dispositions below;

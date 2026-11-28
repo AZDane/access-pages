@@ -445,7 +445,7 @@
     "packaging/minimal/patches/CVE-2026-115559.patch": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
     "packaging/minimal/patches/manifest.json": "b7cf0644e49c14df650f821320ed6064ebaf2e8b549e8a80270a48cfcd7d5a11",
     "packaging/minimal/prepare.py": "0b11b8a3b6a4e1f7305a45a090febf0f155fbd440f8427ec508cb5e7083e5aec",
-    "security/minimal-applicability-review.txt": "7956e37286608b3f3be058cb1c8fb1cc025f569f3fa7495cadd73e3c74bbd704",
+    "security/minimal-applicability-review.txt": "cf8cd2ae207edffbb593d84412fbfcdc61e2b41ba9065d7c01dda2d5700a0217",
     "security/runtime_backports.py": "5502b74a5d8939d7610598e39a041980c9a52e867645ba771e5fab15fe8a95d1",
     "tests/check_packaged_image.sh": "2fa23119f8e722e21d3534d200a28b669fcaf276a116db8c33606affef86b3c1"
   },
@@ -540,7 +540,7 @@
       "GO-2026-5932": "37f132b04089a1286b648c1678f9bd22c5a52b69dc4067496f8e13544e96f0bb"
     }
   },
-  "review_before": "2026-11-26T00:00:00+00:00",
-  "reviewed_at": "2026-11-19T00:00:00+00:00",
+  "review_before": "2026-12-05T00:00:00+00:00",
+  "reviewed_at": "2026-11-28T00:00:00+00:00",
   "schema": 1
 }

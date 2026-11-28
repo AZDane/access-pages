@@ -166,6 +166,9 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_glibc_consumers([cpp, mpdec, {'path': '/new/consumer',
                                    'undefined': [], 'needed': ['libmpdec++.so.4']}])
+        with self.assertRaises(ValueError):
+            verify_glibc_consumers([cpp, mpdec, {'path': '/new/consumer',
+                                   'undefined': [], 'needed': ['libstdc++.so.6']}])
 
 
 class QurlApplicabilityTests(unittest.TestCase):
