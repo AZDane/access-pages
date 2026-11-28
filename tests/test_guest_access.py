@@ -14,7 +14,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from guest_access import BackupGeneration, GuestAccessState, certificate_expiry, durable_write, local_dns_allowed, validate_local_config
+from guest_access import BackupGeneration, GuestAccessState, certificate_expiry, durable_write, local_certificate_allowed, local_dns_allowed, validate_local_config
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +63,41 @@ class GuestAccessSecurityTests(unittest.TestCase):
         self.assertFalse(local_dns_allowed(path, 'test.duckdns.org', '192.168.1.5'))
         save('good', now - 24 * 3600 - 1)
         self.assertFalse(local_dns_allowed(path, 'test.duckdns.org', '192.168.1.5'))
+
+    def test_certificate_expiry_is_bound_to_hostname_and_ip(self):
+        path = self.root / 'certificate-status.json'
+        def save(expires_at):
+            durable_write(path, json.dumps({'hostname': 'test.duckdns.org',
+                'private_ip': '192.168.1.5', 'expires_at': expires_at}).encode())
+        save(time.time() + 60)
+        self.assertTrue(local_certificate_allowed(path, 'test.duckdns.org', '192.168.1.5'))
+        self.assertFalse(local_certificate_allowed(path, 'other.duckdns.org', '192.168.1.5'))
+        self.assertFalse(local_certificate_allowed(path, 'test.duckdns.org', '192.168.1.6'))
+        save(time.time() - 1)
+        self.assertFalse(local_certificate_allowed(path, 'test.duckdns.org', '192.168.1.5'))
+        save('Infinity')
+        self.assertFalse(local_certificate_allowed(path, 'test.duckdns.org', '192.168.1.5'))
+
+    def test_provisioner_publishes_certificate_status_after_install(self):
+        worker = load_worker('local_provisioner')
+        config = {'hostname': 'test.duckdns.org', 'private_ip': '192.168.1.5',
+                  'acme_email': 'owner@example.com'}
+        private = self.root / 'private'
+        certificates = private / 'production' / 'certificates'
+        certificates.mkdir(parents=True)
+        (certificates / 'test.duckdns.org.crt').write_bytes(b'certificate')
+        (certificates / 'test.duckdns.org.key').write_bytes(b'key')
+        status = self.root / 'certificate-status.json'
+        expiry = time.time() + 3600
+        with (patch.object(worker, 'PRIVATE', private),
+              patch.object(worker, 'TLS', self.root / 'tls'),
+              patch.object(worker, 'CERT_STATUS', status),
+              patch.object(worker, '_lego'),
+              patch.object(worker, 'certificate_expiry', return_value=expiry)):
+            self.assertEqual(worker._install_certificate(config), expiry)
+        self.assertEqual((self.root / 'tls/certificate.pem').read_bytes(), b'certificate')
+        self.assertEqual((self.root / 'tls/private-key.pem').read_bytes(), b'key')
+        self.assertTrue(local_certificate_allowed(status, 'test.duckdns.org', '192.168.1.5'))
 
     def test_confirmed_dns_mismatch_wins_over_resolver_outage(self):
         worker = load_worker('local_provisioner')

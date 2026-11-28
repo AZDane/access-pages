@@ -61,6 +61,7 @@ LOCAL_TLS_DIR = LOCAL_GUEST_DIR / "tls"
 LOCAL_CONFIG = LOCAL_GUEST_DIR / "config.json"
 LOCAL_TOKEN = LOCAL_PRIVATE_DIR / "duckdns-token"
 LOCAL_DNS_STATUS = LOCAL_GUEST_DIR / "dns-status.json"
+LOCAL_CERT_STATUS = LOCAL_GUEST_DIR / "certificate-status.json"
 LOCAL_TOKEN_HANDOFF = ADMIN_RUNTIME_DIR / "duckdns-token-handoff"
 LOCAL_STATUS = ADMIN_RUNTIME_DIR / "local-guest-status.json"
 GUEST_SERVICE_PARENT = Path("/run/access-pages")
@@ -825,6 +826,7 @@ def _prepare_local_guest_permissions() -> None:
             os.close(descriptor)
     _repair_file(LOCAL_CONFIG, 2109, 2109, 0o600)
     _repair_file(LOCAL_DNS_STATUS, 2109, 2109, 0o644)
+    _repair_file(LOCAL_CERT_STATUS, 2109, 2109, 0o644)
     LOCAL_ROUTES_DIR.mkdir(parents=True, exist_ok=True)
     os.chown(LOCAL_ROUTES_DIR, 0, 2110)
     LOCAL_ROUTES_DIR.chmod(0o750)

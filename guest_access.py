@@ -6,6 +6,7 @@ from contextlib import contextmanager
 import fcntl
 import ipaddress
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -187,6 +188,19 @@ def local_dns_allowed(path: Path, hostname: str, private_ip: str) -> bool:
             return False
         checked_at = float(state["verified_at"])
         return 0 <= time.time() - checked_at <= 24 * 3600
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
+
+
+def local_certificate_allowed(path: Path, hostname: str, private_ip: str) -> bool:
+    """A provisioner-validated certificate must remain valid at dispatch."""
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+        if (not isinstance(state, dict) or state.get("hostname") != hostname
+                or state.get("private_ip") != private_ip):
+            return False
+        expires_at = float(state["expires_at"])
+        return math.isfinite(expires_at) and time.time() < expires_at
     except (OSError, ValueError, TypeError, KeyError):
         return False
 

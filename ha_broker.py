@@ -20,7 +20,7 @@ from pathlib import Path
 from contextvars import ContextVar
 import guest_diagnostics as diagnostics
 import guest_request as lifetime
-from guest_access import GuestAccessState, local_dns_allowed
+from guest_access import GuestAccessState, local_certificate_allowed, local_dns_allowed
 
 from ha import (
     CAMERA_IMAGE_TYPES,
@@ -55,6 +55,7 @@ GUEST_GRANT_STORE = PageStore(Path(os.getenv(
 )))
 GUEST_TRANSPORT = ContextVar("guest_transport", default="layerv")
 LOCAL_DNS_STATUS = Path(os.getenv("HA_GUEST_DNS_STATUS", "/data/local-guest/dns-status.json"))
+LOCAL_CERT_STATUS = Path(os.getenv("HA_GUEST_CERT_STATUS", "/data/local-guest/certificate-status.json"))
 GUEST_SESSION_STORE = VerificationStore(Path(os.getenv(
     "HA_GUEST_SESSION_DB", "/data/ha-broker-runtime/guest-auth/sessions.sqlite3"
 )))
@@ -866,6 +867,8 @@ def _current_guest_grant(page_id, grant_id):
             return None
         if not local_dns_allowed(
             LOCAL_DNS_STATUS, local["hostname"], local["private_ip"],
+        ) or not local_certificate_allowed(
+            LOCAL_CERT_STATUS, local["hostname"], local["private_ip"],
         ):
             return None
     try:

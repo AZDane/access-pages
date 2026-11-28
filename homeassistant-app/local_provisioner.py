@@ -20,6 +20,7 @@ ROOT = Path(os.environ.get("LOCAL_GUEST_DIR", "/data/local-guest"))
 PRIVATE = ROOT / "provisioner"
 TLS = ROOT / "tls"
 STATUS = ROOT / "dns-status.json"
+CERT_STATUS = ROOT / "certificate-status.json"
 CONFIG = ROOT / "config.json"
 TOKEN = PRIVATE / "duckdns-token"
 LEGO = "/usr/local/bin/lego"
@@ -130,6 +131,9 @@ def _install_certificate(config: dict) -> float:
     for source, target in ((certificate, TLS / "certificate.pem"),
                            (key, TLS / "private-key.pem")):
         durable_write(target, source.read_bytes(), 0o640)
+    durable_write(CERT_STATUS, json.dumps({
+        "hostname": host, "private_ip": config["private_ip"], "expires_at": expiry,
+    }, separators=(",", ":")).encode() + b"\n", 0o644)
     return expiry
 
 
