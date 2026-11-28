@@ -46,6 +46,8 @@ retained cases. No changed record claims a vendor fix. The current publisher
 records are pinned by exact whole-record hashes; the removed records are not
 silently omitted from the rationale. Current official Go advisories and all
 nine qURL findings per architecture still match the exact existing review.
+The one IMAP advisory per architecture is pinned separately by its complete
+publisher-record hash in the exact-backport gate.
 
 Three newly reported glibc CVEs remain unfixed and receive new bounded
 application-path assessments, not a vendor-fixed label:

@@ -8,7 +8,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from security.backport_evidence import PATCHED_IDS, ROOT, VENDOR_FIXED_HTTP_SHA256, verify
+from unittest.mock import patch
+
+from security.backport_evidence import PATCHED_IDS, PATCHED_PUBLISHER_SHA256, ROOT, VENDOR_FIXED_HTTP_SHA256, verify
 from security.check_runtime_advisories import EXPECTED
 
 NOW = datetime(2026, 11, 28, 18, tzinfo=timezone.utc)
@@ -49,7 +51,11 @@ class BackportEvidenceTests(unittest.TestCase):
         args = dict(inventory=self.inventory, image_id=IMAGE, architecture='amd64',
                     runtime_directory=self.directory, publisher=self.publisher, now=NOW)
         args.update(changes)
-        return verify(**args)
+        reviewed = {key: hashlib.sha256(json.dumps(value, sort_keys=True,
+                    separators=(',', ':')).encode()).hexdigest()
+                    for key, value in self.publisher.items() if key in PATCHED_IDS['amd64']}
+        with patch.dict(PATCHED_PUBLISHER_SHA256['amd64'], reviewed):
+            return verify(**args)
 
     def test_only_exact_reviewed_advisories_are_recognized(self):
         self.publisher['CGA-other'] = {'upstream': ['CVE-unrelated']}
@@ -94,6 +100,10 @@ class BackportEvidenceTests(unittest.TestCase):
         for key in self.publisher:
             altered = deepcopy(self.publisher)
             altered[key]['upstream'].append('CVE-2026-999999')
+            with self.assertRaises(ValueError):
+                self.verify(publisher=altered)
+            altered = deepcopy(self.publisher)
+            altered[key]['modified'] = 'new publisher metadata'
             with self.assertRaises(ValueError):
                 self.verify(publisher=altered)
             altered = deepcopy(self.publisher)
