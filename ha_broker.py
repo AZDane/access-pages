@@ -17,8 +17,10 @@ import struct
 import threading
 import time
 from pathlib import Path
+from contextvars import ContextVar
 import guest_diagnostics as diagnostics
 import guest_request as lifetime
+from guest_access import GuestAccessState, local_dns_allowed
 
 from ha import (
     CAMERA_IMAGE_TYPES,
@@ -51,6 +53,8 @@ GUEST_CAPABILITY_REGISTRY = Path(os.getenv(
 GUEST_GRANT_STORE = PageStore(Path(os.getenv(
     "HA_GUEST_GRANTS_DIR", "/data/pages"
 )))
+GUEST_TRANSPORT = ContextVar("guest_transport", default="layerv")
+LOCAL_DNS_STATUS = Path(os.getenv("HA_GUEST_DNS_STATUS", "/data/local-guest/dns-status.json"))
 GUEST_SESSION_STORE = VerificationStore(Path(os.getenv(
     "HA_GUEST_SESSION_DB", "/data/ha-broker-runtime/guest-auth/sessions.sqlite3"
 )))
@@ -64,6 +68,10 @@ HA_CLIENT = HomeAssistantClient(
     os.environ["HA_BASE_URL"],
     os.environ["HA_TOKEN"],
 )
+
+
+def _guest_access() -> GuestAccessState:
+    return GuestAccessState(GUEST_GRANT_STORE.directory)
 
 
 class BrokerPolicyError(ValueError):
@@ -595,13 +603,15 @@ class GuestHandler(BaseHTTPRequestHandler):
             self._send_denial(HTTPStatus.BAD_REQUEST, "invalid_request")
             return
         token = lifetime.CURRENT.set(timing)
+        transport_token = GUEST_TRANSPORT.set("layerv")
         self._response_status = None
         try:
             diagnostics.boundary(2, "broker")
             try:
                 # The Unix listener is serial: work may already have waited here.
                 lifetime.action_remaining(20)
-                self._scoped_POST()
+                with _guest_access().locked():
+                    self._scoped_POST()
             except lifetime.ActionDeadlineExceeded:
                 diagnostics.failure(3)
                 self._send_denial(HTTPStatus.SERVICE_UNAVAILABLE, "action_deadline")
@@ -615,6 +625,7 @@ class GuestHandler(BaseHTTPRequestHandler):
             diagnostics.failure(1)
             diagnostics.record("broker", status=500)
         finally:
+            GUEST_TRANSPORT.reset(transport_token)
             lifetime.CURRENT.reset(token)
 
     def _scoped_POST(self):
@@ -812,33 +823,59 @@ def _guest_page_identity(capability):
         return ""
     digest = sha256(capability.encode("ascii")).hexdigest()
     matches = []
-    for page_id, expected in registry.items():
+    for page_id, entry in registry.items():
+        if isinstance(entry, str):
+            expected, transport = entry, "layerv"
+        elif isinstance(entry, dict) and set(entry) == {"hash", "transport"}:
+            expected, transport = entry["hash"], entry["transport"]
+        else:
+            return ""
         if (
             not isinstance(page_id, str)
             or not PAGE_ID_RE.fullmatch(page_id)
             or not isinstance(expected, str)
             or not re.fullmatch(r"[a-f0-9]{64}", expected)
+            or transport not in {"layerv", "local"}
         ):
             return ""
         if hmac.compare_digest(digest, expected):
-            matches.append(page_id)
+            matches.append((page_id, transport))
     if len(matches) != 1:
         return ""
     try:
-        PAGE_STORE.load(matches[0])
+        PAGE_STORE.load(matches[0][0])
     except (PageNotFoundError, PageConfigError, OSError):
         return ""
-    return matches[0]
+    GUEST_TRANSPORT.set(matches[0][1])
+    return matches[0][0]
 
 
 def _current_guest_grant(page_id, grant_id):
     """Read current admin-owned grant definitions; never copy their authority."""
     try:
+        mode = _guest_access().mode()
+    except ValueError:
+        return None
+    transport = GUEST_TRANSPORT.get()
+    if mode != transport:
+        return None
+    if mode == "local":
+        try:
+            local = _guest_access().local_config()
+        except (OSError, ValueError, TypeError):
+            return None
+        if not local_dns_allowed(
+            LOCAL_DNS_STATUS, local["hostname"], local["private_ip"],
+        ):
+            return None
+    try:
         page = GUEST_GRANT_STORE.load(page_id)
     except (PageNotFoundError, PageConfigError, OSError):
         return None
     for grant in page["access_grants"]:
-        if grant["id"] != grant_id or grant.get("credential_flow") != "bootstrap-v1":
+        if (grant["id"] != grant_id
+                or grant.get("credential_flow") != "bootstrap-v1"
+                or grant.get("transport", "layerv") != transport):
             continue
         expiry = int(datetime.fromisoformat(
             grant["expires_at"].replace("Z", "+00:00")
@@ -1148,24 +1185,28 @@ def _guest_action(page_id, grant_id, session, resource_id, action_id,
     if (current_resource != resource or current_action != action
             or current_page["proximity"] != page["proximity"]):
         return None
-    status = _guest_session_status(page_id, grant_id, session)
-    if not status or status["status"] != "session_ready":
-        return None
-    deadline = datetime.fromtimestamp(status["expires_at"], timezone.utc).isoformat()
     event_details = {
         "resource_id": resource["id"], "action_id": action["id"],
         "entity_id": resource["entity_id"], "entity_name": resource["name"],
         "parameters": service_data,
     }
+    # The admin mode transition takes the exclusive side of this lock before
+    # publishing its denial barrier. Hold the shared side through HA dispatch.
     try:
-        lifetime.action_remaining(20)
-        HA_CLIENT.call_service(
-            resource["domain"], action["service"], resource["entity_id"],
-            service_data, grant_deadline=deadline,
-        )
+        with _guest_access().locked():
+            status = _guest_session_status(page_id, grant_id, session)
+            if not status or status["status"] != "session_ready":
+                return None
+            deadline = datetime.fromtimestamp(status["expires_at"], timezone.utc).isoformat()
+            lifetime.action_remaining(20)
+            HA_CLIENT.call_service(
+                resource["domain"], action["service"], resource["entity_id"],
+                service_data, grant_deadline=deadline,
+            )
     except HomeAssistantError:
         _emit_guest_event(page_id, grant_id, "action_failed", **event_details)
         raise
+    # A dispatched action may still complete after a mode transition.
     _emit_guest_event(page_id, grant_id, "action_success", **event_details)
     # Once sent to HA, an action cannot be recalled by later grant revocation.
     return {"success": True, "page": page_id,

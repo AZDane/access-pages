@@ -471,6 +471,83 @@ async function loadGatewayStatus() {
   updateGatewayCounts();
 }
 
+let activeGuestMode = "layerv";
+async function loadGuestAccessStatus() {
+  const response = await adminApi.fetch("api/admin/guest-access", {cache: "no-store"});
+  const data = await responseJson(response, "Could not load guest access status");
+  if (!response.ok) throw new Error(data.error || "Could not load guest access status");
+  document.getElementById("guest-access-panel").classList.toggle("hidden", !data.local_mode_supported);
+  if (!data.local_mode_supported) return;
+  activeGuestMode = data.mode;
+  const local = data.mode === "local";
+  document.getElementById("guest-access-mode-label").textContent =
+    local ? "Local-only HTTPS" : data.mode === "transition" ? "Mode transition incomplete" : "LayerV · Recommended";
+  document.getElementById("switch-guest-access").textContent =
+    local ? "Switch to LayerV (Recommended)" : "Switch to local-only";
+  document.getElementById("local-guest-form").classList.toggle("hidden", !local);
+  document.querySelector(".connection-panel").classList.toggle("hidden", local);
+  const operational = document.getElementById("guest-access-operational");
+  if (!local) {
+    operational.textContent = data.mode === "transition"
+      ? "Guest access is denied until you complete a mode change."
+      : "LayerV is selected. No local guest HTTPS listener runs in this mode.";
+  } else {
+    const state = data.local_status || {};
+    const expiry = state.certificate_expires_at ? new Date(state.certificate_expires_at * 1000).toLocaleString() : "Unavailable";
+    operational.textContent = !data.local_config ? "Complete the DuckDNS and HTTPS setup below. Guest access is denied."
+      : `HTTPS listener: ${state.listener_running ? "running" : "stopped"}. Supervisor port: ${state.port_mapping_matches ? "matched" : "disabled or mismatched"}. DNS: ${state.dns_verified ? "verified" : "unverified or mismatched"}. Certificate expires: ${expiry}. Provisioner: ${state.provisioner_running ? "running" : "stopped"}.`;
+    if (data.local_config) {
+      const form = document.getElementById("local-guest-form");
+      for (const name of ["hostname", "private_ip", "host_port", "acme_email"]) form.elements[name].value = data.local_config[name] || "";
+      form.elements.source_networks.value = (data.local_config.source_networks || []).join(", ");
+      form.elements.accept_lets_encrypt_terms.checked = Boolean(data.local_config.accept_lets_encrypt_terms);
+    }
+    gatewayLayerV.textContent = "Not running in local-only mode";
+    gatewayConnectors.textContent = "Page endpoints only; no LayerV Connector";
+  }
+}
+
+document.getElementById("switch-guest-access").addEventListener("click", async () => {
+  const target = activeGuestMode === "local" ? "layerv" : "local";
+  const name = target === "layerv" ? "LayerV (Recommended)" : "local-only HTTPS";
+  if (!await confirmAction(`Switch to ${name}? Every existing guest grant and session will be revoked. Scheduled invitations will pause and will not resume automatically.`, {title: "Change guest access model?", acceptLabel: "Revoke guests and switch"})) return;
+  try {
+    const response = await adminApi.fetch("api/admin/guest-access/mode", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({mode: target, confirmation: "SWITCH"}),
+    });
+    const data = await responseJson(response, "Could not change access mode");
+    if (!response.ok) throw new Error(data.error || "Could not change access mode");
+    setStatus(`Switching to ${name}. Guest access has been revoked.`, "success");
+    setTimeout(() => window.location.reload(), 1200);
+  } catch (error) { setStatus(error.message, "error"); }
+});
+
+document.getElementById("local-guest-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = document.getElementById("local-guest-form-status");
+  const config = {
+    hostname: form.elements.hostname.value.trim().toLowerCase(),
+    private_ip: form.elements.private_ip.value.trim(),
+    host_port: Number(form.elements.host_port.value),
+    source_networks: form.elements.source_networks.value.split(",").map(item => item.trim()).filter(Boolean),
+    acme_email: form.elements.acme_email.value.trim(),
+    accept_lets_encrypt_terms: form.elements.accept_lets_encrypt_terms.checked,
+  };
+  try {
+    const response = await adminApi.fetch("api/admin/guest-access/config", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({config, duckdns_token: form.elements.duckdns_token.value || null}),
+    });
+    const data = await responseJson(response, "Could not save local setup");
+    if (!response.ok) throw new Error(data.error || "Could not save local setup");
+    form.elements.duckdns_token.value = "";
+    status.textContent = "Setup saved. DNS and certificate checks are running; refresh status shortly.";
+    await loadGuestAccessStatus();
+  } catch (error) { status.textContent = error.message; }
+});
+
 function setEmailStatus(message, kind = "") {
   emailStatus.className = `status ${kind}`.trim();
   emailStatus.textContent = message;
@@ -2797,6 +2874,7 @@ async function loadApplication() {
   try {
     await Promise.all([loadPages(), loadDiscovery()]);
     await loadGatewayStatus();
+    await loadGuestAccessStatus();
     applicationReady = true;
     newPageButton.disabled = false;
     renderPageList();
@@ -3340,11 +3418,11 @@ async function loadSchedules() {
   scheduleData = {...data, page_id: pageId};
   document.getElementById("add-schedule").disabled = !data.smtp_configured || !data.supported;
   document.getElementById("guest-schedule-help").textContent = !data.supported
-    ? "Scheduled access requires the Home Assistant App Connector."
+    ? activeGuestMode === "local" ? "Local-only HTTPS currently supports manual guest invitations only." : "Scheduled access requires the Home Assistant App Connector."
     : !data.smtp_configured ? "Configure SMTP in Email settings to enable scheduled access."
       : "Scheduled invitations are emailed automatically when access begins.";
   document.getElementById("schedule-availability").textContent = !data.supported
-    ? "Scheduling requires the Home Assistant App Connector."
+    ? activeGuestMode === "local" ? "Scheduling is unavailable in local-only HTTPS mode. Existing schedules remain visible." : "Scheduling requires the Home Assistant App Connector."
     : !data.smtp_configured ? "Configure SMTP to enable scheduled invitations. Existing schedules remain visible."
       : "Expand a guest for schedules, delivery, and activity.";
   renderScheduledGuests(data);

@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlparse
 
 import admin
+from guest_access import GuestAccessState
 from pages import PageStore, page_admin_view
 from policy import PolicyPublishError
 
@@ -57,6 +58,7 @@ class SavedGuestLinkTests(unittest.TestCase):
         self.stack = self.enterContext(ExitStack())
         for name, value in {
             "PAGE_STORE": self.store, "ADMIN_TOKEN": "owner-token",
+            "GUEST_ACCESS": GuestAccessState(self.store.directory),
             "LAYERV_CLIENT": self.client, "POLICY_PUBLISHER": self.policy,
             "ACTIVITY_STORE": Mock(), "VERIFICATION_RECIPIENTS": Mock(),
             "SMTP_CONFIG_STORE": Mock(), "audit": Mock(),

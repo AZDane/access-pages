@@ -58,6 +58,7 @@ def invitation_grant(qurl, *, grant_id, secret, created_at, expires_at,
         "notifications": notifications or {"targets": [], "events": []},
         "target_path_applied": bool(qurl.get("target_path_applied", False)),
         "credential_flow": "bootstrap-v1",
+        "transport": "layerv",
         "resource_crid": qurl.get("resource_crid", ""),
         "upstream_scope": qurl.get("upstream_scope", "page"),
     }

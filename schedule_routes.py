@@ -19,7 +19,10 @@ def handle(handler, path, runtime, payload=None):
         page = runtime.PAGE_STORE.load(page_id)
         store = runtime.SCHEDULE_STORE
         now = time.time()
-        supported = isinstance(runtime.LAYERV_CLIENT, BrokerLayerVClient)
+        supported = (isinstance(runtime.LAYERV_CLIENT, BrokerLayerVClient)
+                     and getattr(runtime, "GUEST_ACCESS", None).mode() == "layerv"
+                     if getattr(runtime, "GUEST_ACCESS", None) is not None
+                     else isinstance(runtime.LAYERV_CLIENT, BrokerLayerVClient))
         if payload is None:
             rows = store.schedules(page_id)
             for row in rows:
