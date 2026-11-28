@@ -191,9 +191,14 @@ class BrokerGuestSessionTests(unittest.TestCase):
             # A local endpoint capability is useless while LayerV is selected.
             self.assertNotEqual(self.exchange(self.cap_a, 'page-a', self.grant_a, self.secret_a)[0], 200)
             state.set_mode('local')
-            self.assertEqual(self.exchange(self.cap_a, 'page-a', self.grant_a, self.secret_a)[0], 200)
+            admitted, result = self.exchange(self.cap_a, 'page-a', self.grant_a, self.secret_a)
+            self.assertEqual(admitted, 200)
+            session = result['session']
             self.assertNotEqual(self.exchange(self.cap_a, 'page-a', self.grant_b, self.secret_b)[0], 200)
             state.set_mode('transition')
+            self.assertNotEqual(self.status(self.cap_a, 'page-a', self.grant_a, session)[0], 200)
+            self.assertNotEqual(self.action(session, capability=self.cap_a)[0], 200)
+            ha_broker.HA_CLIENT.call_service.assert_not_called()
             self.assertNotEqual(self.exchange(self.cap_a, 'page-a', self.grant_a, self.secret_a)[0], 200)
 
     def tearDown(self):
