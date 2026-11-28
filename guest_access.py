@@ -40,8 +40,11 @@ def validate_local_config(raw: object) -> dict:
     if not any(address in block for block in rfc1918):
         raise ValueError("The DuckDNS address must be a private IPv4 address")
     email = raw["acme_email"]
-    if (not isinstance(email, str) or len(email) > 254 or not re.fullmatch(
-            r"[^\s@]+@[^\s@]+\.[^\s@]+", email)):
+    if not isinstance(email, str) or len(email) > 254 or email.count("@") != 1:
+        raise ValueError("A valid ACME contact email is required")
+    local_part, domain = email.split("@")
+    if (not local_part or not domain or any(char.isspace() for char in email)
+            or any(not label for label in domain.split(".")) or "." not in domain):
         raise ValueError("A valid ACME contact email is required")
     if raw["accept_lets_encrypt_terms"] is not True:
         raise ValueError("Accept the Let's Encrypt terms before certificate issuance")
@@ -208,7 +211,9 @@ def certificate_expiry(cert: Path, key: Path, hostname: str) -> float:
     thread = threading.Thread(target=serve, daemon=True)
     thread.start()
     try:
-        with ssl.create_default_context().wrap_socket(right, server_hostname=hostname) as client:
+        client_context = ssl.create_default_context()
+        client_context.minimum_version = ssl.TLSVersion.TLSv1_2
+        with client_context.wrap_socket(right, server_hostname=hostname) as client:
             certificate = client.getpeercert()
             expiry = ssl.cert_time_to_seconds(certificate["notAfter"])
     finally:

@@ -178,13 +178,19 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
                 if location is not None and not location.startswith(f"/g/{page_id}/"):
                     self._deny()
                     return
-                self.send_response(response.status)
+                response_headers = []
                 for name in ("Content-Type", "Cache-Control", "Referrer-Policy",
                              "Content-Security-Policy", "X-Content-Type-Options",
                              "Set-Cookie", "Location", "Retry-After", "X-Access-Pages-Request-ID"):
                     value = response.getheader(name)
                     if value is not None:
-                        self.send_header(name, value)
+                        if "\r" in value or "\n" in value:
+                            self._deny()
+                            return
+                        response_headers.append((name, value))
+                self.send_response(response.status)
+                for name, value in response_headers:
+                    self.send_header(name, value)
                 self.send_header("Content-Length", str(len(payload)))
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
