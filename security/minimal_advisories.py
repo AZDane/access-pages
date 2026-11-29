@@ -90,6 +90,13 @@ def inventory_matches(report, inventory, architecture):
         raise ValueError('Timezone wheel missing from scanner inventory')
 
 
+def unresolved_high_findings(report, assessed_qurl):
+    return [v for result in report['Results'] for v in result.get('Vulnerabilities', [])
+            if v['Severity'] in ('HIGH', 'CRITICAL') and
+            (result.get('Type') != 'gobinary' or
+             (result['Target'], v['VulnerabilityID']) not in assessed_qurl)]
+
+
 def collect(image, report_path, architecture, output, runtime_evidence, applicability_evidence, version=None):
     output.mkdir(parents=True, exist_ok=False)
     report = json.loads(report_path.read_text())
@@ -164,10 +171,7 @@ def collect(image, report_path, architecture, output, runtime_evidence, applicab
     qurl = verify_qurl(report, json.loads((applicability_evidence / 'runtime.json').read_text()),
                        applicability.pop('qurl_policy'), go_advisories)
     assessed_qurl = {tuple(row) for row in qurl['finding_targets']}
-    unresolved_high = [v for result in report['Results'] for v in result.get('Vulnerabilities', [])
-                       if v['Severity'] in ('HIGH', 'CRITICAL') and
-                       (result.get('Type') != 'gobinary' or
-                        (result['Target'], v['VulnerabilityID']) not in assessed_qurl)]
+    unresolved_high = unresolved_high_findings(report, assessed_qurl)
     for filename in ('evidence.json', 'observations.json'):
         (output / ('runtime-' + filename)).write_bytes((runtime_evidence / filename).read_bytes())
     unresolved = sorted(set(records) - set(backports['advisory_ids']) - set(applicability['advisory_ids']))

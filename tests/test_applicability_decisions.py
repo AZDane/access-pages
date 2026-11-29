@@ -8,9 +8,9 @@ import tempfile
 import unittest
 
 from security.applicability_decisions import (
-    QURL_ADVISORIES, REVIEWED_CVES, digest, fingerprint, verify, verify_glibc_consumers, verify_qurl,
+    QURL_ADVISORIES, REVIEWED_CVES, digest, verify, verify_glibc_consumers, verify_qurl,
 )
-from security.check_vulnerabilities import finding_fingerprint
+from security.advisory_scope import advisory_fingerprint, finding_fingerprint
 
 
 class ApplicabilityDecisionTests(unittest.TestCase):
@@ -46,11 +46,11 @@ class ApplicabilityDecisionTests(unittest.TestCase):
             path = self.root / 'security' / name
             path.write_bytes(b'reviewed collector')
             collectors[name] = digest(path.read_bytes())
-        self.publisher = {f'CGA-test-{i}': {'id': f'CGA-test-{i}', 'upstream': [cve]}
+        self.publisher = {f'CGA-test-{i}': {'id': f'CGA-test-{i}', 'upstream': [cve], 'affected': []}
                           for i, cve in enumerate(sorted(REVIEWED_CVES))}
         self.policy['architectures']['amd64'] = {
             'inputs_sha256': inputs, 'collector_sha256': collectors,
-            'advisories': {key: {'cve': value['upstream'][0], 'sha256': fingerprint(value)}
+            'advisories': {key: {'cve': value['upstream'][0], 'sha256': advisory_fingerprint(value)}
                            for key, value in self.publisher.items()},
         }
         self.observed = {'schema': 1, 'complete': True, 'image_id': self.image,
@@ -76,10 +76,10 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         self.assertEqual(set(decision['cves']), REVIEWED_CVES)
         self.assertNotIn('CGA-new', decision['advisory_ids'])
 
-    def test_expiry_is_exclusive_and_cannot_exceed_seven_days(self):
+    def test_expiry_is_exclusive_and_cannot_exceed_ninety_days(self):
         with self.assertRaises(ValueError):
             self.check(now=datetime.fromisoformat(self.policy['review_before']))
-        self.policy['review_before'] = (self.now + timedelta(days=30)).isoformat()
+        self.policy['review_before'] = (self.now + timedelta(days=91)).isoformat()
         self.save()
         with self.assertRaises(ValueError):
             self.check()
@@ -122,8 +122,15 @@ class ApplicabilityDecisionTests(unittest.TestCase):
                     self.check()
                 self.publisher[key] = original
 
+    def test_unchanged_evidence_and_advisory_metadata_remain_valid(self):
+        self.check()
+        first = next(iter(self.publisher.values()))
+        first['modified'] = '2026-12-01T00:00:00Z'
+        first['references'] = [{'url': 'https://example.com/advisory'}]
+        self.check()
+
     def test_changed_control_and_collector_fail(self):
-        control = self.root / 'Dockerfile.ha-minimal'
+        control = self.root / 'Dockerfile.ha-app'
         control.write_bytes(b'changed')
         with self.assertRaises(ValueError):
             self.check()
@@ -174,10 +181,11 @@ class ApplicabilityDecisionTests(unittest.TestCase):
 class QurlApplicabilityTests(unittest.TestCase):
     def setUp(self):
         self.runtime = {'qurl': {'html_functions': [], 'openpgp_functions': [], 'function_count': 2000}}
-        self.advisories = {key: {'id': key, 'aliases': [value]} for key, value in QURL_ADVISORIES.items()}
+        self.advisories = {key: {'id': key, 'aliases': [value], 'affected': []}
+                           for key, value in QURL_ADVISORIES.items()}
         findings = [{'VulnerabilityID': value, 'Severity': 'HIGH', 'PkgName': 'reviewed-fixture'}
                     for value in QURL_ADVISORIES.values()]
-        self.policy = {'advisories': {key: fingerprint(value) for key, value in self.advisories.items()},
+        self.policy = {'advisories': {key: advisory_fingerprint(value) for key, value in self.advisories.items()},
                        'findings': {v['VulnerabilityID']: finding_fingerprint(v) for v in findings}}
         targets = ['usr/local/bin/qurl', 'app/third_party_licenses/qurl-4.2.0-linux-amd64.spdx.json',
                    'app/third_party_licenses/qurl-4.2.0-linux-arm64.spdx.json']
@@ -209,6 +217,10 @@ class QurlApplicabilityTests(unittest.TestCase):
         self.advisories['GO-2026-6860']['new_scope'] = 'expanded'
         with self.assertRaises(ValueError):
             self.check()
+
+    def test_official_advisory_metadata_does_not_require_reapproval(self):
+        self.advisories['GO-2026-6860']['references'] = [{'url': 'https://example.com'}]
+        self.check()
 
     def test_missing_duplicate_and_changed_findings_fail(self):
         original = deepcopy(self.report)

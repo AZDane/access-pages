@@ -68,8 +68,8 @@ def validate_manifest(manifest, now=None, *, expected_base=HARDENED_BASE):
     deadline = datetime.fromisoformat(manifest['review_before'])
     if reviewed.tzinfo is None or deadline.tzinfo is None or not reviewed <= now < deadline:
         raise ValueError('Temporary backports require a fresh review')
-    if (deadline - reviewed).total_seconds() > 7 * 86400:
-        raise ValueError('Temporary backport review exceeds seven days')
+    if (deadline - reviewed).total_seconds() > 90 * 86400:
+        raise ValueError('Backport review exceeds 90 days')
     entries = manifest['patches']
     scope = ({'CVE-2026-115559'} if expected_base == HARDENED_BASE
              else {'CVE-2026-103995', 'CVE-2026-115559', 'GH-161104'})

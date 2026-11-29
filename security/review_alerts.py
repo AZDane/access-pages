@@ -43,12 +43,12 @@ def alerts(baseline, today):
     groups = {}
     for entry in baseline["dispositions"]:
         due = date.fromisoformat(entry["review_due"])
-        if due <= today + timedelta(days=7):
+        if due <= today + timedelta(days=14):
             groups.setdefault(due, []).append(entry)
     result = {}
     for due, entries in sorted(groups.items()):
         marker = f"{MARKER}{due.isoformat()} -->"
-        phase = "expired" if due <= today else "due within seven days"
+        phase = "expired" if due <= today else "due within fourteen days"
         lines = [marker, "", f"Security assessments are **{phase}** on {due} (UTC).", "",
                  "Review the current baseline, upstream fixes, and evidence for both amd64 and arm64.",
                  "Prefer patched stable packages or official binaries. Do not extend dates without",
@@ -58,8 +58,7 @@ def alerts(baseline, today):
         for entry in sorted(entries, key=lambda item: (item["id"], item["type"])):
             packages = ", ".join(f"{p['name']} {p['version']}" for p in entry["packages"])
             lines.append(f"| {entry['id']} | {packages} | {entry['owner']} | {entry['reviewed_on']} |")
-        lines.extend(["", "Source: [vulnerability baseline](https://github.com/AZDane/access-pages/blob/main/security/vulnerability-baseline.json)",
-                      "[hardened assessments](https://github.com/AZDane/access-pages/blob/main/packaging/minimal/applicability.json),",
+        lines.extend(["", "Source: [hardened assessments](https://github.com/AZDane/access-pages/blob/main/packaging/minimal/applicability.json),",
                       "[backports](https://github.com/AZDane/access-pages/tree/main/packaging),",
                       "and [review policy](https://github.com/AZDane/access-pages/blob/main/security/README.md).", "",
                       "The vulnerability gate continues to reject expired assessments. This alert does",
@@ -123,12 +122,10 @@ def synchronize(planned, api):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--baseline", type=Path, default=Path("security/vulnerability-baseline.json"))
     parser.add_argument("--repository", default="AZDane/access-pages")
     parser.add_argument("--write-issues", action="store_true", help="Create/update alerts; otherwise print only")
     args = parser.parse_args()
-    baseline = json.loads(args.baseline.read_text())
-    baseline['dispositions'].extend(hardened_reviews(Path('packaging')))
+    baseline = {'dispositions': hardened_reviews(Path('packaging'))}
     planned = alerts(baseline, datetime.now(timezone.utc).date())
     print(json.dumps(list(planned.values()), indent=2))
     if args.write_issues:

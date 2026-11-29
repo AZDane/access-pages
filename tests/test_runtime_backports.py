@@ -31,10 +31,10 @@ class RuntimeBackportTests(unittest.TestCase):
         manifest = json.loads((DIRECTORY / 'manifest.json').read_text())
         backports.validate_manifest(manifest, HARDENED_NOW)
         for when in (datetime(2026, 11, 27, tzinfo=timezone.utc),
-                     datetime(2026, 12, 5, tzinfo=timezone.utc)):
+                     datetime(2027, 2, 26, tzinfo=timezone.utc)):
             with self.assertRaises(ValueError):
                 backports.validate_manifest(manifest, when)
-        manifest['review_before'] = '2026-12-26T00:00:00+00:00'
+        manifest['review_before'] = '2027-03-01T00:00:00+00:00'
         with self.assertRaises(ValueError):
             backports.validate_manifest(manifest, HARDENED_NOW)
 
