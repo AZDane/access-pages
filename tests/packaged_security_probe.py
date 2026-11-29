@@ -71,6 +71,7 @@ mkdir(DATA / "secrets", 0, 2003, 0o750)
 for path, owner, group, mode in (
     (DATA / "admin-runtime/smtp.json", 2100, 2100, 0o600),
     (DATA / "admin-runtime/admin-token", 2100, 2100, 0o600),
+    (DATA / "pages/.guest-access.lock", 2100, 2000, 0o640),
     (DATA / "secrets/layerv-api-key", 0, 2003, 0o640),
     (DATA / "page-capabilities.json", 0, 0, 0o600),
 ):
