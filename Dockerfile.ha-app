@@ -17,8 +17,14 @@ RUN go test ./cmd/guest-endpoint \
 FROM --platform=$BUILDPLATFORM golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS lego
 ARG TARGETOS
 ARG TARGETARCH
-RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} GOBIN=/out \
-    go install github.com/go-acme/lego/v5@v5.6.0
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} \
+    go install github.com/go-acme/lego/v5@v5.8.1 \
+    && mkdir -p /out \
+    && if [ "${TARGETARCH}" = "$(go env GOARCH)" ]; then \
+         cp /go/bin/lego /out/lego; \
+       else \
+         cp "/go/bin/${TARGETOS:-linux}_${TARGETARCH}/lego" /out/lego; \
+       fi
 
 FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS timezone
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \

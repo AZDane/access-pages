@@ -1,11 +1,11 @@
 # Third-party notices
 
 This distribution includes the official qURL 4.2.0 binary (embedded Connector
-0.14.5), the Access Pages Go guest endpoint, the lego v5.6.0 ACME client, the
+0.14.5), the Access Pages Go guest endpoint, the lego v5.8.1 ACME client, the
 Go standard library, Python 3.15, the local QR code library, and base-image
 operating-system packages. The lego client is used only for optional
 local-only TLS certificate provisioning. Its MIT license is supplied as
-`third_party_licenses/lego-v5.6.0-LICENSE`.
+`third_party_licenses/lego-v5.8.1-LICENSE`.
 
 The complete license text shipped in the qURL release archive is
 `third_party_licenses/qurl-4.2.0-LICENSE` (MIT). The Go 1.26.11 and 1.27.3
