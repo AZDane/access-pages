@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.166 — Refresh the production security runtime
+
+- Update the pinned official Chainguard runtime to its reviewed, vendor-maintained security build.
+- Remove the HTTP backport after verifying the vendor fix on both supported architectures. Retain the IMAP backport and the standalone Alpine backports that remain necessary.
+- Reconcile current publisher advisories and retain bounded applicability decisions for the remaining findings. Unfiltered vulnerability reports and existing release gates remain in place.
+- Preserve existing settings, guest grants, LayerV access, and AppArmor confinement. No migration or connection reset is required.
+
+**Security review:** The approved applicability and standalone assessments expire at **December 5, 2026 00:00 UTC**. They apply only to the reviewed runtime, application paths, native binaries, and confinement, and must be rechecked if those assumptions change.
+
 ## 0.1.165 — Close the popup after sharing a guest link
 
 - Close the guest creation popup after confirming Finished Sharing, instead of leaving a blank form that can incorrectly warn about unsaved changes.
