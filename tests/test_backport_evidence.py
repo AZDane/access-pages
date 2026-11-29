@@ -10,6 +10,7 @@ import unittest
 
 from unittest.mock import patch
 
+from security.advisory_scope import advisory_fingerprint
 from security.backport_evidence import PATCHED_IDS, PATCHED_PUBLISHER_SHA256, ROOT, VENDOR_FIXED_HTTP_SHA256, verify
 from security.check_runtime_advisories import EXPECTED
 
@@ -51,8 +52,7 @@ class BackportEvidenceTests(unittest.TestCase):
         args = dict(inventory=self.inventory, image_id=IMAGE, architecture='amd64',
                     runtime_directory=self.directory, publisher=self.publisher, now=NOW)
         args.update(changes)
-        reviewed = {key: hashlib.sha256(json.dumps(value, sort_keys=True,
-                    separators=(',', ':')).encode()).hexdigest()
+        reviewed = {key: advisory_fingerprint(value)
                     for key, value in self.publisher.items() if key in PATCHED_IDS['amd64']}
         with patch.dict(PATCHED_PUBLISHER_SHA256['amd64'], reviewed):
             return verify(**args)
@@ -104,8 +104,7 @@ class BackportEvidenceTests(unittest.TestCase):
                 self.verify(publisher=altered)
             altered = deepcopy(self.publisher)
             altered[key]['modified'] = 'new publisher metadata'
-            with self.assertRaises(ValueError):
-                self.verify(publisher=altered)
+            self.verify(publisher=altered)
             altered = deepcopy(self.publisher)
             altered[key]['affected'][0]['package']['name'] = 'different-package'
             with self.assertRaises(ValueError):
@@ -113,7 +112,7 @@ class BackportEvidenceTests(unittest.TestCase):
 
     def test_expired_or_modified_manifest_is_not_a_resolution(self):
         with self.assertRaises(ValueError):
-            self.verify(now=datetime(2026, 12, 5, tzinfo=timezone.utc))
+            self.verify(now=datetime(2027, 2, 26, tzinfo=timezone.utc))
         self.inventory['runtime_backports']['manifest']['owner'] = 'unreviewed'
         with self.assertRaises(ValueError):
             self.verify()

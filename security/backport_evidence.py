@@ -8,9 +8,11 @@ from pathlib import Path
 try:
     from .check_runtime_advisories import validate as validate_runtime
     from .runtime_backports import validate_manifest
+    from .advisory_scope import advisory_fingerprint
 except ImportError:
     from check_runtime_advisories import validate as validate_runtime
     from runtime_backports import validate_manifest
+    from advisory_scope import advisory_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
 PATCHED_IDS = {
@@ -18,8 +20,8 @@ PATCHED_IDS = {
     'arm64': {'CGA-6xgj-68hx-crr2': 'CVE-2026-115559'},
 }
 PATCHED_PUBLISHER_SHA256 = {
-    'amd64': {'CGA-m8px-jh69-pj3g': 'fe5e5eed6379dea5fa0af4ad38edc7266a5fcf3c9f40519ba6823893e95251ea'},
-    'arm64': {'CGA-6xgj-68hx-crr2': '0511c98434cdfffb84755341969ee52d708ab334d8d71b0f2a17c993e693e485'},
+    'amd64': {'CGA-m8px-jh69-pj3g': 'baf0fc34ebcd61992cc8281c8db4e9ea111675f95479179abf867793b2e5a1b1'},
+    'arm64': {'CGA-6xgj-68hx-crr2': '57de2dd138cb9571d7eb590c1a2326c80875d2b04e3fa253d7010c284e1165f6'},
 }
 VENDOR_FIXED_HTTP_SHA256 = 'a7cbea0d057eb87747c590e88cbf8a24e2e35ca3bc26b99b69f21c91a0f1c857'
 
@@ -65,8 +67,7 @@ def verify(inventory, image_id, architecture, runtime_directory, publisher, now=
         if advisory_id not in publisher:
             raise ValueError('Missing original publisher record for backport')
         record = publisher[advisory_id]
-        actual_sha256 = hashlib.sha256(json.dumps(record, sort_keys=True,
-                                     separators=(',', ':')).encode()).hexdigest()
+        actual_sha256 = advisory_fingerprint(record)
         if actual_sha256 != PATCHED_PUBLISHER_SHA256[architecture][advisory_id]:
             raise ValueError('Backported publisher advisory changed; reassessment required')
         cves = {value for value in record.get('upstream', []) if value.startswith('CVE-')}

@@ -2,7 +2,7 @@ name: Security review alerts
 
 on:
   schedule:
-    - cron: "23 0 * * *"
+    - cron: "23 8 * * 1"
   workflow_dispatch:
     inputs:
       write_issues:
@@ -13,7 +13,6 @@ on:
     paths:
       - .github/workflows/security-review-alerts.yml
       - security/review_alerts.py
-      - security/vulnerability-baseline.json
       - packaging/minimal/applicability.json
       - packaging/minimal/patches/manifest.json
       - packaging/standalone/manifest.json

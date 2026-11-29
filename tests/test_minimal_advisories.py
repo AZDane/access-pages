@@ -4,7 +4,7 @@ from copy import deepcopy
 import unittest
 from unittest.mock import patch
 
-from security.minimal_advisories import fetch, inventory_matches, query_package
+from security.minimal_advisories import fetch, inventory_matches, query_package, unresolved_high_findings
 
 
 class MinimalAdvisoryTests(unittest.TestCase):
@@ -73,6 +73,17 @@ class MinimalAdvisoryTests(unittest.TestCase):
         for url in ('file:///etc/passwd', 'http://api.osv.dev/v1/query', 'https://example.com/data'):
             with self.assertRaises(ValueError):
                 fetch(url)
+
+    def test_new_high_or_critical_finding_blocks_promotion(self):
+        report = {'Results': [
+            {'Type': 'gobinary', 'Target': 'usr/local/bin/qurl', 'Vulnerabilities': [
+                {'VulnerabilityID': 'GO-reviewed', 'Severity': 'HIGH'},
+                {'VulnerabilityID': 'GO-new', 'Severity': 'CRITICAL'}]},
+            {'Type': 'os-pkgs', 'Vulnerabilities': [
+                {'VulnerabilityID': 'CVE-new', 'Severity': 'HIGH'}]},
+        ]}
+        unresolved = unresolved_high_findings(report, {('usr/local/bin/qurl', 'GO-reviewed')})
+        self.assertEqual({row['VulnerabilityID'] for row in unresolved}, {'GO-new', 'CVE-new'})
 
 
 if __name__ == '__main__':

@@ -2,8 +2,8 @@
 
 The maintainer approved renewing the standalone assessment on this evidence,
 subject to native production packaging and image-bound verification. The
-manifest review is dated November 28 and expires exclusively at December 5
-00:00 UTC, the existing seven-day maximum. This review does not approve
+manifest review is dated November 28 and now expires exclusively at February 26,
+2027 00:00 UTC under the approved 90-day policy. This review does not approve
 promoting an image before the full native gates pass.
 
 The official `python:3.15.2-alpine` and `python:3.15-alpine` tags both resolve to

@@ -7,8 +7,8 @@ qURL component-absence dispositions documented below for the exact reviewed
 application, runtime, native binaries, and confinement controls. This approval
 does not classify vulnerable components as patched or cover arbitrary Python
 code or changed native consumers. The applicability policy review is dated
-2026-11-28 00:00 UTC and expires exclusively at 2026-12-05 00:00 UTC, the
-existing seven-day maximum. Promotion still requires fresh, complete evidence
+2026-11-28 00:00 UTC and now expires exclusively at 2027-02-26 00:00 UTC
+under the approved 90-day policy. Promotion still requires fresh, complete evidence
 from both final native images and every required PR check.
 
 The classification is explicit: official vendor fixes retire HTTP

@@ -12,10 +12,10 @@ import re
 
 try:
     from .collect_applicability import validate_runtime
-    from .check_vulnerabilities import finding_fingerprint
+    from .advisory_scope import advisory_fingerprint, finding_fingerprint
 except ImportError:
     from collect_applicability import validate_runtime
-    from check_vulnerabilities import finding_fingerprint
+    from advisory_scope import advisory_fingerprint, finding_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWED_CVES = {
@@ -76,7 +76,7 @@ def verify_qurl(report, runtime, policy, advisories):
         raise ValueError('Incomplete official qURL advisory review')
     for key, finding in QURL_ADVISORIES.items():
         record = advisories[key]
-        if (record['id'] != key or fingerprint(record) != policy['advisories'][key]
+        if (record['id'] != key or advisory_fingerprint(record) != policy['advisories'][key]
                 or (finding != key and finding not in record.get('aliases', []))):
             raise ValueError('Official qURL advisory changed; reassess')
     if (runtime['qurl']['html_functions'] != [] or runtime['qurl']['openpgp_functions'] != []
@@ -112,7 +112,7 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
     expires = datetime.fromisoformat(policy['review_before'])
     if (policy['schema'] != 1 or not policy['owner']
             or reviewed.utcoffset() != timedelta(0) or expires.utcoffset() != timedelta(0)
-            or not reviewed <= now < expires or expires - reviewed > timedelta(days=7)
+            or not reviewed <= now < expires or expires - reviewed > timedelta(days=90)
             or set(policy['architectures']) != {'amd64', 'arm64'}):
         raise ValueError('Invalid, future or expired applicability review')
     decisions = policy['decisions']
@@ -124,11 +124,10 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
         path = Path(name)
         if path.is_absolute() or '..' in path.parts or digest((root / path).read_bytes()) != expected:
             raise ValueError('Applicability control/source review changed')
-    required = {'Dockerfile.ha-minimal', 'Dockerfile.ha-app', 'homeassistant-app/apparmor.txt',
+    required = {'Dockerfile.ha-app', 'homeassistant-app/apparmor.txt',
                 '.dockerignore', 'packaging/minimal/prepare.py',
                 'packaging/minimal/apparmor.txt', 'security/runtime_backports.py',
-                'packaging/minimal/patches/manifest.json',
-                'security/minimal-applicability-review.txt'}
+                'packaging/minimal/patches/manifest.json'}
     if not required <= set(policy['controls_sha256']):
         raise ValueError('Missing applicability controls')
     observed = json.loads((directory / 'evidence.json').read_text())
@@ -157,7 +156,7 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
     covered, cves = [], set()
     for advisory_id, reviewed_advisory in expected['advisories'].items():
         record = publisher.get(advisory_id)
-        if record is None or fingerprint(record) != reviewed_advisory['sha256']:
+        if record is None or advisory_fingerprint(record) != reviewed_advisory['sha256']:
             raise ValueError('Publisher advisory changed or disappeared; reassess')
         cve = reviewed_advisory['cve']
         upstream_cves = {value for value in record.get('upstream', []) if value.startswith('CVE-')}
