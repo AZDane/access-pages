@@ -213,8 +213,8 @@
         "verify_unreachable.py": "b74868871d1e8c6b262c872329bd72da8d3bc265b7bb3baa99a6d6c408115a67"
       },
       "inputs_sha256": {
-        "native.json": "cd00d75faafd4dc05a38ffc7fe16907f5f9a949de2272bad98e7a833078542fa",
-        "runtime.json": "fdab0bc363d6b674dcae0d109757cced86a46509f982d6b136c5cb0619e26209"
+        "native.json": "2b182938e38d6285ab0b135ea6e123561d91b482c7ac5fb9af35d580be71ee30",
+        "runtime.json": "ea4b90d928062ee2a1b8f9536d209dedc91d2218407735d08f43a26283e809ca"
       }
     },
     "arm64": {
@@ -430,16 +430,16 @@
         "verify_unreachable.py": "b74868871d1e8c6b262c872329bd72da8d3bc265b7bb3baa99a6d6c408115a67"
       },
       "inputs_sha256": {
-        "native.json": "6969f1d0358ceca7f537769a3f046957cacabb7c980798947ac6e6a2ec9177d9",
-        "runtime.json": "34b5a75ed598dcb5cda5856ff132e9c51f4d7fe82174b2c56c5f7e24fd035206"
+        "native.json": "cf1303ba7b5093a0c517d8785382ca3544ad5abfac26a2246696796ca7741976",
+        "runtime.json": "d7ecbf0c3107700704cc3059bd8bb06d9b8451091c6997bf8d760a1835c0c365"
       }
     }
   },
   "controls_sha256": {
     ".dockerignore": "0d263ae8a9e03d59745c88a6713e0aea3925955235102b2283cdd38a0b8bbc6d",
-    "Dockerfile.ha-app": "1809b5cafb576cc482ff5fe80130da0da4638496f2617fd52d9dfbb8743a1606",
-    "homeassistant-app/apparmor.txt": "d179d275ba2e74dd4cafe2e44bac473c16f75fc8c8601fd57c84fde48231d7a6",
-    "packaging/minimal/apparmor.txt": "2c496156d5294e63385e0ee1a397e1ca6a9f31b77254907c1c849b56635fbdaa",
+    "Dockerfile.ha-app": "d20295a91688cdd998e242bd946e39ea3754de6c795adc087e5b7c2356630726",
+    "homeassistant-app/apparmor.txt": "87f566591f49c734bfce0ece0ba160fa79a8f706980b8f8afdea6a9bb78a0a99",
+    "packaging/minimal/apparmor.txt": "70043b6d8355a9f40c9ec48e2076457ee08352ceafd98cf0b6bf01936702be5c",
     "packaging/minimal/patches/CVE-2026-115559.patch": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
     "packaging/minimal/patches/manifest.json": "bf17165c09da9b05056d2d59917311949bdc57426d35119f3c101378d91e1de3",
     "packaging/minimal/prepare.py": "0b11b8a3b6a4e1f7305a45a090febf0f155fbd440f8427ec508cb5e7083e5aec",
