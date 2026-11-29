@@ -24,7 +24,10 @@ docker run --rm --pull=never --platform "linux/$architecture" --network none \
   --user 2103:2103 --entrypoint python \
   --volume "$PWD/tests/packaged_qurl_probe.py:/tmp/probe.py:ro" "$image" /tmp/probe.py
 if [[ "$architecture" == amd64 ]]; then
-  docker run --rm --pull=never --network none --user 1000:1000 --entrypoint python \
+  # Unit tests need their own writable state; real image permissions are
+  # checked by the packaged probes above and the confined runs below.
+  docker run --rm --pull=never --network none --user 1000:1000 \
+    --tmpfs /data:rw,uid=1000,gid=1000,mode=0700 --entrypoint python \
     --volume "$PWD:/src:ro" --workdir /src --env PYTHONPATH=/src \
     "$image" -m unittest discover -s tests -v
 fi

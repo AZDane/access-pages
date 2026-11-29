@@ -444,7 +444,7 @@
     "packaging/minimal/patches/manifest.json": "bf17165c09da9b05056d2d59917311949bdc57426d35119f3c101378d91e1de3",
     "packaging/minimal/prepare.py": "0b11b8a3b6a4e1f7305a45a090febf0f155fbd440f8427ec508cb5e7083e5aec",
     "security/runtime_backports.py": "84a8a5a029c0ca404655b4cac503dc9cd28fee4dda4c0f0871cc0ab4eb3dbd84",
-    "tests/check_packaged_image.sh": "2fa23119f8e722e21d3534d200a28b669fcaf276a116db8c33606affef86b3c1"
+    "tests/check_packaged_image.sh": "a94c979b5fe863986dccb5813713905b7b8f4535d7f74d56ebac60ca8f536cd8"
   },
   "decisions": {
     "CVE-2026-107493": {
