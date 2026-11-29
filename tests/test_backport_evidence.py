@@ -8,10 +8,12 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from security.backport_evidence import PATCHED_IDS, ROOT, verify
+from unittest.mock import patch
+
+from security.backport_evidence import PATCHED_IDS, PATCHED_PUBLISHER_SHA256, ROOT, VENDOR_FIXED_HTTP_SHA256, verify
 from security.check_runtime_advisories import EXPECTED
 
-NOW = datetime(2026, 11, 19, 18, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 28, 18, tzinfo=timezone.utc)
 IMAGE = 'sha256:' + 'a' * 64
 
 
@@ -24,11 +26,13 @@ class BackportEvidenceTests(unittest.TestCase):
         manifest = json.loads(raw)
         self.inventory = {'runtime_backports': {'manifest': manifest,
             'manifest_sha256': hashlib.sha256(raw).hexdigest()},
-            'files': {p['installed_path']: p['after_sha256'] for p in manifest['patches']}}
+            'files': {**{p['installed_path']: p['after_sha256'] for p in manifest['patches']},
+                      '/usr/lib/python3.15/http/client.py': VENDOR_FIXED_HTTP_SHA256}}
         modules = {'CVE-2026-103995': 'http.client', 'CVE-2026-115559': 'imaplib'}
         self.observations = {'schema': 1, 'machine': 'x86_64', 'python': '3.15.2',
             'checks': dict.fromkeys(EXPECTED, True),
-            'library_sha256': {modules[p['cve']]: p['after_sha256'] for p in manifest['patches']}}
+            'library_sha256': {**{modules[p['cve']]: p['after_sha256'] for p in manifest['patches']},
+                               'http.client': VENDOR_FIXED_HTTP_SHA256}}
         self.decision = {'image_id': IMAGE, 'architecture': 'amd64', 'complete': True,
             'promotion_allowed': True, 'failed_checks': [], 'collected_at': NOW.isoformat(),
             'probe_sha256': hashlib.sha256((ROOT / 'tests/packaged_advisory_observations.py').read_bytes()).hexdigest()}
@@ -47,7 +51,11 @@ class BackportEvidenceTests(unittest.TestCase):
         args = dict(inventory=self.inventory, image_id=IMAGE, architecture='amd64',
                     runtime_directory=self.directory, publisher=self.publisher, now=NOW)
         args.update(changes)
-        return verify(**args)
+        reviewed = {key: hashlib.sha256(json.dumps(value, sort_keys=True,
+                    separators=(',', ':')).encode()).hexdigest()
+                    for key, value in self.publisher.items() if key in PATCHED_IDS['amd64']}
+        with patch.dict(PATCHED_PUBLISHER_SHA256['amd64'], reviewed):
+            return verify(**args)
 
     def test_only_exact_reviewed_advisories_are_recognized(self):
         self.publisher['CGA-other'] = {'upstream': ['CVE-unrelated']}
@@ -95,13 +103,17 @@ class BackportEvidenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.verify(publisher=altered)
             altered = deepcopy(self.publisher)
+            altered[key]['modified'] = 'new publisher metadata'
+            with self.assertRaises(ValueError):
+                self.verify(publisher=altered)
+            altered = deepcopy(self.publisher)
             altered[key]['affected'][0]['package']['name'] = 'different-package'
             with self.assertRaises(ValueError):
                 self.verify(publisher=altered)
 
     def test_expired_or_modified_manifest_is_not_a_resolution(self):
         with self.assertRaises(ValueError):
-            self.verify(now=datetime(2026, 11, 26, tzinfo=timezone.utc))
+            self.verify(now=datetime(2026, 12, 5, tzinfo=timezone.utc))
         self.inventory['runtime_backports']['manifest']['owner'] = 'unreviewed'
         with self.assertRaises(ValueError):
             self.verify()

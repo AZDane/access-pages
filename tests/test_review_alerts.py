@@ -27,17 +27,17 @@ class ReviewAlertTests(unittest.TestCase):
             self.assertIn("expired" if day >= 26 else "due within seven days", next(iter(planned.values()))["body"])
         self.assertEqual(self.baseline, original)
 
-    def test_hardened_and_both_backport_reviews_are_included_without_renewal(self):
+    def test_hardened_and_both_backport_reviews_follow_approved_dates(self):
         entries = hardened_reviews(Path('packaging'))
-        self.assertEqual(len(entries), 30)
+        self.assertEqual(len(entries), 26)
         self.assertEqual({e['id'] for e in entries if e['type'] == 'hardened-runtime'},
                          REVIEWED_CVES)
-        self.assertEqual({e['review_due'] for e in entries}, {'2026-11-26'})
-        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 5)
-        planned = alerts({'dispositions': entries}, date(2026, 11, 26))
+        self.assertEqual({e['review_due'] for e in entries}, {'2026-12-05'})
+        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 4)
+        planned = alerts({'dispositions': entries}, date(2026, 11, 28))
         self.assertEqual(len(planned), 1)
-        body = next(iter(planned.values()))['body']
-        self.assertIn('expired', body)
+        body = '\n'.join(item['body'] for item in planned.values())
+        self.assertIn('due within seven days', body)
         for entry in entries:
             self.assertIn(entry['id'], body)
         self.assertIn('standalone Python backport', body)
