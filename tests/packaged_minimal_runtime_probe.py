@@ -30,11 +30,11 @@ for record in Path('/lib/apk/db/installed').read_text().strip().split('\n\n'):
         packages[fields['P']] = fields['V']
 assert len(packages) == 30, packages
 for package, version in {
-    'python-3.15': '3.15.2_git20261113-r0',
+    'python-3.15': '3.15.2_git20261127-r0',
     'sqlite-libs': '3.54.1-r1',
     'openssl-4.0-libssl': '4.0.3-r8',
     'openssl-4.0-libcrypto': '4.0.3-r8',
-    'ca-certificates-bundle': '20261020-r0',
+    'ca-certificates-bundle': '20261020-r1',
 }.items():
     assert packages[package] == version, (package, packages.get(package))
 for command in ('sh', 'bash', 'apk', 'apt', 'dpkg', 'pip', 'mount', 'umount', 'nsenter', 'infocmp', 'perl'):

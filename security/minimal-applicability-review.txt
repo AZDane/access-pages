@@ -1,5 +1,128 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+Owner-approved reassessment — 2026-11-28 UTC
+
+The maintainer approved the 19 bounded runtime CVE dispositions and three
+qURL component-absence dispositions documented below for the exact reviewed
+application, runtime, native binaries, and confinement controls. This approval
+does not classify vulnerable components as patched or cover arbitrary Python
+code or changed native consumers. The applicability policy review is dated
+2026-11-28 00:00 UTC and now expires exclusively at 2027-02-26 00:00 UTC
+under the approved 90-day policy. Promotion still requires fresh, complete evidence
+from both final native images and every required PR check.
+
+The classification is explicit: official vendor fixes retire HTTP
+CVE-2026-103995 and six older glibc/Python/Expat assessments; the still
+vendor-unfixed IMAP CVE-2026-115559 is covered by the retained exact backport;
+the other 19 runtime CVEs remain installed and have bounded applicability
+decisions. The qURL advisories remain visible in the unfiltered scanner report
+and have separate exact-binary component-absence decisions. Publisher records,
+source and binary hashes, collector hashes, and invalidation checks remain
+mandatory.
+
+Production runtime maintenance reassessment — 2026-11-28 UTC
+
+This section supersedes the 2026-11-19 runtime inventory and dispositions below;
+the historical text is retained to show why prior decisions changed. The new
+official Chainguard Python index is
+sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f;
+amd64 manifest sha256:ab63e38ce442f2b46aba7f1a786c2cf7e0f4da3cebe36c720bb9518bc6e19fd7
+and arm64 manifest sha256:1f35cc22df729f680708718d926d107ee412c63a52e6b489913a9ce40f595b9f.
+The official package inventories have 30 packages each. The new Python package
+is 3.15.2_git20261127-r0, glibc is 2.44-r30 and Expat is 2.11.0-r0. These
+are publisher-built packages; no library was transplanted from another image.
+
+Fresh OSV queries against each exact architecture inventory return 52 matching
+Chainguard records and 20 unique CVEs per architecture. Current publisher JSON
+was fetched for all 104 architecture-specific records. For the new base,
+CVE-2026-103995 is vendor-fixed in the installed Python (publisher fixed event
+3.15.2_git20261120-r0; installed 20261127-r0), and both installed and executed
+http.client.py hash to a7cbea0d057eb87747c590e88cbf8a24e2e35ca3bc26b99b69f21c91a0f1c857.
+The full 15-check HTTP/IMAP defect probe and pinned upstream Python security
+suite passed locally on the amd64 candidate (396 tests, 5 skips). The hardened
+HTTP backport is removed; the IMAP backport remains because the current vendor
+imaplib.py is still the reviewed vulnerable input hash. Standalone Alpine's
+official 3.15.2-alpine index remains unchanged and still needs all three
+existing standalone patches.
+
+Publisher fixed events and current inventory also retire six earlier bounded
+decisions: glibc CVE-2026-100290 and CVE-2026-115819 (fixed at 2.44-r20),
+Python CVE-2026-115791 and CVE-2026-124249 (fixed at
+3.15.2_git20261113-r0), and Expat CVE-2026-124317 and CVE-2026-128241
+(fixed at 2.11.0-r0). The old HTTP, archive-CLI and CookieJar watch records
+disappeared from the new matching OSV feed. Their removal follows the
+publisher fixed events and version checks above, not an assumed clean scan.
+All 52 currently matching IDs per architecture are watched; any disappearance
+requires another review. Raw scanner findings remain unfiltered.
+Compared with the last successful main native run 45106203483, each new base
+loses 13 matching IDs (the six fixed CVEs above and vendor-fixed HTTP), gains
+nine IDs for the three new glibc CVEs, and retains 43. Of the retained records,
+27 full publisher JSON records changed: all 27 changed status from detection to
+pending_upstream_fix; six also gained CVSS v3 scores and references for the
+already-reviewed OpenSSL QUIC/CMS findings CVE-2026-107494 and
+CVE-2026-121482; three gained references for DANE finding CVE-2026-84786.
+The current records keep the same CVE scope and affected components for the
+retained cases. No changed record claims a vendor fix. The current publisher
+records are pinned by exact whole-record hashes; the removed records are not
+silently omitted from the rationale. Current official Go advisories and all
+nine qURL findings per architecture still match the exact existing review.
+The one IMAP advisory per architecture is pinned separately by its complete
+publisher-record hash in the exact-backport gate.
+
+Three newly reported glibc CVEs remain unfixed and receive new bounded
+application-path assessments, not a vendor-fixed label:
+
+* CVE-2026-121758 is an ISO-2022-CN-EXT to UTF-8 iconv decoder overread when
+  the caller controls both input and selected source encoding. The application
+  neither selects that encoding nor calls iconv. Only libstdc++ imports iconv
+  symbols in the exact native inventory. Its sole DT_NEEDED consumer is
+  libmpdec++, which has no DT_NEEDED consumer in the image. Python _decimal
+  uses the separate C libmpdec library. The pinned source inventory excludes
+  ctypes/cffi and arbitrary native loading.
+* CVE-2026-124024 is an IBM1390/IBM1399 iconv encoder overread on UCS-4 input,
+  requiring caller-controlled encoding and carefully placed input bytes. The
+  same iconv call-path exclusion applies.
+* CVE-2026-126765 is a double free in libc glob after a narrowly timed
+  allocation failure while prefixing matches. No inventoried ELF imports
+  glob/glob64/globfree; the application's pathlib glob calls use Python's
+  scandir implementation and do not call libc glob. The source review found
+  no native bridge. The gate rejects newly imported glob or iconv consumers
+  and changes to the dormant C++ dependency closure.
+
+The glibc source advisories are:
+https://sourceware.org/pipermail/libc-alpha/2026-November/182214.html
+https://sourceware.org/pipermail/libc-alpha/2026-November/182215.html
+https://sourceware.org/pipermail/libc-alpha/2026-November/182262.html
+
+These exclusions apply to the exact shipped application and installed native
+inventory, not arbitrary Python code or hostile replacement of native modules.
+The three vulnerable glibc routines remain present. Native candidate artifacts
+from PR #109 run 46192640498 bind all observations to amd64 image
+sha256:7b1d2a3bb1d47d56e5f2e50ee17476322dcc989f2027cac907861ef861a5fb3d
+and arm64 image
+sha256:ba38dc053538cacb74d9e92ad3dfe35f9fc015e12408980b77bfb55cdb170868.
+Both passed all 15 HTTP/IMAP defect probes and the pinned upstream suite
+(396 tests, 5 skips each). The arm64 packaged runtime checks passed. The amd64
+packaged run passed 596 unit tests and demonstrated enforced AppArmor denial of
+sh, nsenter and infocmp before the reviewer gate stopped the job. Both native
+inventories contain 143 ELF files, no glob imports, and only the dormant C++
+iconv imports described above. The full unfiltered Trivy reports have nine
+qURL findings per architecture; no Wolfi finding is hidden by the scanner.
+The independent OSV publisher query still reports all 52 architecture-specific
+runtime advisories. Full image-bound advisory gates stop at the unchanged
+expired review date, as designed. PR review and renewed native verification
+are required before promotion.
+Against the last successful main native artifacts, all 30 application source
+hashes/imports/calls, the complete qURL function inventory, actual TLS ciphers,
+the reviewed Python ssl/cookie/archive modules, and OpenSSL/SQLite native bytes
+are unchanged on both architectures. Expat changed from 2.10.0 to vendor-fixed
+2.11.0 and still rejects unsupported multibyte conversions. The 16 retained
+bounded decisions therefore retain their trigger-path evidence under the exact
+new image hashes; the three new glibc decisions are assessed above. Neither
+AppArmor nor container isolation is presented as a patch for a reachable libc
+bug: those controls limit process and executable behavior, while the glibc
+dispositions depend on absent application/native call paths.
+
 Scope and adoption
 
 These are proposed, owner-controlled application applicability assessments, not

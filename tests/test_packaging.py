@@ -9,12 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PackagingTests(unittest.TestCase):
-    def test_ha_image_uses_identical_evaluated_runtime_and_verified_qurl(self):
+    def test_ha_image_uses_verified_qurl(self):
         dockerfile = (ROOT / "Dockerfile.ha-app").read_text()
-        candidate = (ROOT / "Dockerfile.ha-minimal").read_text()
-        def instructions(source):
-            return [line for line in source.splitlines() if not line.startswith('#')]
-        self.assertEqual(instructions(dockerfile), instructions(candidate))
         self.assertIn("ghcr.io/azdane/access-pages-app:0.1.163@sha256:99259c306ff6b918249d5304202e7a64acd0e0c4a9a01eb7dba93cab9a9bd2cd", dockerfile)
         for checksum in ('07e53ea1301531b4f873776f08cd02bcbe36ae728a71049a8b7f74b8840c84d9',
                          '78eb88774f2b05bfab0f3afa7963e6fa70ea5e82a64d5032e9ee0a37b34f45e7'):

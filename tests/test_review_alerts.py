@@ -18,26 +18,26 @@ class ReviewAlertTests(unittest.TestCase):
             "packages": [{"name": "libsqlite3-0", "version": "3.46.1-7+deb13u2"}],
         }]}
 
-    def test_seven_day_boundary_and_overdue_catchup(self):
+    def test_fourteen_day_boundary_and_overdue_catchup(self):
         original = deepcopy(self.baseline)
-        self.assertEqual(alerts(self.baseline, date(2026, 11, 18)), {})
-        for day in (19, 25, 26, 30):
+        self.assertEqual(alerts(self.baseline, date(2026, 11, 11)), {})
+        for day in (12, 25, 26, 30):
             planned = alerts(self.baseline, date(2026, 11, day))
             self.assertEqual(len(planned), 1)
-            self.assertIn("expired" if day >= 26 else "due within seven days", next(iter(planned.values()))["body"])
+            self.assertIn("expired" if day >= 26 else "due within fourteen days", next(iter(planned.values()))["body"])
         self.assertEqual(self.baseline, original)
 
-    def test_hardened_and_both_backport_reviews_are_included_without_renewal(self):
+    def test_hardened_and_both_backport_reviews_follow_approved_dates(self):
         entries = hardened_reviews(Path('packaging'))
-        self.assertEqual(len(entries), 30)
+        self.assertEqual(len(entries), 26)
         self.assertEqual({e['id'] for e in entries if e['type'] == 'hardened-runtime'},
                          REVIEWED_CVES)
-        self.assertEqual({e['review_due'] for e in entries}, {'2026-11-26'})
-        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 5)
-        planned = alerts({'dispositions': entries}, date(2026, 11, 26))
+        self.assertEqual({e['review_due'] for e in entries}, {'2027-02-26'})
+        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 4)
+        planned = alerts({'dispositions': entries}, date(2027, 2, 12))
         self.assertEqual(len(planned), 1)
-        body = next(iter(planned.values()))['body']
-        self.assertIn('expired', body)
+        body = '\n'.join(item['body'] for item in planned.values())
+        self.assertIn('due within fourteen days', body)
         for entry in entries:
             self.assertIn(entry['id'], body)
         self.assertIn('standalone Python backport', body)
@@ -50,7 +50,7 @@ class ReviewAlertTests(unittest.TestCase):
         third = deepcopy(second)
         third["review_due"] = "2026-12-20"
         self.baseline["dispositions"].append(third)
-        planned = alerts(self.baseline, date(2026, 11, 19))
+        planned = alerts(self.baseline, date(2026, 11, 12))
         self.assertEqual(len(planned), 1)
         body = next(iter(planned.values()))["body"]
         self.assertIn("CVE-2026-119374", body)
@@ -63,7 +63,7 @@ class ReviewAlertTests(unittest.TestCase):
         self.assertEqual(api.mock_calls, [])
 
     def test_create_deduplicate_and_reopen(self):
-        planned = alerts(self.baseline, date(2026, 11, 19))
+        planned = alerts(self.baseline, date(2026, 11, 12))
         content = next(iter(planned.values()))
         api = Mock(base="repos/AZDane/access-pages/issues")
         api.issues.return_value = []
@@ -78,9 +78,9 @@ class ReviewAlertTests(unittest.TestCase):
         api.request.assert_called_once_with("PATCH", api.base + "/100", {**content, "state": "open"})
 
     def test_changed_assessment_updates_same_issue(self):
-        old = next(iter(alerts(self.baseline, date(2026, 11, 19)).values()))
+        old = next(iter(alerts(self.baseline, date(2026, 11, 12)).values()))
         self.baseline["dispositions"][0]["packages"][0]["version"] = "reviewed-new-version"
-        planned = alerts(self.baseline, date(2026, 11, 19))
+        planned = alerts(self.baseline, date(2026, 11, 12))
         api = Mock(base="repos/AZDane/access-pages/issues")
         api.issues.return_value = [{**old, "number": 100, "state": "open"}]
         synchronize(planned, api)
@@ -89,10 +89,10 @@ class ReviewAlertTests(unittest.TestCase):
     def test_invalid_date_fails_instead_of_suppressing_alert(self):
         self.baseline["dispositions"][0]["review_due"] = "bad-date"
         with self.assertRaises(ValueError):
-            alerts(self.baseline, date(2026, 11, 19))
+            alerts(self.baseline, date(2026, 11, 12))
 
     def test_duplicate_managed_issues_fail_without_writes(self):
-        planned = alerts(self.baseline, date(2026, 11, 19))
+        planned = alerts(self.baseline, date(2026, 11, 12))
         issue = {**next(iter(planned.values())), "number": 100, "state": "open"}
         api = Mock()
         api.issues.return_value = [issue, {**issue, "number": 101}]

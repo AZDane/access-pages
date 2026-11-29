@@ -1,4 +1,29 @@
-# Image vulnerability decisions and beta publication
+# Production security maintenance policy
+
+Every production build retains unfiltered Trivy and publisher reports and fresh
+image-bound evidence from native amd64 and arm64 jobs. The gate blocks missing
+or stale evidence, changed reviewed application/runtime/native inputs, new
+unassessed publisher advisories, and new unassessed HIGH/CRITICAL scanner
+findings. Approved applicability and exact-backport decisions remain bounded to
+the verified technical assumptions. A material advisory change (affected
+package/range, fix, exploit conditions, impact, or unknown field) requires a new
+assessment immediately. Timestamps, references and scanner scoring metadata
+that do not change severity or technical scope do not renew or invalidate a
+review. Ambiguous changes fail closed.
+
+The owner reviews unchanged accepted risks at most every 90 days. The current
+November 28, 2026 assessments expire exclusively on February 26, 2027 at
+00:00 UTC. This calendar policy change was approved for the already reviewed
+production v0.1.166 scope; it is not a new vulnerability disposition. The
+weekly alert starts 14 days before expiry. Prefer an official vendor fixed
+runtime; remove each custom backport only after native defect probes and
+upstream tests establish that the installed vendor module fixes it. The
+production native package jobs provide the required evidence once per
+architecture; duplicate candidate builds have been removed.
+The existing weekly Dependabot schedule proposes Docker base, GitHub Actions,
+and browser dependency updates; each proposal must pass the same native gates.
+
+## Historical reviews
 
 One unfiltered Trivy vulnerability report per architecture is retained for 90
 days. The hardened image uses `minimal_advisories.py` for the combined scanner,
@@ -6,6 +31,34 @@ publisher, backport and applicability decision. `check_vulnerabilities.py` and
 its Debian baseline remain as historical policy for the older runtime.
 Image secret/configuration checks and repository/history checks remain separate.
 No finding is deleted, hidden, or assigned a lower severity by this policy.
+
+## Production runtime refresh in PR #109 (2026-11-28)
+
+The merged maintenance PR pins a newer official Chainguard Python runtime. Its
+vendor-fixed HTTP module replaces the hardened HTTP backport after exact-file,
+defect-probe and upstream regression checks on native amd64 and arm64. The IMAP
+backport remains necessary. Current OSV and publisher records yield 52 runtime
+advisories and 20 CVEs on each architecture: one exact IMAP backport, 16
+previously bounded application-path decisions, and three new glibc decisions.
+Six older bounded decisions and the HTTP backport are retired by verified
+publisher fixed events and installed versions. The complete unfiltered scan
+and publisher evidence remain separate. The maintainer approved the 19 bounded
+runtime dispositions and three qURL component-absence dispositions for the
+exact reviewed application, runtime, binaries, and confinement scope. The
+applicability review was dated November 28. Its current deadline is February 26,
+2027 at 00:00 UTC under the approved 90-day policy. This is not a patch claim for the
+still vulnerable components. See `minimal-applicability-review.txt` and PR
+#109's retained native artifacts for the technical evidence and limitations.
+The official `python:3.15.2-alpine` and `python:3.15-alpine` tags still resolve
+to the pinned standalone digest; 3.15.3 is not published. The three exact
+standalone patch inputs and outputs were replayed against that official arm64
+base in a local-only test image. Its 15 defect probes and pinned upstream suite
+passed under QEMU (396 tests, 5 skips); a cached amd64 standalone image passed
+the same tests. This test-only replay does not satisfy the native production
+package gate. The maintainer approved renewal of the standalone assessment,
+dated November 28 and now expiring exclusively at February 26, 2027 00:00 UTC, subject
+to successful native production packaging and image-bound verification. See
+`standalone-review-2026-11-28.md` for identities, hashes, procedure and limits.
 
 ## Hardened release candidate (2026-11-19)
 

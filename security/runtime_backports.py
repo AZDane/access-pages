@@ -53,7 +53,7 @@ def apply_diff(original, patch, source_file):
 
 
 BASE_LAYOUTS = {
-    'sha256:d2711a21a494fa5c2efbfcf4226268395bad5d03406083ed0f3e7bed5199cfb2': '/usr/lib/python3.15',
+    'sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f': '/usr/lib/python3.15',
     'sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd': '/usr/local/lib/python3.15',
 }
 HARDENED_BASE = next(iter(BASE_LAYOUTS))
@@ -68,12 +68,11 @@ def validate_manifest(manifest, now=None, *, expected_base=HARDENED_BASE):
     deadline = datetime.fromisoformat(manifest['review_before'])
     if reviewed.tzinfo is None or deadline.tzinfo is None or not reviewed <= now < deadline:
         raise ValueError('Temporary backports require a fresh review')
-    if (deadline - reviewed).total_seconds() > 7 * 86400:
-        raise ValueError('Temporary backport review exceeds seven days')
+    if (deadline - reviewed).total_seconds() > 90 * 86400:
+        raise ValueError('Backport review exceeds 90 days')
     entries = manifest['patches']
-    scope = {'CVE-2026-103995', 'CVE-2026-115559'}
-    if expected_base != HARDENED_BASE:
-        scope.add('GH-161104')
+    scope = ({'CVE-2026-115559'} if expected_base == HARDENED_BASE
+             else {'CVE-2026-103995', 'CVE-2026-115559', 'GH-161104'})
     if {e['cve'] for e in entries} != scope or len(entries) != len(scope):
         raise ValueError('Unexpected backport scope')
     for entry in entries:

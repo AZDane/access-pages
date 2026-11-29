@@ -15,7 +15,6 @@ on:
       - Dockerfile.ha-app
       - security/**
       - packaging/**
-      - Dockerfile.ha-minimal
       - tests/check_upstream_python.sh
       - homeassistant-app/apparmor.txt
       - tests/check_packaged_image.sh
