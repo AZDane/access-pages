@@ -25,6 +25,12 @@ SPEC.loader.exec_module(app_runner)
 
 
 class AppRunnerTests(unittest.TestCase):
+    def test_runtime_environment_preserves_only_packaged_python_import_root(self):
+        self.assertEqual(app_runner.RUNTIME_ENVIRONMENT["PYTHONPATH"], "/app")
+        with patch.dict(os.environ, {"PYTHONPATH": "/tmp/untrusted"}):
+            isolated_runner = runpy.run_path(str(MODULE_PATH))
+        self.assertEqual(isolated_runner["RUNTIME_ENVIRONMENT"]["PYTHONPATH"], "/app")
+
     def test_detected_native_restore_revokes_guests_and_discards_local_keys(self):
         with tempfile.TemporaryDirectory() as temporary:
             data = Path(temporary)

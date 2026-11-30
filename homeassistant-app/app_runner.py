@@ -83,6 +83,10 @@ RUNTIME_ENVIRONMENT = {
     "LANG": "C.UTF-8",
     "PYTHONDONTWRITEBYTECODE": "1",
     "PYTHONUNBUFFERED": "1",
+    # Worker entrypoints live in /usr/local/bin while their immutable shared
+    # modules live in /app. Preserve the image's fixed import root without
+    # inheriting a caller-controlled Python path.
+    "PYTHONPATH": "/app",
     "SSL_CERT_FILE": "/etc/ssl/certs/ca-certificates.crt",
     # The App supplies an isolated container-local temporary filesystem.
     "TMPDIR": "/tmp",  # nosec B108
