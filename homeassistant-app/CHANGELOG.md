@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.168 — Reliable guest-mode switching
+
+- Wait for the newly selected guest mode to become healthy before reopening the Home Assistant Ingress page, tolerating the brief 401, 404, or 503 responses that can occur while Supervisor swaps the App upstream.
+- Warn before both transitions that the Supervisor `8443/tcp` mapping must be enabled for local-only HTTPS and disabled for LayerV mode; Access Pages cannot change that App setting automatically.
+- Keep the manual local HTTPS configuration collapsed until Configure local-only HTTPS is opened.
+- Preserve existing pages and settings. Switching modes still revokes guest grants and sessions as documented; no migration or connection reset is required.
+
 ## 0.1.167 — Optional local-only HTTPS guest access
 
 - Keep LayerV as the Recommended default and strongest guest access model; its local guest port remains closed.
