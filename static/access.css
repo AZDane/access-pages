@@ -227,9 +227,9 @@ header p:last-child {
   font-size: 1.25rem;
 }
 
-.resources.compact-cards,
-.resources.compact-cards .resource-area-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+.resources.compact-cards {
+  --card-grid-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: var(--card-grid-columns);
   gap: 12px;
 }
 
