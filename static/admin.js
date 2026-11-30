@@ -320,6 +320,36 @@ async function waitForServiceStatus(expectedStatus, timeoutMs = 60000) {
   return false;
 }
 
+async function waitForGuestMode(expectedMode, timeoutMs = 60000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const response = await adminApi.fetch(
+        `health?mode-transition=${Date.now()}`,
+        {cache: "no-store"},
+      );
+      const result = await response.json();
+      if (
+        response.ok &&
+        result.status === "ok" &&
+        result.guest_mode === expectedMode
+      ) {
+        return true;
+      }
+    } catch (_error) {
+      // Ingress can briefly return 401/404/503 while its upstream is swapped.
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 500));
+  }
+  return false;
+}
+
+function reopenAdminPage() {
+  const adminUrl = new URL("admin", document.baseURI);
+  adminUrl.searchParams.set("mode", String(Date.now()));
+  window.location.replace(adminUrl.toString());
+}
+
 function openSetupPage() {
   // Ingress serves a different document in setup mode. A new, uncached
   // /admin request loads that authoritative form into the same Ingress view.
@@ -484,13 +514,18 @@ async function loadGuestAccessStatus() {
     local ? "Local-only HTTPS" : data.mode === "transition" ? "Mode transition incomplete" : "LayerV · Recommended";
   document.getElementById("switch-guest-access").textContent =
     local ? "Switch to LayerV (Recommended)" : "Switch to local-only";
-  document.getElementById("local-guest-form").classList.toggle("hidden", !local);
+  const localSettings = document.getElementById("local-guest-settings");
+  localSettings.classList.toggle("hidden", !local);
+  if (!local) localSettings.open = false;
   document.querySelector(".connection-panel").classList.toggle("hidden", local);
   const operational = document.getElementById("guest-access-operational");
+  const portWarning = document.getElementById("guest-access-port-warning");
   if (!local) {
     operational.textContent = data.mode === "transition"
       ? "Guest access is denied until you complete a mode change."
       : "LayerV is selected. No local guest HTTPS listener runs in this mode.";
+    portWarning.textContent = data.mode === "transition" ? "" :
+      "LayerV does not use the local guest port. Disable the 8443/tcp mapping in App Configuration if it is still enabled; switching modes cannot change Supervisor port settings.";
   } else {
     const state = data.local_status || {};
     const expiry = state.certificate_expires_at ? new Date(state.certificate_expires_at * 1000).toLocaleString() : "Unavailable";
@@ -502,6 +537,8 @@ async function loadGuestAccessStatus() {
       form.elements.source_networks.value = (data.local_config.source_networks || []).join(", ");
       form.elements.accept_lets_encrypt_terms.checked = Boolean(data.local_config.accept_lets_encrypt_terms);
     }
+    portWarning.textContent =
+      "Local-only HTTPS requires an enabled Supervisor 8443/tcp host mapping that matches this setup. Switching modes cannot enable or disable that mapping for you.";
     gatewayLayerV.textContent = "Not running in local-only mode";
     gatewayConnectors.textContent = "Page endpoints only; no LayerV Connector";
   }
@@ -510,17 +547,44 @@ async function loadGuestAccessStatus() {
 document.getElementById("switch-guest-access").addEventListener("click", async () => {
   const target = activeGuestMode === "local" ? "layerv" : "local";
   const name = target === "layerv" ? "LayerV (Recommended)" : "local-only HTTPS";
-  if (!await confirmAction(`Switch to ${name}? Every existing guest grant and session will be revoked. Scheduled invitations will pause and will not resume automatically.`, {title: "Change guest access model?", acceptLabel: "Revoke guests and switch"})) return;
+  const portInstruction = target === "local"
+    ? "After switching, enable the 8443/tcp mapping in App Configuration and make it match the local HTTPS setup."
+    : "After switching, disable the 8443/tcp mapping in App Configuration. LayerV does not use it.";
+  if (!await confirmAction(`Switch to ${name}? Every existing guest grant and session will be revoked. Scheduled invitations will pause and will not resume automatically. ${portInstruction} Access Pages cannot change Supervisor port settings automatically.`, {title: "Change guest access model?", acceptLabel: "Revoke guests and switch"})) return;
+  const switchButton = document.getElementById("switch-guest-access");
+  switchButton.disabled = true;
   try {
-    const response = await adminApi.fetch("api/admin/guest-access/mode", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({mode: target, confirmation: "SWITCH"}),
-    });
-    const data = await responseJson(response, "Could not change access mode");
-    if (!response.ok) throw new Error(data.error || "Could not change access mode");
-    setStatus(`Switching to ${name}. Guest access has been revoked.`, "success");
-    setTimeout(() => window.location.reload(), 1200);
-  } catch (error) { setStatus(error.message, "error"); }
+    let response;
+    try {
+      response = await adminApi.fetch("api/admin/guest-access/mode", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({mode: target, confirmation: "SWITCH"}),
+      });
+    } catch (error) {
+      if (await waitForGuestMode(target)) {
+        reopenAdminPage();
+        return;
+      }
+      throw error;
+    }
+    if (!response.ok) {
+      if ([401, 404, 503].includes(response.status) && await waitForGuestMode(target)) {
+        reopenAdminPage();
+        return;
+      }
+      const data = await responseJson(response, "Could not change access mode");
+      throw new Error(data.error || "Could not change access mode");
+    }
+    setStatus(`Switching to ${name}. Guest access has been revoked. Waiting for the new mode…`, "success");
+    if (await waitForGuestMode(target)) {
+      reopenAdminPage();
+      return;
+    }
+    throw new Error("The mode changed, but Access Pages did not become ready. Reopen it from the Home Assistant sidebar.");
+  } catch (error) {
+    setStatus(error.message, "error");
+    switchButton.disabled = false;
+  }
 });
 
 document.getElementById("local-guest-form").addEventListener("submit", async event => {

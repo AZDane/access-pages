@@ -84,6 +84,19 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertIn('id="confirm-dialog"', html)
         self.assertIn('id="accept-confirm"', html)
 
+    def test_local_mode_transition_waits_and_keeps_manual_setup_collapsed(self):
+        javascript = (STATIC / "admin.js").read_text(encoding="utf-8")
+        html = (STATIC / "admin.html").read_text(encoding="utf-8")
+
+        self.assertIn('id="local-guest-settings"', html)
+        self.assertIn("<details", html)
+        self.assertIn("Configure local-only HTTPS", html)
+        self.assertIn("waitForGuestMode(target)", javascript)
+        self.assertIn("reopenAdminPage()", javascript)
+        self.assertNotIn("window.location.reload(), 1200", javascript)
+        self.assertIn("enable the 8443/tcp mapping", javascript)
+        self.assertIn("disable the 8443/tcp mapping", javascript)
+
     def test_action_denials_do_not_look_like_revoked_access(self):
         """Keep a command failure from falsely ending a valid guest session."""
         javascript = (STATIC / "access.js").read_text(encoding="utf-8")
