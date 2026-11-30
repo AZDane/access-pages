@@ -216,13 +216,16 @@ See [DOCS.md](https://github.com/AZDane/access-pages-app/blob/main/access_pages/
 ## Scheduled guests and activity
 
 With SMTP configured, choose **Add guest → Scheduled access** to email a fresh
-qURL automatically for a one-time date or selected weekdays. Set the access times,
+invitation automatically for a one-time date or selected weekdays in either
+LayerV or local-only mode. Set the access times,
 optional recurrence dates, timezone, and **Send invitation** timing. New schedules
 select 24 hours before; existing schedules retain when access starts unless changed.
 One-time schedules can also queue delivery immediately after saving. Review the
 email time and access window before confirming Save schedule. The configured invitation
-lifetime horizon and registered-account limits apply to creation through expiration.
-An API rejection fails closed and never becomes immediate access. New schedules default to your browser's
+lifetime horizon applies to creation through expiration; LayerV account limits
+also apply in LayerV mode. An API rejection fails closed and never becomes
+immediate access. Local-only invitations require a healthy local HTTPS listener
+at delivery and work only from allowed private networks. New schedules default to your browser's
 local timezone; you can select another. Each invitation expires at its original
 end time, including sessions already open.
 
@@ -242,10 +245,10 @@ Each schedule has a visible **Delete schedule** button beside Edit and Pause/Res
 Editing, pausing, or deleting cancels outstanding invitations whose access has not
 started. Active invitations retain their original end unless explicitly revoked.
 Other schedules and retained history remain. Confirmations show future and active
-invitation counts; same-date replacements wait for upstream retirement.
+invitation counts; LayerV same-date replacements wait for upstream retirement.
 Email acceptance and guest activity are shown separately. Add another schedule to
 an existing guest, or duplicate a schedule, to keep its history together. Matching
-names or email addresses alone never combine guests; each qURL remains an
+names or email addresses alone never combine guests; each invitation remains an
 independent access grant.
 
 Activity is automatically removed after 30 days. Invitation records are retained

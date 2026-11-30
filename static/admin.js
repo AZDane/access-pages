@@ -3482,11 +3482,12 @@ async function loadSchedules() {
   scheduleData = {...data, page_id: pageId};
   document.getElementById("add-schedule").disabled = !data.smtp_configured || !data.supported;
   document.getElementById("guest-schedule-help").textContent = !data.supported
-    ? activeGuestMode === "local" ? "Local-only HTTPS currently supports manual guest invitations only." : "Scheduled access requires the Home Assistant App Connector."
+    ? activeGuestMode === "local" ? "Complete local-only HTTPS setup to enable scheduled invitations." : "Scheduled access requires the Home Assistant App Connector."
     : !data.smtp_configured ? "Configure SMTP in Email settings to enable scheduled access."
-      : "Scheduled invitations are emailed automatically when access begins.";
+      : activeGuestMode === "local" ? "Invitations are emailed at the chosen time and work only on your allowed local network."
+        : "Scheduled invitations are emailed at the chosen delivery time.";
   document.getElementById("schedule-availability").textContent = !data.supported
-    ? activeGuestMode === "local" ? "Scheduling is unavailable in local-only HTTPS mode. Existing schedules remain visible." : "Scheduling requires the Home Assistant App Connector."
+    ? activeGuestMode === "local" ? "Complete local-only HTTPS setup to schedule guests. Existing schedules remain visible." : "Scheduling requires the Home Assistant App Connector."
     : !data.smtp_configured ? "Configure SMTP to enable scheduled invitations. Existing schedules remain visible."
       : "Expand a guest for schedules, delivery, and activity.";
   renderScheduledGuests(data);

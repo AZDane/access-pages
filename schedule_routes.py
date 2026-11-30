@@ -4,8 +4,7 @@ import time
 from zoneinfo import ZoneInfo, available_timezones
 
 from email_delivery import EmailConfigError
-from layerv import BrokerLayerVClient
-from schedules import Scheduler, validate_schedule
+from schedules import Scheduler, schedule_mode, validate_schedule
 
 
 def handle(handler, path, runtime, payload=None):
@@ -19,10 +18,7 @@ def handle(handler, path, runtime, payload=None):
         page = runtime.PAGE_STORE.load(page_id)
         store = runtime.SCHEDULE_STORE
         now = time.time()
-        supported = (isinstance(runtime.LAYERV_CLIENT, BrokerLayerVClient)
-                     and getattr(runtime, "GUEST_ACCESS", None).mode() == "layerv"
-                     if getattr(runtime, "GUEST_ACCESS", None) is not None
-                     else isinstance(runtime.LAYERV_CLIENT, BrokerLayerVClient))
+        supported = schedule_mode(runtime) is not None
         if payload is None:
             rows = store.schedules(page_id)
             for row in rows:
@@ -79,8 +75,8 @@ def handle(handler, path, runtime, payload=None):
             elif action in {"pause", "resume", "delete"}:
                 if not schedule_id:
                     raise ValueError("Choose a schedule")
-                if action == "resume" and (not supported or not runtime.SMTP_CONFIG_STORE.configured()):
-                    raise ValueError("Configure SMTP and the App Connector before resuming")
+                if action == "resume" and (schedule_mode(runtime) is None or not runtime.SMTP_CONFIG_STORE.configured()):
+                    raise ValueError("Configure SMTP and guest access before resuming")
                 status = {"pause": "paused", "resume": "enabled", "delete": "deleted"}[action]
                 if action == "pause" and current["status"] == "revoked":
                     status = "revoked"
@@ -98,8 +94,8 @@ def handle(handler, path, runtime, payload=None):
                                          "warning": "Other schedules exist for this guest on this page; check for overlapping access." if overlaps else ""})
                 return True
             elif action == "save":
-                if not supported:
-                    raise ValueError("Scheduling requires the Home Assistant App Connector")
+                if schedule_mode(runtime) is None:
+                    raise ValueError("Configure the Home Assistant App guest access mode before scheduling")
                 if not schedule_id and not runtime.SMTP_CONFIG_STORE.configured():
                     raise ValueError("Configure SMTP before scheduling invitations")
                 definition = validate_schedule(payload.get("definition"), default_delivery=current["definition"].get("delivery", "at_start") if schedule_id else "day_before", now=now)

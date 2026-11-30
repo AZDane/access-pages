@@ -38,6 +38,40 @@ def stamp(value):
     return datetime.fromtimestamp(value, UTC).isoformat(timespec="seconds")
 
 
+def schedule_mode(runtime):
+    """Return the active transport only when this App can issue its grants."""
+    access = getattr(runtime, "GUEST_ACCESS", None)
+    mode = access.mode() if access is not None else "layerv"
+    if mode == "layerv" and isinstance(runtime.LAYERV_CLIENT, BrokerLayerVClient):
+        return "layerv"
+    if (mode == "local" and getattr(runtime, "MANAGED_GUEST_MODE", False)
+            and getattr(runtime, "GUEST_MODE", None) == "local"):
+        try:
+            return "local" if access.local_config() else None
+        except (OSError, ValueError, TypeError):
+            return None
+    return None
+
+
+def local_schedule_ready(runtime, config):
+    """Wait to email an invitation until the private guest listener is usable."""
+    try:
+        path = runtime.PAGES_DIR.parent / "admin-runtime" / "local-guest-status.json"
+        status = json.loads(path.read_text(encoding="utf-8"))
+        return (isinstance(status, dict) and status.get("configured") is True
+                and status.get("hostname") == config["hostname"]
+                and status.get("private_ip") == config["private_ip"]
+                and status.get("host_port") == config["host_port"]
+                and status.get("mapped_port") == config["host_port"]
+                and status.get("port_mapping_matches") is True
+                and status.get("listener_running") is True
+                and status.get("dns_verified") is True
+                and isinstance(status.get("certificate_expires_at"), (int, float))
+                and status["certificate_expires_at"] > time.time() + 60)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+
+
 def validate_schedule(payload, *, default_delivery="day_before", now=None):
     if not isinstance(payload, dict):
         raise ValueError("Schedule must be an object")
@@ -534,7 +568,8 @@ class Scheduler:
         if not grant_id:
             return
         self.deny(row)
-        self.r.LAYERV_CLIENT.retire_grant(page_id=row["page"], grant_id=grant_id)
+        if row["record"].get("transport", "layerv") == "layerv":
+            self.r.LAYERV_CLIENT.retire_grant(page_id=row["page"], grant_id=grant_id)
         row["record"].pop("grant", None)
         row["record"].pop("grant_id", None)
 
@@ -546,12 +581,15 @@ class Scheduler:
 
     def tick(self, delivery=False):
         now = self.clock()
+        mode = schedule_mode(self.r)
+        if mode is None:
+            return
         if not delivery:
             self.store.housekeeping(now)
             for schedule in self.store.schedules():
                 access = getattr(self.r, "GUEST_ACCESS", None)
                 with self.r.page_action_lock(schedule["page"]), (access.locked() if access is not None else nullcontext()):
-                    if access is not None and access.mode() != "layerv":
+                    if schedule_mode(self.r) != mode:
                         return
                     schedule = self.store.get(schedule["id"])
                     if schedule["status"] != "enabled":
@@ -570,11 +608,16 @@ class Scheduler:
                 continue
             access = getattr(self.r, "GUEST_ACCESS", None)
             with self.r.page_action_lock(old["page"]), (access.locked() if access is not None else nullcontext()):
-                if access is not None and access.mode() != "layerv":
+                if schedule_mode(self.r) != mode:
                     return
                 # Owner edits may have cancelled the row while this worker waited.
                 row = next((item for item in self.store.work() if item["id"] == old["id"]), None)
                 if row is None or (row["state"] in {"ready", "sending"}) != delivery:
+                    continue
+                if (mode != "layerv" and
+                        (row["record"].get("transport") == "layerv" or
+                         ("transport" not in row["record"] and row["state"] != "pending"))):
+                    # Leave LayerV cleanup journaled until its broker is available.
                     continue
                 now = self.clock()
                 try:
@@ -614,6 +657,10 @@ class Scheduler:
             return
         if row["due"] > now:
             return
+        if row["record"].get("transport") == "local":
+            config = self.r.GUEST_ACCESS.local_config()
+            if not config or not local_schedule_ready(self.r, config):
+                return
         if delivery:
             if now >= self.email_after:
                 self.deliver(row, now)
@@ -639,34 +686,46 @@ class Scheduler:
             return
         if now < self.creation_after:
             return
-        # Cancellation keeps its grant ID until upstream retirement succeeds.
-        # Block replacements across this named guest while reconciliation is pending.
+        # Cancellation keeps its grant ID until retirement succeeds. A LayerV
+        # cleanup left by a mode switch must not block unrelated local grants.
+        transport = schedule_mode(self.r)
         for old in self.store.work():
-            if old["state"] == "cancelling" and old["record"].get("grant_id") and self.store.get(old["schedule"])["guest_id"] == schedule["guest_id"]:
+            if (old["state"] == "cancelling" and old["record"].get("grant_id")
+                    and old["record"].get("transport", "layerv") == transport
+                    and self.store.get(old["schedule"])["guest_id"] == schedule["guest_id"]):
+                return
+        if transport == "local":
+            config = self.r.GUEST_ACCESS.local_config()
+            if not local_schedule_ready(self.r, config):
                 return
         record["attempts"] += 1
         record["grant_id"] = "grant_" + secrets.token_urlsafe(12)
         secret = secrets.token_urlsafe(32)
+        record["transport"] = transport
         self.store.put(row, "creating")
         duration = min(86400, row["end"] - row["start"])
         lifetime = f"{math.ceil((row["end"] - now) / 60)}m"
-        try:
-            qurl = self.r.LAYERV_CLIENT.create_qurl(
-                label=record["label"], expires_in=lifetime,
-                one_time_use=record["one_time_use"], page_id=row["page"],
-                grant_id=record["grant_id"],
-                target_path=f'/g/{row["page"]}/{record["grant_id"]}/?bootstrap={secret}',
-                target_path_supported=True, session_duration=f"{int(duration)}s",
-                not_before=stamp(row["start"]) if row["start"] > self.clock() else None, expires_at=stamp(row["end"]),
-            )
-        except LayerVError as error:
-            delay = error.retry_after or min(300, 5 * 2 ** min(record["attempts"], 6))
-            self.creation_after = self.clock() + max(5, delay) + secrets.randbelow(5)
-            record["reason"] = str(error) if error.status in {400, 401, 403, 404, 422} else "LayerV creation failed; reconciling before retry"
-            self.store.put(row, "creating", self.creation_after)
-            if error.status in {400, 401, 403, 404, 422}:
-                self.store.status(schedule["id"], "blocked", self.clock())
-            return
+        target_path = f'/g/{row["page"]}/{record["grant_id"]}/?bootstrap={secret}'
+        if record["transport"] == "local":
+            port = "" if config["host_port"] == 443 else f':{config["host_port"]}'
+            qurl = {"qurl_link": f'https://{config["hostname"]}{port}{target_path}'}
+        else:
+            try:
+                qurl = self.r.LAYERV_CLIENT.create_qurl(
+                    label=record["label"], expires_in=lifetime,
+                    one_time_use=record["one_time_use"], page_id=row["page"],
+                    grant_id=record["grant_id"], target_path=target_path,
+                    target_path_supported=True, session_duration=f"{int(duration)}s",
+                    not_before=stamp(row["start"]) if row["start"] > self.clock() else None, expires_at=stamp(row["end"]),
+                )
+            except LayerVError as error:
+                delay = error.retry_after or min(300, 5 * 2 ** min(record["attempts"], 6))
+                self.creation_after = self.clock() + max(5, delay) + secrets.randbelow(5)
+                record["reason"] = str(error) if error.status in {400, 401, 403, 404, 422} else "LayerV creation failed; reconciling before retry"
+                self.store.put(row, "creating", self.creation_after)
+                if error.status in {400, 401, 403, 404, 422}:
+                    self.store.status(schedule["id"], "blocked", self.clock())
+                return
         grant = invitation_grant(qurl, grant_id=record["grant_id"], secret=secret,
                                  created_at=datetime.fromtimestamp(now, UTC),
                                  expires_at=datetime.fromtimestamp(row["end"], UTC),
@@ -674,6 +733,7 @@ class Scheduler:
                                  one_time_use=record["one_time_use"],
                                  verification_required=record["verification_required"],
                                  notifications=record["notifications"], not_before=stamp(row["start"]))
+        grant["transport"] = record["transport"]
         record["grant"] = grant
         self.store.put(row, "created")
         self.commit(row, self.clock())
@@ -731,8 +791,10 @@ class Scheduler:
         self.r.audit("scheduled_invitation_accepted", occurrence_id=row["id"])
 
     def start(self):
-        if not isinstance(self.r.LAYERV_CLIENT, BrokerLayerVClient):
-            return  # Recovery requires broker-owned resource retirement.
+        if not (isinstance(self.r.LAYERV_CLIENT, BrokerLayerVClient)
+                or (getattr(self.r, "MANAGED_GUEST_MODE", False)
+                    and getattr(self.r, "GUEST_MODE", None) == "local")):
+            return
         self.store.path.parent.mkdir(parents=True, exist_ok=True)
         self.lock_file = open(self.store.path.with_suffix(".lock"), "a", encoding="utf-8")
         os.fchmod(self.lock_file.fileno(), 0o600)
