@@ -89,3 +89,27 @@ probe passed on both architectures. The exact new runtime hashes are adopted
 without changing the existing review date, dispositions, controls or February
 26, 2027 UTC deadline; final-head CI must reproduce them and pass the complete
 policy gate before promotion.
+
+## Mode-transition recovery UI — 2026-11-30 UTC
+
+The mode-transition correction replaces a fixed browser reload with a bounded
+health poll that tolerates Home Assistant Ingress returning 401, 404 or 503
+while Supervisor swaps the App upstream. The health response adds only the
+already active guest-mode value so the browser can distinguish the old runtime
+from the newly started target runtime. The UI also adds target-specific manual
+port-map guidance and keeps the local HTTPS form collapsed until requested.
+
+Security run [46386264330](https://github.com/AZDane/access-pages/actions/runs/46386264330)
+rebuilt both architectures and emitted the fresh applicability fingerprints
+before stopping at the intended changed-application hash gate. The repository
+diff changes only `server.py` among the Python files collected as runtime source;
+the new health field adds no import, call, parser, cryptographic primitive,
+filesystem access, network destination or credential path. The static HTML,
+CSS and JavaScript changes are browser presentation and restart recovery only.
+Both complete 144-entry native inventories are byte-identical to the reviewed
+baseline (`2b182938...` on amd64 and `cf1303ba...` on arm64), and all 396
+packaged tests passed on both architectures before the policy check.
+
+The exact new runtime hashes are adopted without changing the existing review
+date, CVE dispositions, controls or February 26, 2027 UTC deadline. Final-head
+CI must reproduce both hashes and pass the complete policy gate before merge.
