@@ -57,10 +57,31 @@ class ReviewAlertTests(unittest.TestCase):
         self.assertIn("CVE-2026-119379", body)
         self.assertNotIn("2026-12-20", body)
 
-    def test_no_due_reviews_does_not_query_or_write(self):
+    def test_no_due_reviews_closes_stale_alert(self):
+        old = next(iter(alerts(self.baseline, date(2026, 11, 12)).values()))
         api = Mock()
+        api.base = "repos/AZDane/access-pages/issues"
+        api.issues.return_value = [{**old, "number": 97, "state": "open"}]
         synchronize({}, api)
-        self.assertEqual(api.mock_calls, [])
+        api.request.assert_called_once_with("PATCH", api.base + "/97",
+                                            {"state": "closed", "state_reason": "completed"})
+        api.request.reset_mock()
+        api.issues.return_value[0]["state"] = "closed"
+        synchronize({}, api)
+        api.request.assert_not_called()
+
+    def test_only_stale_managed_alerts_are_closed(self):
+        current = next(iter(alerts(self.baseline, date(2026, 11, 12)).values()))
+        old = {**current, "body": current["body"].replace("2026-11-26", "2026-10-26")}
+        api = Mock(base="repos/AZDane/access-pages/issues")
+        api.issues.return_value = [
+            {**current, "number": 100, "state": "open"},
+            {**old, "number": 97, "state": "open"},
+            {"number": 96, "state": "open", "body": "A different bot issue"},
+        ]
+        synchronize(alerts(self.baseline, date(2026, 11, 12)), api)
+        api.request.assert_called_once_with("PATCH", api.base + "/97",
+                                            {"state": "closed", "state_reason": "completed"})
 
     def test_create_deduplicate_and_reopen(self):
         planned = alerts(self.baseline, date(2026, 11, 12))

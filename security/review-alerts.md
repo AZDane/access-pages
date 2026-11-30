@@ -3,6 +3,8 @@
 The weekly Monday 08:23 UTC workflow previews bounded hardened runtime, qURL,
 and both Python backport reviews. Fourteen days before a deadline it creates
 or updates one assigned issue per deadline; overdue reviews stay visible.
+When a review moves beyond the alert window or is retired, the workflow closes
+its old managed issue. It leaves other issues alone.
 The workflow never extends dates or approves findings. PRs run a read-only
 preview; issue writes are confined to the scheduled or explicitly dispatched
 main-branch job.
