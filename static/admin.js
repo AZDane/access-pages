@@ -2246,7 +2246,7 @@ async function generateQurl() {
     return;
   }
 
-  if (!layerVApiConfigured) {
+  if (activeGuestMode !== "local" && !layerVApiConfigured) {
     setUserDialogStatus(
       "LayerV API is not configured. Add LAYERV_API_TOKEN to .env.",
       "error",

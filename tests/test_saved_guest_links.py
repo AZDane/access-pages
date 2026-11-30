@@ -194,6 +194,30 @@ class SavedGuestLinkTests(unittest.TestCase):
             self.assertNotIn("access_url", stored)
         self.client.delete_qurl.assert_not_called()
 
+    def test_local_creation_does_not_call_layer_v(self):
+        server.GUEST_ACCESS.set_mode("local")
+        server.GUEST_ACCESS.set_local_config({
+            "hostname": "test.duckdns.org",
+            "private_ip": "192.168.1.5",
+            "host_port": 8443,
+            "source_networks": ["192.168.1.0/24"],
+            "acme_email": "owner@example.test",
+            "accept_lets_encrypt_terms": True,
+        })
+        with patch.object(server, "GUEST_MODE", "local"):
+            admin.handle_post(self.handler, "/api/admin/pages/page/qurls", {
+                "label": "Local guest", "lifetime": "1h",
+            }, server)
+
+        status, data = self.handler._send_json.call_args.args
+        self.assertEqual(status, 201, data)
+        grant = data["grant"]
+        self.assertEqual(grant["transport"], "local")
+        self.assertTrue(grant["qurl_link"].startswith(
+            "https://test.duckdns.org:8443/g/page/"))
+        self.assertEqual(grant["qurl_link"], grant["access_url"])
+        self.client.create_qurl.assert_not_called()
+
     def test_revoke_all_page_delete_and_connection_reset_after_finalization(self):
         for operation in ("individual", "all", "delete", "reset"):
             with self.subTest(operation=operation):
