@@ -1,0 +1,130 @@
+# Permanent QR request design spike (non-production)
+
+This directory is intentionally outside application imports and packaging. It
+adds no HTTP route, QR generator, notification sender, or released feature.
+Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request -v`.
+
+## Findings from the current application
+
+- The Local Only listener currently admits only the guest grant route. A QR
+  request form would require a separate, narrowly allowed route and must keep
+  existing TLS, source-network, connection, and admission limits. This spike
+  does not change that listener.
+- The App already uses `SUPERVISOR_TOKEN` with `/addons/self/info` to read its
+  own network mapping. The same response should supply the installed full App
+  slug, avoiding a new Supervisor permission. Confirm `data.slug` on supported
+  HAOS versions before relying on it.
+- HA Core's `/api/config` returns `internal_url` and `external_url`; either may
+  be null. These are candidate origins for an administrator email link. Never
+  email a session-bearing `/api/hassio_ingress/...` URL or the internal
+  `http://supervisor/core` endpoint. Validate scheme, host, port, credentials,
+  and path; prefer a configured HTTPS external URL. A local internal URL is
+  usable only where the administrator can reach it. If neither suitable URL is
+  available, email notification needs an explicit owner-supplied HA URL or must
+  be unavailable while mobile notification remains an option.
+- HA's frontend handles `/app/<installed-slug>` by creating an authenticated
+  Ingress session. The App's Ingress root maps to `/admin`. A deep link should
+  open the admin shell and its pending-request inbox; it should grant nothing.
+  A prefilled form can remain an inbox action in the first release.
+- Companion App notification docs support a relative `url` on iOS and
+  `clickAction` on Android. The existing broker notification route currently
+  sends only title and message; it would need an admin-only fixed panel path
+  field, not an arbitrary URL. The modern notify entity path and legacy mobile
+  service path both need device verification.
+- The current manual guest flow writes the grant before calling
+  `_send_guest_invitation`. It returns a created grant with `sent: false` on
+  SMTP failure. The existing email template can be reused unchanged, but
+  there is no admin resend endpoint. The admin UI currently says “sent” after
+  SMTP accepts the message; this does not establish inbox delivery.
+- Existing scheduled invitations already use a stable Message-ID and reuse
+  the same saved grant for SMTP retries. Their recovery pattern is useful, but
+  QR requests need admin-initiated retries and a separate request association.
+
+## Proposed request lifecycle
+
+1. Store only a random QR identifier/generation and a 30-minute pending
+   request containing validated name and email. The public form uses generic
+   text and returns the same response for valid submissions and duplicates.
+   It never reveals the page, Areas, resources, or actions.
+2. Require Local Only, working local HTTPS admission, tested SMTP, and at
+   least one configured administrator notification channel at enable time.
+   “Working” means a recent test message was accepted by SMTP, not a promise
+   of future delivery. If the chosen channel fails, keep the request in the
+   inbox and surface an administrator-visible failure.
+3. Bound pending requests to 10 per QR generation and a separate global cap.
+   Apply per-source, per-QR, and global rate limits before notification. Dedup
+   the same normalized email within a QR generation while pending; suppress
+   repeated notifications. Use a conservative message count budget even when
+   attackers vary email addresses or source IPs.
+4. Selecting a pending inbox row fills the existing guest form. The admin
+   chooses duration and explicitly submits. Reserve a unique grant ID and
+   duration in a durable request journal before writing the existing page
+   grant. A second approval sees the same reservation and cannot create a
+   second grant. Serialize page grant creation with revocation, deletion, and
+   mode changes; recheck current page, mode, QR generation, and grant state
+   under that lock immediately before commit.
+5. Reconcile a reserved request after restart against the authoritative page
+   store. If its grant exists, mark approved. If no grant exists, leave it for
+   explicit admin continuation using the reserved ID; do not auto-create a
+   grant. If the request expired, QR changed, page disappeared, or mode ceased
+   to be Local Only, invalidate the reservation. Approved grants follow the
+   existing revoke/expiry rules; QR disable/regeneration does not revoke them.
+6. Save an invitation attempt as “sending” before SMTP; convert an interrupted
+   attempt to “uncertain” on restart. On failure, show
+   “grant created; invitation not confirmed” and offer an explicit retry that
+   reloads the same active grant and link. Recheck expiry/revocation immediately
+   before send. A stable Message-ID reduces duplicate inbox messages if SMTP
+   accepted just before a crash; it cannot guarantee exactly-once email.
+   Once SMTP accepts, show “accepted by email server; inbox delivery unknown.”
+7. Remove the saved bootstrap link after accepted delivery if later resend is
+   not offered. Retain the request-to-grant association until grant end and
+   relevant audit retention; purge other personal request data promptly.
+   Purged IDs always fail closed. Pending requests survive normal restart with
+   their original expiry and no automatic repeat notification.
+
+## Recovery and security checks exercised here
+
+The `journal.py` prototype uses SQLite `BEGIN IMMEDIATE` to make reservation
+atomic. Tests cover a ten-pending cap and 30-minute expiry, concurrent claims,
+crashes before and after the existing `PageStore` grant write, QR generation
+invalidation, Local Only mode change, same-grant email retry, and grant
+revocation. No network listener or production store reads this prototype.
+
+Production still needs a single page-level lock/fencing rule around request
+reservation and the actual grant write. The current manual guest creation
+path reloads then replaces its page without holding `page_action_lock` for the
+entire operation; the spike does not prove that path race-free. Keep the
+request journal separate from access authority: only the existing grant in
+`PageStore` and the current guest admission checks may authorize access.
+
+Native cold-backup rollback detection already revokes restored guest grants
+and sessions. The future QR store must also rotate/clear QR identifiers and
+pending requests in the same pre-start recovery step. Manual filesystem copies
+of both backup markers remain outside the existing rollback guarantee.
+
+## Open live validation and product decisions
+
+- On a supported HAOS installation, confirm `/addons/self/info` provides the
+  full installed slug and that `https://<configured HA URL>/app/<slug>` opens
+  the authenticated Access Pages admin panel from a fresh browser session.
+- Tap a test notification on current iOS and Android Companion Apps, including
+  both legacy `notify.mobile_app_*` services and modern notify entities.
+- Test administrator email links with external and internal HA URLs, and the
+  missing-URL case. Decide whether an owner-supplied admin URL is worth a new
+  setting; recommended initial behavior is to omit email notification when
+  HA provides no usable URL and require a configured mobile target instead.
+- Decide whether “accepted by SMTP” is final or whether admin resend after
+  acceptance is needed. Recommend retry only failed/uncertain attempts, and
+  use the existing manual copy/share controls as a last-resort owner action
+  only while a live saved link remains. Do not relax the SMTP prerequisite.
+- Confirm the request journal's global cap, per-source rates, short retention
+  periods, and audit fields during security review. The prototype implements
+  only the per-QR pending cap; no public input or rate limiter exists here.
+
+## Upstream sources
+
+- [HA App Ingress guidance](https://contributors.home-assistant.io/apps/guides/presentation/)
+- [HA Core `/api/config` implementation](https://github.com/home-assistant/core/blob/dev/homeassistant/components/api/__init__.py)
+- [HA Core URL configuration](https://github.com/home-assistant/core/blob/dev/homeassistant/core_config.py)
+- [HA App panel implementation](https://github.com/home-assistant/frontend/blob/dev/src/panels/app/ha-panel-app.ts)
+- [Companion notification tap URL guidance](https://companion.home-assistant.io/docs/notifications/notifications-basic/)
