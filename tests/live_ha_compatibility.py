@@ -135,6 +135,10 @@ async def main():
             result = await discover()
             found = next(item for item in result["entities"] if item["entity_id"] == probe.entity_id)
             assert found["area_id"] == bedroom.id, found
+            selected = await asyncio.to_thread(client.get_selected_entity_areas, {probe.entity_id})
+            assert selected == {probe.entity_id: {
+                "area_id": bedroom.id, "area_name": "Bedroom",
+            }}, selected
             assert {a["service"] for a in found["actions"]} == {
                 "open_cover_tilt", "close_cover_tilt", "stop_cover_tilt"}, found
             names = await asyncio.to_thread(client.get_entity_names)
@@ -150,6 +154,10 @@ async def main():
             entities.async_update_entity(probe.entity_id, area_id=bedroom.id)
             result = await asyncio.to_thread(client.get_entity_areas)
             assert result[probe.entity_id]["area_id"] == bedroom.id, result
+            selected_client = HomeAssistantClient(client.base_url, token)
+            selected = await asyncio.to_thread(
+                selected_client.get_selected_entity_areas, {probe.entity_id})
+            assert selected[probe.entity_id]["area_id"] == bedroom.id, selected
             filtered = HomeAssistantClient(client.base_url, token, exclude_areas={bedroom.id})
             result = await asyncio.to_thread(filtered.discover_entities)
             assert probe.entity_id not in {item["entity_id"] for item in result["entities"]}
@@ -165,6 +173,7 @@ async def main():
             print(json.dumps({"version": __version__, "passed": True,
                               "naming_helpers": bool(names), "child_devices": child_supported,
                               "checks": ["REST discovery", "names", "area overrides/exclusions",
+                                         "selected Area metadata",
                                          "tilt service", "guest broker socket", "saved labels",
                                          "unapproved action denied", "lost capability denied",
                                          "permissions unchanged", "revoked session denied"],
