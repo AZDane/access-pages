@@ -890,6 +890,9 @@ class ParameterValidationTests(unittest.TestCase):
 
         with patch("server.HA_CLIENT", client):
             result = object.__new__(Handler)._public_page(page)
+            compact_result = object.__new__(Handler)._public_page({**page, "compact_cards": True})
+        self.assertFalse(result["compact_cards"])
+        self.assertTrue(compact_result["compact_cards"])
 
         camera_page = {
             **page,

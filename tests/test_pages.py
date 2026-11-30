@@ -39,6 +39,12 @@ class PageStoreTests(unittest.TestCase):
         with self.assertRaises(PageConfigError):
             validate_page({**VALID_PAGE, "group_by_area": "true"})
 
+    def test_compact_cards_defaults_off_and_round_trips(self):
+        self.assertFalse(validate_page(VALID_PAGE)["compact_cards"])
+        self.assertTrue(validate_page({**VALID_PAGE, "compact_cards": True})["compact_cards"])
+        with self.assertRaises(PageConfigError):
+            validate_page({**VALID_PAGE, "compact_cards": "true"})
+
     def test_missing_and_legacy_credential_flows_fail_closed(self):
         grant = {
             "id": "grant_" + "a" * 16,

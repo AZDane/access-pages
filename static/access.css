@@ -227,6 +227,35 @@ header p:last-child {
   font-size: 1.25rem;
 }
 
+.resources.compact-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+
+.resources.compact-cards .resource-card:not(.compact-read-only-resource) {
+  grid-column: auto;
+}
+
+.resources.compact-cards .resource-card {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 18px;
+}
+
+.resources.compact-cards .resource-header {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.resources.compact-cards .resource-card h2 {
+  font-size: 1.1rem;
+}
+
+.resources.compact-cards .action-grid {
+  gap: 8px;
+}
+
 .action-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));

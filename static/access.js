@@ -1044,6 +1044,7 @@ function render(page) {
     "Only the controls approved for this link are available.";
 
   resources.replaceChildren();
+  resources.classList.toggle("compact-cards", page.compact_cards === true);
   const activeCameraIds = new Set(
     page.resources
       .filter((resource) => resource.domain === "camera")
