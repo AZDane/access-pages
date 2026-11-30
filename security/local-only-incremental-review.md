@@ -113,3 +113,37 @@ packaged tests passed on both architectures before the policy check.
 The exact new runtime hashes are adopted without changing the existing review
 date, CVE dispositions, controls or February 26, 2027 UTC deadline. Final-head
 CI must reproduce both hashes and pass the complete policy gate before merge.
+
+## Local scheduled invitations — 2026-11-30 UTC
+
+PR #115 extends the existing Admin-only scheduler to issue local HTTPS grants.
+The local branch reads the already Admin-owned `local-guest-status.json` and
+validated local hostname/port, waits for listener, DNS, and certificate health,
+then constructs the same bootstrap path used by manual local invitations. The
+existing scheduled start/end grant checks, page lock, durable occurrence journal,
+SMTP retry, and local denial remain in force. Cancellation of local grants does
+not call the LayerV broker. LayerV cleanup remains journaled when that broker is
+unavailable after a mode switch; it cannot block a new local occurrence.
+
+Native security run [46399165306](https://github.com/AZDane/access-pages/actions/runs/46399165306)
+retained candidate evidence for both architectures before the expected
+changed-application-hash rejection. Compared with passing `main` run
+[46393609506](https://github.com/AZDane/access-pages/actions/runs/46393609506),
+only `/app/schedules.py` and `/app/schedule_routes.py` differ among the 33
+packaged Python application files. The runtime call inventory adds local config
+and status-file reads, status lookup, and `schedule_mode`; it removes the direct
+LayerV type check in the schedule route. It adds no affected cryptographic,
+SQLite FTS/session, archive, native glob/iconv, or external-input parsing path
+to the bounded runtime decisions. The status file is written by the existing
+App runner with mode 0600 and is not a guest-controlled input. Both complete
+144-entry native inventories are byte-identical to reviewed `main` (SHA-256
+`2b182938e38d` on amd64 and `cf1303ba7b509` on arm64). Publisher advisory
+records are byte-identical, and the nine unfiltered Trivy findings have the
+same target, severity, and material fingerprints on each architecture.
+
+The two exact candidate runtime hashes are adopted without changing the
+existing dispositions, control hashes, November 28 review date, or February
+26, 2027 UTC deadline. A final-head native build must reproduce both hashes,
+pass packaged probes and AppArmor checks, and satisfy the complete policy gate
+before merge. This review does not claim live local scheduling acceptance on
+HAOS or SMTP delivery through an owner's installation.

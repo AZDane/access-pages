@@ -69,8 +69,14 @@ The guest HTTPS port accepts only local guest invitation paths. Access Pages
 still checks the grant, session, page policy, and Home Assistant action
 permissions in its separate broker. Invitations stay retrievable until
 **Finish sharing** and can be revoked or allowed to expire normally.
-Local-only access initially uses manually created grants; LayerV-only
-scheduled invitation delivery is unavailable in this mode.
+With SMTP configured, **Add guest → Scheduled access** also emails a fresh
+local HTTPS link for each one-time or weekly access window. The worker waits
+for a healthy local listener, verified DNS, and a valid certificate before
+creating or emailing a link. If local HTTPS stays unavailable past the
+delivery deadline, that occurrence fails without extending its access end.
+Guests must be on an allowed private network to use the emailed link, even
+when they receive it elsewhere. Pausing or revoking a schedule denies its
+local grants without requiring LayerV.
 
 The source network check is an additional filter, not a replacement for
 network isolation. It depends on the source address the App actually sees;

@@ -671,8 +671,8 @@ Some problems will require enabling this mode and reproducing them again.
 
 ## Scheduled guest invitations
 
-With SMTP configured, open an Access Page's **Guests** view and select
-**Add guest → Scheduled access**. Enter a name and email address, then choose a one-time date
+With SMTP and either LayerV or local-only HTTPS configured, open an Access Page's
+**Guests** view and select **Add guest → Scheduled access**. Enter a name and email address, then choose a one-time date
 or selected weekdays. Set start/end times, an optional next-day end, and optional
 first/last start dates for weekly recurrence. Review the upcoming times before
 saving. Use **Duplicate** for additional individual dates. This release uses
@@ -713,10 +713,15 @@ rejects an invitation, delivery stops with a visible error. No access timing is
 silently changed and no immediately usable fallback is created. A registered-account
 25-hour lifetime has not yet been verified by this implementation's live test.
 
-The App creates a fresh qURL when delivery becomes due, with absolute UTC
-`not_before` and `expires_at` values. Opening early displays the start time at
-LayerV and does not consume a single-use invitation. Access Pages also denies
+The App creates a fresh LayerV qURL or local HTTPS invitation when delivery
+becomes due. Each grant has absolute UTC `not_before` and `expires_at` values.
+Opening a LayerV invitation early displays the start time at LayerV and does
+not consume a single-use invitation. Access Pages also denies
 local bootstrap exchange, verification, sessions, and operations before the start.
+In local-only mode, the emailed link works only from an allowed private network.
+The worker waits for a healthy local listener, verified DNS, and a valid
+certificate before creating or emailing a local link. An outage past the
+delivery deadline fails the occurrence without extending its access end.
 Older grants without a start keep their existing behavior. The local guest grant
 always expires no later than the original end,
 including sessions already open. An already-dispatched Home Assistant action
@@ -733,12 +738,13 @@ or may create/send within 15 minutes of the original start, provided at least on
 occurrences are skipped; up to 30 days of missed history is recorded after a
 long outage. Paused occurrences are not replayed when resumed.
 
-Temporary creation failures are reconciled through broker-owned retirement
-before another grant is attempted. Email retries reuse the same qURL and
+Temporary LayerV creation failures are reconciled through broker-owned
+retirement before another grant is attempted. Local grants are denied directly
+on cancellation and need no LayerV broker. Email retries reuse the same link and
 Message-ID. SMTP can accept an email and lose its acknowledgement, so duplicate
 emails are possible. **Accepted by email server** does not confirm inbox delivery.
 Permanent failures or exhausted delivery windows revoke local access and retain
-durable upstream cleanup. An ambiguously accepted email can consequently contain an
+durable LayerV cleanup where applicable. An ambiguously accepted email can consequently contain an
 already-ended invitation. Use **Refresh schedules** to see upcoming occurrences,
 attempt counts, next retries, failures, and cleanup progress without displaying
 invitation secrets. History is retained for 30 days after an occurrence ends.
@@ -756,10 +762,10 @@ have not started, including emailed links. Currently active invitations retain
 their original recipient and end time. Confirmations distinguish the affected
 future invitations from active ones. Contact edits apply to all of that named
 guest's schedules. Editing can replace a future occurrence on the same date;
-the old occurrence stays in history and upstream retirement must succeed before
-a replacement is minted. An occurrence that already started is not reissued by
+the old occurrence stays in history, and LayerV replacements wait for upstream
+retirement. An occurrence that already started is not reissued by
 editing or resuming. **Pause and end current access** also revokes active access. Revoking all guests
-also revokes schedules. Page deletion or connection reset prevents scheduled
+also revokes schedules. Page deletion or a LayerV connection reset prevents scheduled
 reissuance. Other schedules for the same email/page are flagged for overlap
 review; independent grants remain independent, so revoking one does not end
 another. No windows are silently combined.
@@ -882,7 +888,7 @@ stores and sensitive recipient/invitation data; protect those backups.
 Home Assistant backups deliberately exclude `admin-runtime/schedule-authorization`.
 On restore, its absence or mismatch blocks enabled schedules and revokes restored
 scheduled grants locally **before guest services start**. Cleanup remains durable.
-Review SMTP, the timezone, guest permissions, and LayerV state, then use **Resume
+Review SMTP, the timezone, guest permissions, and the selected guest transport, then use **Resume
 future invitations** on each intended schedule. Past occurrences are not replayed.
 Revocations made after an older backup may need to be reapplied to manual guests.
 Do not run the original App and a restored clone simultaneously.
