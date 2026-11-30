@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import secrets
 import tempfile
 import unittest
 
@@ -58,7 +59,7 @@ class JournalSpikeTests(unittest.TestCase):
         # The production flow would need to serialize this with page revocation.
         link = f"https://local.example/g/guest/{grant_id}/?bootstrap=secret"
         grant = invitation_grant({"qurl_link": link}, grant_id=grant_id,
-            secret="synthetic-secret", created_at=datetime.fromtimestamp(self.now, timezone.utc),
+            secret=secrets.token_urlsafe(16), created_at=datetime.fromtimestamp(self.now, timezone.utc),
             expires_at=datetime.fromtimestamp(self.now, timezone.utc) + timedelta(hours=1),
             label="Visitor", lifetime="1h", one_time_use=False,
             verification_required=False, notifications=None)
