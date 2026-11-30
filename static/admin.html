@@ -155,6 +155,11 @@
                     placeholder="Front-door and cat-feeding access while we are away."></textarea>
         </label>
 
+        <label class="wide proximity-toggle">
+          <input id="group-by-area" type="checkbox">
+          <span>Group guest cards by Area<small>Use Home Assistant Area assignments. Entities without an Area appear under Unassigned.</small></span>
+        </label>
+
         <div class="wide proximity-settings">
           <label class="proximity-toggle">
             <input id="proximity-enabled" type="checkbox">
@@ -568,7 +573,7 @@
 
       <div class="picker-tabs" role="tablist" aria-label="Browse entities">
         <button id="picker-target-tab" class="picker-tab" type="button"
-                role="tab" aria-selected="false">By target</button>
+                role="tab" aria-selected="false">By Area</button>
         <button id="picker-type-tab" class="picker-tab active" type="button"
                 role="tab" aria-selected="true">By type</button>
       </div>

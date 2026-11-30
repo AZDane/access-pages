@@ -33,6 +33,12 @@ VALID_PAGE = {
 
 
 class PageStoreTests(unittest.TestCase):
+    def test_area_grouping_defaults_off_and_round_trips(self):
+        self.assertFalse(validate_page(VALID_PAGE)["group_by_area"])
+        self.assertTrue(validate_page({**VALID_PAGE, "group_by_area": True})["group_by_area"])
+        with self.assertRaises(PageConfigError):
+            validate_page({**VALID_PAGE, "group_by_area": "true"})
+
     def test_missing_and_legacy_credential_flows_fail_closed(self):
         grant = {
             "id": "grant_" + "a" * 16,

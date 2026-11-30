@@ -591,6 +591,30 @@ async function testInterruptedActionsAndCamera() {
   assert.equal(vm.runInContext("accessEnded", camera.context), false, "Obsolete camera failure cannot end renewed access");
 }
 
+function testAreaGroupingPreservesOrderAndFallback() {
+  const fixture = harness("access", {});
+  const makeResource = (id, areaId, areaName) => ({
+    id, name: id, entity_id: `sensor.${id}`, domain: "sensor",
+    state: "on", actions: [{id: "view", service: "view", name: "Display"}],
+    area_id: areaId, area_name: areaName,
+  });
+  const page = {id: "fixture", title: "Fixture", group_by_area: true,
+    resources: [makeResource("first", "office", "Office"),
+      makeResource("second", "kitchen", "Kitchen"),
+      makeResource("third", "office", "Office")]};
+  fixture.context.page = page;
+  vm.runInContext("render(page)", fixture.context);
+  const groups = fixture.elements.get("resources").children;
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].children[0].textContent, "Office");
+  assert.deepEqual(groups[0].children[1].children.map(card => card.children[0].children[0].children[0].textContent),
+    ["first", "third"]);
+  assert.equal(groups[1].children[0].textContent, "Kitchen");
+  page.resources[1].area_id = undefined;
+  vm.runInContext("render(page)", fixture.context);
+  assert.equal(fixture.elements.get("resources").children.length, 3);
+}
+
 async function testInvitationAndRevocationFeedback() {
   let writes = 0;
   const fixture = harness("admin", {async fetch() { writes++; return jsonResponse(400, {error: "Rejected invitation"}); }});
@@ -1179,6 +1203,7 @@ async function testEntityUnsavedChanges() {
 }
 
 (async () => {
+  testAreaGroupingPreservesOrderAndFallback();
   await testEntityUnsavedChanges();
   await testCompatibilityRepairAndTilt();
   await testVerificationOptionAvailability();

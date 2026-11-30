@@ -109,6 +109,26 @@ class CompatibilityTests(unittest.TestCase):
             with patch.object(client, "_request", return_value=malformed), self.assertRaises(HomeAssistantError):
                 client.get_entity_areas()
 
+    def test_selected_area_lookup_filters_response_and_uses_bounded_cache(self):
+        client = HomeAssistantClient("http://ha.invalid", "test")
+        requested = {"cover.blind", "light.kitchen"}
+        rows = [
+            {"entity_id": "cover.blind", "area_id": "office", "area_name": "Office"},
+            {"entity_id": "light.kitchen", "area_id": "", "area_name": ""},
+        ]
+        with patch.object(client, "_request", return_value=rows) as request:
+            self.assertEqual(client.get_selected_entity_areas(requested)["cover.blind"]["area_name"], "Office")
+            self.assertEqual(client.get_selected_entity_areas(requested)["light.kitchen"]["area_id"], "")
+            self.assertEqual(request.call_count, 1)
+            template = request.call_args.args[2]["template"]
+            self.assertIn('"cover.blind"', template)
+            self.assertNotIn("states %}", template)
+        with patch.object(client, "_request", return_value=rows + [
+            {"entity_id": "sensor.private", "area_id": "bedroom", "area_name": "Bedroom"},
+        ]), self.assertRaises(HomeAssistantError):
+            client.get_selected_entity_areas({"cover.blind"})
+        self.assertLessEqual(len(client._selected_area_cache), 32)
+
     def test_optional_naming_failure_keeps_discovery_and_identity(self):
         client = HomeAssistantClient("http://ha.invalid", "test")
         names = {"cover.blind": {"device_name": "New device", "entity_name": "Tilt"}}

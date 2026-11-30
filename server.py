@@ -80,6 +80,7 @@ from ha import (
     HomeAssistantError,
     normalize_capabilities,
     public_resource_state,
+    public_page_area_resources,
 )
 from layerv import BrokerLayerVClient, LayerVClient, LayerVError
 from pages import (
@@ -671,11 +672,13 @@ class Handler(BaseHTTPRequestHandler):
             )
             for resource in page["resources"]
         ]
+        grouped, resources = public_page_area_resources(HA_CLIENT, page, resources)
 
         return {
             "id": page["id"],
             "title": page["title"],
             "description": page["description"],
+            "group_by_area": grouped,
             "proximity": {
                 "required": bool(
                     page.get("proximity", {}).get("enabled", False)

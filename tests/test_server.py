@@ -908,6 +908,14 @@ class ParameterValidationTests(unittest.TestCase):
         self.assertEqual(
             camera_result["resources"][0]["camera_refresh_interval"], 120
         )
+        self.assertFalse(result["group_by_area"])
+        with patch("server.HA_CLIENT", client):
+            client.get_page_areas.return_value = {
+                "fan.test": {"area_id": "office", "area_name": "Office"},
+            }
+            grouped_result = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+        self.assertTrue(grouped_result["group_by_area"])
+        self.assertEqual(grouped_result["resources"][0]["area_name"], "Office")
         self.assertNotIn(
             "camera_refresh_interval", camera_result["resources"][1]
         )
