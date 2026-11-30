@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.169 — Scheduled invitations for local-only HTTPS
+
+- Enable scheduled guest invitations in local-only HTTPS mode when SMTP and the private-network guest listener are ready. Each occurrence gets its own expiring local guest link and uses the existing delivery, retry, history, and revocation controls.
+- Keep schedules visible when switching guest modes. Future local invitations wait for local HTTPS readiness; LayerV cleanup can finish independently after a switch.
+- Preserve existing pages, schedules, and settings. No migration or connection reset is required. Local guest links are reachable only from networks allowed by the local HTTPS configuration.
+
 ## 0.1.168 — Reliable guest-mode switching
 
 - Wait for the newly selected guest mode to become healthy before reopening the Home Assistant Ingress page, tolerating the brief 401, 404, or 503 responses that can occur while Supervisor swaps the App upstream.
