@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.167 — Optional local-only HTTPS guest access (candidate)
+## 0.1.167 — Optional local-only HTTPS guest access
 
 - Keep LayerV as the Recommended default and strongest guest access model; its local guest port remains closed.
 - Add optional private-network guest HTTPS with dedicated DuckDNS DNS-01 certificates, source-network restrictions, and separate listener and provisioner identities.
