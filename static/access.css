@@ -236,6 +236,10 @@ header p:last-child {
   grid-column: auto;
 }
 
+.resources.compact-cards .resource-card.complex-resource-card {
+  grid-column: 1 / -1;
+}
+
 .resources.compact-cards .resource-card {
   min-width: 0;
   padding: 16px;

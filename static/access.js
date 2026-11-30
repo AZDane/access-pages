@@ -1099,6 +1099,9 @@ function render(page) {
     );
     const card = document.createElement("article");
     card.className = "resource-card";
+    if (resource.domain === "camera" || resource.domain === "climate") {
+      card.classList.add("complex-resource-card");
+    }
     if (!hasCallableAction) {
       card.classList.add("read-only-resource");
       if (resource.domain !== "camera") {
@@ -1152,6 +1155,7 @@ function render(page) {
     const actionGrid = document.createElement("div");
     actionGrid.className = "action-grid";
     const hasParameterControls = renderParameterControls(page, resource, card);
+    if (hasParameterControls) card.classList.add("complex-resource-card");
 
     if (!hasCallableAction) {
       container.appendChild(card);
