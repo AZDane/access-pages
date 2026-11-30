@@ -139,6 +139,42 @@ class IndividualRevokeTests(unittest.TestCase):
         )
         return handler
 
+    def test_mode_transition_revokes_grants_and_queues_original_layerv_cleanup(self):
+        from guest_access import GuestAccessState
+        from layerv import BrokerLayerVClient
+        events = []
+        responses = []
+        with tempfile.TemporaryDirectory() as temporary:
+            state = GuestAccessState(Path(temporary))
+            broker = Mock(spec=BrokerLayerVClient)
+            broker.queue_revocation.side_effect = lambda **kwargs: (
+                events.append(('queued', kwargs['page_id'], kwargs['grant_id']))
+                or {'pending': True})
+            with (
+                patch('server.GUEST_ACCESS', state),
+                patch('server.GUEST_MODE', 'layerv'),
+                patch('server.MANAGED_GUEST_MODE', True),
+                patch('server.PAGE_STORE', FakePageStore(events)),
+                patch('server.SCHEDULE_STORE') as schedules,
+                patch('server.LAYERV_CLIENT', broker),
+                patch('server.cleanup_guest_sessions', side_effect=lambda page, grant:
+                      events.append(('session-cleanup', page, grant))),
+                patch('server.VERIFICATION_RECIPIENTS', Mock()),
+                patch('server.ACTIVITY_STORE', Mock()),
+                patch('server.audit'),
+            ):
+                self.handler(responses)._change_guest_access_mode(
+                    {'mode': 'local', 'confirmation': 'SWITCH'})
+            self.assertEqual(state.mode(), 'local')
+            self.assertEqual(events[:3], [
+                ('local-all',),
+                ('session-cleanup', 'cat-sitter', 'grant_one'),
+                ('queued', 'cat-sitter', 'grant_one'),
+            ])
+            schedules.pause_page.assert_called_once()
+            self.assertEqual(responses[0][0], 202)
+            self.assertEqual(responses[0][1]['layerv_revocations_pending'], 1)
+
     def test_native_revocation_denies_locally_before_durable_queue_request(self):
         from layerv import BrokerLayerVClient
         events = []

@@ -5,7 +5,7 @@ grant commitment and sending. Interrupted mints are retired before a new attempt
 interrupted SMTP sends retry the SAME link (SMTP is not exactly-once).
 """
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import date, datetime, time as wall_time, timedelta, timezone
 import fcntl
 from hashlib import sha256
@@ -549,7 +549,10 @@ class Scheduler:
         if not delivery:
             self.store.housekeeping(now)
             for schedule in self.store.schedules():
-                with self.r.page_action_lock(schedule["page"]):
+                access = getattr(self.r, "GUEST_ACCESS", None)
+                with self.r.page_action_lock(schedule["page"]), (access.locked() if access is not None else nullcontext()):
+                    if access is not None and access.mode() != "layerv":
+                        return
                     schedule = self.store.get(schedule["id"])
                     if schedule["status"] != "enabled":
                         continue
@@ -565,7 +568,10 @@ class Scheduler:
         for old in self.store.work():
             if (old["state"] in {"ready", "sending"}) != delivery:
                 continue
-            with self.r.page_action_lock(old["page"]):
+            access = getattr(self.r, "GUEST_ACCESS", None)
+            with self.r.page_action_lock(old["page"]), (access.locked() if access is not None else nullcontext()):
+                if access is not None and access.mode() != "layerv":
+                    return
                 # Owner edits may have cancelled the row while this worker waited.
                 row = next((item for item in self.store.work() if item["id"] == old["id"]), None)
                 if row is None or (row["state"] in {"ready", "sending"}) != delivery:

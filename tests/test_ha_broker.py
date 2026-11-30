@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from unittest.mock import Mock, patch
 from contextlib import ExitStack
+from guest_access import GuestAccessState
 
 os.environ.setdefault("HA_BROKER_TOKEN", "synthetic-broker-token")
 os.environ.setdefault("HA_BROKER_ADMIN_TOKEN", "synthetic-admin-broker-token")
@@ -72,6 +73,7 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
             patch("ha_broker.GUEST_PEER_UID", os.getuid()),
             patch("ha_broker.GUEST_CAPABILITY_REGISTRY", registry),
             patch("ha_broker.PAGE_STORE", self.store),
+            patch("ha_broker._guest_access", return_value=GuestAccessState(self.store.directory)),
             patch("ha_broker.HA_CLIENT") as client,
             ha_broker.GuestSocketServer(path, ha_broker.GuestHandler) as server,
         ):
@@ -116,7 +118,8 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
     def test_guest_socket_rejects_admin_routes_and_forged_authority(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = str(Path(temporary) / "broker.sock")
-            with patch("ha_broker.GUEST_PEER_UID", os.getuid()):
+            with (patch("ha_broker.GUEST_PEER_UID", os.getuid()),
+                  patch("ha_broker._guest_access", return_value=GuestAccessState(Path(temporary)))):
                 with ha_broker.GuestSocketServer(
                     path, ha_broker.GuestHandler
                 ) as server:

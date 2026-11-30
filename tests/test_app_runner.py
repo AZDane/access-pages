@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from guest_resources import ConnectorPublisher
+from guest_access import BackupGeneration
 from ha import BrokerHomeAssistantClient
 
 
@@ -24,6 +25,84 @@ SPEC.loader.exec_module(app_runner)
 
 
 class AppRunnerTests(unittest.TestCase):
+    def test_runtime_environment_preserves_only_packaged_python_import_root(self):
+        self.assertEqual(app_runner.RUNTIME_ENVIRONMENT["PYTHONPATH"], "/app")
+        with patch.dict(os.environ, {"PYTHONPATH": "/tmp/untrusted"}):
+            isolated_runner = runpy.run_path(str(MODULE_PATH))
+        self.assertEqual(isolated_runner["RUNTIME_ENVIRONMENT"]["PYTHONPATH"], "/app")
+
+    def test_supervisor_guest_port_uses_network_mapping(self):
+        response = Mock(status=200)
+        response.read.return_value = json.dumps({
+            "data": {"network": {"8443/tcp": 18443}},
+        }).encode()
+        connection = Mock()
+        connection.getresponse.return_value = response
+        with (
+            patch.dict(os.environ, {"SUPERVISOR_TOKEN": "synthetic"}, clear=True),
+            patch.object(
+                app_runner.http.client, "HTTPConnection", return_value=connection,
+            ),
+        ):
+            self.assertEqual(app_runner._supervisor_guest_host_port(), 18443)
+        connection.request.assert_called_once_with(
+            "GET", "/addons/self/info",
+            headers={"Authorization": "Bearer synthetic"},
+        )
+        connection.close.assert_called_once()
+
+    def test_supervisor_guest_port_fails_closed_for_invalid_mapping(self):
+        for port in (None, True, 0, 65536, "8443"):
+            with self.subTest(port=port):
+                response = Mock(status=200)
+                response.read.return_value = json.dumps({
+                    "data": {"network": {"8443/tcp": port}},
+                }).encode()
+                connection = Mock()
+                connection.getresponse.return_value = response
+                with (
+                    patch.dict(os.environ, {"SUPERVISOR_TOKEN": "synthetic"}, clear=True),
+                    patch.object(
+                        app_runner.http.client, "HTTPConnection", return_value=connection,
+                    ),
+                ):
+                    self.assertIsNone(app_runner._supervisor_guest_host_port())
+
+    def test_detected_native_restore_revokes_guests_and_discards_local_keys(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            data = Path(temporary)
+            config = data / '.app-config.json'
+            config.write_text(json.dumps({'backup_generation_initialized': True}))
+            generation = BackupGeneration(data)
+            generation.rotate()
+            older = generation.included.read_bytes()
+            generation.rotate()
+            generation.included.write_bytes(older)
+            session_dir = data / 'ha-broker-runtime' / 'guest-auth'
+            session_dir.mkdir(parents=True)
+            session_db = session_dir / 'sessions.sqlite3'
+            session_db.write_bytes(b'restored session state')
+            credential = data / 'local-guest' / 'provisioner' / 'production' / 'key'
+            credential.parent.mkdir(parents=True)
+            credential.write_bytes(b'restored key')
+            with (
+                patch.object(app_runner, 'DATA_DIR', data),
+                patch.object(app_runner, 'APP_CONFIG_FILE', config),
+                patch.object(app_runner, 'BACKUP_GENERATION', generation),
+                patch.object(app_runner, 'ADMIN_RUNTIME_DIR', data / 'admin-runtime'),
+                patch.object(app_runner, 'HA_GUEST_SESSION_DIR', session_dir),
+                patch.object(app_runner, 'HA_GUEST_SESSION_DB', session_db),
+                patch.object(app_runner, 'PageStore') as pages,
+                patch.object(app_runner, 'ScheduleStore') as schedules,
+            ):
+                pages.return_value.list_pages.return_value = [{'id': 'guest'}]
+                app_runner._check_native_backup_generation()
+                pages.return_value.revoke_all_access_grants.assert_called_once()
+                schedules.return_value.pause_page.assert_called_once()
+            self.assertFalse(session_db.exists())
+            self.assertFalse(credential.exists())
+            self.assertEqual(generation.check(initialized=True), 'current')
+
     def test_theme_reaches_both_services_and_defaults_for_existing_installs(self):
         config = {
             "ha_broker_admin_token": "test-broker",
@@ -749,6 +828,7 @@ class AppRunnerTests(unittest.TestCase):
             "PYTHONUNBUFFERED", "GUEST_SERVICE_SOCKET",
             "HA_BROKER_GUEST_SOCKET",
             "ACCESS_PAGES_THEME",
+            "ACCESS_PAGES_GUEST_MODE",
         })
         self.assertEqual(
             environment["GUEST_SERVICE_SOCKET"],

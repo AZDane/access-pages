@@ -345,6 +345,7 @@ def validate_access_grants(raw_grants: object) -> list[dict]:
             "notifications",
             "target_path_applied",
             "credential_flow",
+            "transport",
             "resource_crid",
             "upstream_scope",
         }
@@ -371,6 +372,9 @@ def validate_access_grants(raw_grants: object) -> list[dict]:
         flow = raw.get("credential_flow")
         if flow != "bootstrap-v1":
             raise PageConfigError("Invalid guest credential flow")
+        transport = raw.get("transport", "layerv")
+        if transport not in {"layerv", "local"}:
+            raise PageConfigError("Invalid guest transport")
         if not re.fullmatch(r"grant_[A-Za-z0-9_-]{16}", grant_id):
             raise PageConfigError("Invalid scoped grant ID")
         upstream_scope = raw.get("upstream_scope", "page")
@@ -417,6 +421,7 @@ def validate_access_grants(raw_grants: object) -> list[dict]:
                 "notifications": validate_notifications(raw.get("notifications")),
                 "target_path_applied": bool(raw.get("target_path_applied", False)),
                 "credential_flow": flow,
+                "transport": transport,
                 "resource_crid": str(raw.get("resource_crid", "")).strip(),
                 "upstream_scope": upstream_scope,
             }

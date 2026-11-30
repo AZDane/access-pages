@@ -1,5 +1,5 @@
 name: Access Pages
-version: "0.1.166"
+version: "0.1.167"
 slug: access_pages
 description: Share selected Home Assistant controls through secure, revocable, expiring guest links
 url: https://github.com/AZDane/access-pages
@@ -12,10 +12,15 @@ boot: auto
 backup: cold
 backup_exclude:
   - "admin-runtime/schedule-authorization"
+  - "authorization-live-generation"
 init: false
 apparmor: true
 ingress: true
 ingress_port: 8099
+ports:
+  8443/tcp: null
+ports_description:
+  8443/tcp: Local-only guest HTTPS; leave disabled in LayerV mode
 panel_icon: mdi:shield-account
 panel_title: Access Pages
 homeassistant_api: true

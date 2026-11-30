@@ -217,6 +217,20 @@ class FrontendAssetTests(unittest.TestCase):
                     f"{name}.js function {function} is never referenced",
                 )
 
+    def test_local_guest_creation_does_not_require_layer_v(self):
+        javascript = (STATIC / "admin.js").read_text(encoding="utf-8")
+        generate = re.search(
+            r"async function generateQurl\(\) \{(?P<body>.*?)^\}",
+            javascript,
+            re.MULTILINE | re.DOTALL,
+        )
+
+        self.assertIsNotNone(generate)
+        self.assertIn(
+            'activeGuestMode !== "local" && !layerVApiConfigured',
+            generate.group("body"),
+        )
+
     def test_css_classes_are_referenced_or_intentionally_dynamic(self):
         dynamic_classes = {
             "state-closed",

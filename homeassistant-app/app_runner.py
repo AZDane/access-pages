@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import http.client
 import os
 import re
 import select
 import secrets
 import shutil
 import signal
+import ssl
 import stat
 # This module intentionally supervises fixed executables and argument lists.
 import subprocess  # nosec B404
@@ -24,6 +26,8 @@ from guest_resources import GuestResources
 from guest_request import clock_ns
 from themes import DEFAULT_THEME, THEMES
 from schedules import ScheduleStore
+from guest_access import BackupGeneration, GuestAccessState
+from guest_access import certificate_expiry, durable_write, local_dns_allowed
 
 
 DATA_DIR = Path(os.getenv("APP_DATA_DIR", "/data"))
@@ -49,7 +53,20 @@ PAGE_CAPABILITY_SECRETS = DATA_DIR / "page-capabilities.json"
 HA_CAPABILITY_DIR = DATA_DIR / "ha-broker-runtime"
 HA_GUEST_SESSION_DIR = HA_CAPABILITY_DIR / "guest-auth"
 HA_GUEST_SESSION_DB = HA_GUEST_SESSION_DIR / "sessions.sqlite3"
+GUEST_ACCESS = GuestAccessState(DATA_DIR / "pages")
+BACKUP_GENERATION = BackupGeneration(DATA_DIR)
+LOCAL_GUEST_DIR = DATA_DIR / "local-guest"
+LOCAL_PRIVATE_DIR = LOCAL_GUEST_DIR / "provisioner"
+LOCAL_TLS_DIR = LOCAL_GUEST_DIR / "tls"
+LOCAL_CONFIG = LOCAL_GUEST_DIR / "config.json"
+LOCAL_TOKEN = LOCAL_PRIVATE_DIR / "duckdns-token"
+LOCAL_DNS_STATUS = LOCAL_GUEST_DIR / "dns-status.json"
+LOCAL_CERT_STATUS = LOCAL_GUEST_DIR / "certificate-status.json"
+LOCAL_TOKEN_HANDOFF = ADMIN_RUNTIME_DIR / "duckdns-token-handoff"
+LOCAL_STATUS = ADMIN_RUNTIME_DIR / "local-guest-status.json"
 GUEST_SERVICE_PARENT = Path("/run/access-pages")
+LOCAL_ROUTES_DIR = GUEST_SERVICE_PARENT / "local"
+LOCAL_ROUTES = LOCAL_ROUTES_DIR / "routes.json"
 GUEST_SERVICE_DIR = GUEST_SERVICE_PARENT / "guest"
 GUEST_SERVICE_SOCKET = GUEST_SERVICE_DIR / "http.sock"
 GUEST_TRANSPORT_GID = 2004
@@ -66,6 +83,10 @@ RUNTIME_ENVIRONMENT = {
     "LANG": "C.UTF-8",
     "PYTHONDONTWRITEBYTECODE": "1",
     "PYTHONUNBUFFERED": "1",
+    # Worker entrypoints live in /usr/local/bin while their immutable shared
+    # modules live in /app. Preserve the image's fixed import root without
+    # inheriting a caller-controlled Python path.
+    "PYTHONPATH": "/app",
     "SSL_CERT_FILE": "/etc/ssl/certs/ca-certificates.crt",
     # The App supplies an isolated container-local temporary filesystem.
     "TMPDIR": "/tmp",  # nosec B108
@@ -112,6 +133,8 @@ PROCESS_IDENTITIES = {
     "policy_store": (2104, 2001, [], 0o027),
     "ingress": (2106, 2106, [], 0o077),
     "onboarding": (2107, 2107, [], 0o077),
+    "local_provisioner": (2109, 2109, [], 0o077),
+    "local_listener": (2110, 2110, [], 0o077),
 }
 PAGE_CONNECTOR_UID_MIN = 22000
 PAGE_CONNECTOR_UID_MAX = 22999
@@ -325,10 +348,11 @@ def _load_or_register(
     options: dict,
     # Empty means generate a fresh token; it is not a default credential.
     retained_admin_token: str = "",  # nosec B107
+    mode: str = "layerv",
 ) -> dict:
     installation_id = _installation_id()
     connector_id = _connector_id(options, installation_id)
-    api_token = _layer_v_token()
+    api_token = _layer_v_token() if mode == "layerv" else ""
 
     if APP_CONFIG_FILE.exists():
         saved = _read_json(APP_CONFIG_FILE)
@@ -372,6 +396,7 @@ def _load_or_register(
         "ha_broker_admin_token": secrets.token_urlsafe(48),
         "access_pages_broker_token": secrets.token_urlsafe(48),
         "policy_store_token": secrets.token_urlsafe(48),
+        "backup_generation_initialized": True,
     }
     _atomic_write(APP_CONFIG_FILE, json.dumps(saved, indent=2) + "\n")
     return {**saved, "api_token": api_token}
@@ -418,7 +443,7 @@ def _theme_environment(options: dict) -> dict[str, str]:
     return {"ACCESS_PAGES_THEME": theme}
 
 
-def _admin_gateway_environment(options: dict, config: dict) -> dict:
+def _admin_gateway_environment(options: dict, config: dict, mode: str = "layerv") -> dict:
     return {
         **RUNTIME_ENVIRONMENT,
         **_policy_options(options),
@@ -437,8 +462,9 @@ def _admin_gateway_environment(options: dict, config: dict) -> dict:
         "GATEWAY_VERSION": os.getenv("GATEWAY_VERSION", "development"),
         "LAYERV_API_BASE_URL": LAYERV_API_BASE_URL,
         "LAYERV_RESOURCE_ID": config["resource_id"],
-        "ACCESS_PAGES_BROKER_URL": "http://127.0.0.1:8083",
-        "ACCESS_PAGES_BROKER_TOKEN": config["access_pages_broker_token"],
+        "ACCESS_PAGES_BROKER_URL": "http://127.0.0.1:8083" if mode == "layerv" else "",
+        "ACCESS_PAGES_BROKER_TOKEN": config["access_pages_broker_token"] if mode == "layerv" else "",
+        "ACCESS_PAGES_GUEST_MODE": mode,
         "POLICY_PUBLISH_URL": "http://127.0.0.1:8084",
         "POLICY_PUBLISH_TOKEN": config["policy_store_token"],
         "ACCESS_PAGES_RESET_REQUEST_FILE": str(RESET_REQUEST_FILE),
@@ -468,7 +494,7 @@ def _page_endpoint_environment(
     }
 
 
-def _guest_service_environment(options: dict | None = None) -> dict[str, str]:
+def _guest_service_environment(options: dict | None = None, mode: str = "layerv") -> dict[str, str]:
     return {
         **DIAGNOSTIC_ENVIRONMENT,
         **_theme_environment(options or {}),
@@ -478,6 +504,7 @@ def _guest_service_environment(options: dict | None = None) -> dict[str, str]:
         "PYTHONUNBUFFERED": "1",
         "GUEST_SERVICE_SOCKET": str(GUEST_SERVICE_SOCKET),
         "HA_BROKER_GUEST_SOCKET": str(HA_GUEST_SOCKET),
+        "ACCESS_PAGES_GUEST_MODE": mode,
     }
 
 
@@ -556,6 +583,8 @@ def _ha_broker_environment(config: dict) -> dict:
         "HA_GUEST_CAPABILITY_REGISTRY": str(HA_GUEST_CAPABILITY_REGISTRY),
         "HA_GUEST_GRANTS_DIR": str(DATA_DIR / "pages"),
         "HA_GUEST_SESSION_DB": str(HA_GUEST_SESSION_DB),
+        "HA_GUEST_ACCESS_MODE_FILE": str(GUEST_ACCESS.mode_file),
+        "HA_GUEST_DNS_STATUS": str(LOCAL_DNS_STATUS),
         "HA_BASE_URL": "http://supervisor/core",
         "HA_TOKEN": supervisor_token,
     }
@@ -761,6 +790,15 @@ def _prepare_runtime_permissions() -> None:
     finally:
         os.close(descriptor)
     _repair_file(LAYERV_TOKEN_FILE, 0, 2003, 0o640)
+    lock = GuestAccessState(DATA_DIR / "pages").lock_file
+    descriptor = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o640)
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise SetupError("Unsafe guest access lock")
+        os.fchown(descriptor, 2100, 2000)
+        os.fchmod(descriptor, 0o640)
+    finally:
+        os.close(descriptor)
 
 
 def _prepare_ha_guest_session_dir() -> None:
@@ -772,6 +810,122 @@ def _prepare_ha_guest_session_dir() -> None:
         _repair_tree_fd(descriptor, 2102, 2102, 0o700, 0o600)
     finally:
         os.close(descriptor)
+
+
+def _prepare_local_guest_permissions() -> None:
+    descriptor = _open_data_directory(LOCAL_GUEST_DIR, create=True)
+    try:
+        os.fchown(descriptor, 2109, 2109)
+        os.fchmod(descriptor, 0o755)  # nosec B103 - listener needs traversal, private files remain restricted
+    finally:
+        os.close(descriptor)
+    for directory, uid, gid, directory_mode, file_mode in (
+        (LOCAL_PRIVATE_DIR, 2109, 2109, 0o700, 0o600),
+        (LOCAL_TLS_DIR, 2109, 2110, 0o2750, 0o640),
+    ):
+        descriptor = _open_data_directory(directory, create=True)
+        try:
+            _repair_tree_fd(descriptor, uid, gid, directory_mode, file_mode)
+        finally:
+            os.close(descriptor)
+    _repair_file(LOCAL_CONFIG, 2109, 2109, 0o600)
+    _repair_file(LOCAL_DNS_STATUS, 2109, 2109, 0o644)
+    _repair_file(LOCAL_CERT_STATUS, 2109, 2109, 0o644)
+    LOCAL_ROUTES_DIR.mkdir(parents=True, exist_ok=True)
+    os.chown(LOCAL_ROUTES_DIR, 0, 2110)
+    LOCAL_ROUTES_DIR.chmod(0o750)
+
+
+def _sync_local_guest_configuration(config: dict) -> None:
+    _prepare_local_guest_permissions()
+    durable_write(LOCAL_CONFIG, json.dumps(config, separators=(",", ":")).encode() + b"\n", 0o600)
+    os.chown(LOCAL_CONFIG, 2109, 2109)
+    if LOCAL_TOKEN_HANDOFF.exists():
+        token = LOCAL_TOKEN_HANDOFF.read_text(encoding="ascii").strip()
+        if not re.fullmatch(r"[A-Za-z0-9-]{16,128}", token):
+            raise SetupError("Invalid DuckDNS credential handoff")
+        durable_write(LOCAL_TOKEN, token.encode("ascii") + b"\n", 0o600)
+        os.chown(LOCAL_TOKEN, 2109, 2109)
+        LOCAL_TOKEN_HANDOFF.unlink()
+        directory = os.open(ADMIN_RUNTIME_DIR, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+
+
+def _write_local_routes(entries: dict[str, dict]) -> None:
+    routes = {page_id: entry["target_ip"] for page_id, entry in entries.items()}
+    durable_write(LOCAL_ROUTES, json.dumps(routes, separators=(",", ":")).encode() + b"\n", 0o640)
+    os.chown(LOCAL_ROUTES, 0, 2110)
+
+
+def _supervisor_guest_host_port() -> int | None:
+    token = os.getenv("SUPERVISOR_TOKEN", "").strip()
+    if not token:
+        return None
+    connection = http.client.HTTPConnection("supervisor", timeout=5)
+    try:
+        connection.request("GET", "/addons/self/info", headers={"Authorization": f"Bearer {token}"})
+        response = connection.getresponse()
+        if response.status != 200:
+            return None
+        payload = json.loads(response.read(65_536))
+        # Supervisor exposes configured App port mappings as ``network`` in
+        # /addons/self/info.  This is the same field shown by ``ha apps info``.
+        port = payload.get("data", {}).get("network", {}).get("8443/tcp")
+        return port if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535 else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    finally:
+        connection.close()
+
+
+def _write_local_status(config: dict | None, *, mapped_port: int | None,
+                        listener_running: bool, provisioner_running: bool,
+                        certificate_expiration: float | None) -> None:
+    status = {"configured": config is not None,
+              "credential_configured": LOCAL_TOKEN.is_file(),
+              "hostname": config["hostname"] if config else "",
+              "private_ip": config["private_ip"] if config else "",
+              "host_port": config["host_port"] if config else None,
+              "mapped_port": mapped_port,
+              "port_mapping_matches": bool(config and mapped_port == config["host_port"]),
+              "listener_running": listener_running,
+              "provisioner_running": provisioner_running,
+              "certificate_expires_at": certificate_expiration,
+              "dns_verified": bool(config and local_dns_allowed(
+                  LOCAL_DNS_STATUS, config["hostname"], config["private_ip"])),
+              }
+    durable_write(LOCAL_STATUS, json.dumps(status, separators=(",", ":")).encode() + b"\n", 0o600)
+    os.chown(LOCAL_STATUS, 2100, 2100)
+
+
+def _check_native_backup_generation() -> None:
+    """Deny restored guest authority before any guest process can start."""
+    saved = _read_json(APP_CONFIG_FILE) if APP_CONFIG_FILE.exists() else {}
+    state = BACKUP_GENERATION.check(
+        initialized=saved.get("backup_generation_initialized") is True,
+    )
+    if state == "rollback":
+        page_store = PageStore(DATA_DIR / "pages")
+        page_store.revoke_all_access_grants()
+        schedule_store = ScheduleStore(ADMIN_RUNTIME_DIR / "schedules.sqlite3")
+        for page in page_store.list_pages():
+            schedule_store.pause_page(page["id"], time.time(), revoke=True)
+        for suffix in ("", "-wal", "-shm", "-journal"):
+            (HA_GUEST_SESSION_DIR / (HA_GUEST_SESSION_DB.name + suffix)).unlink(missing_ok=True)
+        # A restored installation must use new ACME account and TLS keys.
+        local_credentials = DATA_DIR / "local-guest"
+        if local_credentials.exists():
+            if local_credentials.is_symlink() or not local_credentials.is_dir():
+                raise SetupError("Unsafe local guest credential directory")
+            shutil.rmtree(local_credentials)
+        print("Native backup rollback detected: all guest grants and sessions revoked", flush=True)
+    BACKUP_GENERATION.rotate()
+    if APP_CONFIG_FILE.exists() and not saved.get("backup_generation_initialized"):
+        saved["backup_generation_initialized"] = True
+        _atomic_write(APP_CONFIG_FILE, json.dumps(saved, indent=2) + "\n")
 
 
 def _seed_authoritative_policy() -> int:
@@ -812,7 +966,7 @@ def _seed_authoritative_policy() -> int:
     return len(source_ids)
 
 
-def _page_capabilities(page_ids: set[str]) -> dict[str, str]:
+def _page_capabilities(page_ids: set[str], mode: str = "layerv") -> dict[str, str]:
     try:
         saved = _read_json(PAGE_CAPABILITY_SECRETS)
     except SetupError:
@@ -828,7 +982,10 @@ def _page_capabilities(page_ids: set[str]) -> dict[str, str]:
     )
     os.chown(PAGE_CAPABILITY_SECRETS, 0, 0)
     hashes = {
-        page_id: sha256(token.encode()).hexdigest()
+        page_id: (
+            sha256(token.encode()).hexdigest() if mode == "layerv" else
+            {"hash": sha256(token.encode()).hexdigest(), "transport": "local"}
+        )
         for page_id, token in capabilities.items()
     }
     for directory, path, uid, gid, mode, registry in (
@@ -851,6 +1008,7 @@ def _reconcile_page_endpoints(
     config: dict,
     connector_entries: dict[str, dict],
     processes: dict[str, subprocess.Popen],
+    mode: str = "layerv",
 ) -> None:
     page_store = PageStore(DATA_DIR / "pages")
     pages = {
@@ -858,7 +1016,7 @@ def _reconcile_page_endpoints(
         for item in page_store.list_pages()
     }
     active_pages = pages
-    capabilities = _page_capabilities(set(active_pages))
+    capabilities = _page_capabilities(set(active_pages), mode)
     for page_id, page in active_pages.items():
         entry = connector_entries.get(page_id)
         if not entry:
@@ -1034,7 +1192,10 @@ def _run_onboarding(
                     payload = submission.readline(4098)
                 try:
                     key = payload.decode("utf-8").rstrip("\n")
-                    _store_onboarding_key(key)
+                    if key == "__ACCESS_PAGES_SELECT_LOCAL_ONLY__":
+                        GUEST_ACCESS.set_mode("local")
+                    else:
+                        _store_onboarding_key(key)
                 except (UnicodeDecodeError, OSError, SetupError) as error:
                     submission_error = SetupError(
                         "Could not store the LayerV API key"
@@ -1098,14 +1259,23 @@ def main() -> int:
         # hidden on a fresh installation. Prepare it before the unprivileged
         # onboarding registration process attempts its first write.
         _prepare_runtime_permissions()
+        _check_native_backup_generation()
+        _prepare_runtime_permissions()
         DIAGNOSTIC_ENVIRONMENT = _diagnostic_environment(options)
         print("Access Pages diagnostic logging: " + (
             "temporary capture enabled" if DIAGNOSTIC_ENVIRONMENT else "off"
         ), flush=True)
         while True:
+            mode = GUEST_ACCESS.mode()
+            local_signature = (GUEST_ACCESS.config_file.read_bytes()
+                               if mode == "local" and GUEST_ACCESS.config_file.exists() else b"")
+            try:
+                local_config = GUEST_ACCESS.local_config() if mode == "local" else None
+            except (OSError, ValueError, TypeError):
+                local_config = None
             setup_error = ""
             while True:
-                if not _configured_key_available():
+                if mode == "layerv" and not _configured_key_available():
                     if _run_onboarding(
                         setup_error,
                         ingress,
@@ -1114,11 +1284,13 @@ def main() -> int:
                         return 2
                     if shutdown_requested:
                         return 0
+                    mode = GUEST_ACCESS.mode()
                     setup_error = ""
                 try:
                     config = _load_or_register(
                         options,
                         retained_admin_token,
+                        mode,
                     )
                     _prepare_runtime_permissions()
                     ScheduleStore(ADMIN_RUNTIME_DIR / "schedules.sqlite3").check_recovery(PageStore(DATA_DIR / "pages"))
@@ -1127,10 +1299,10 @@ def main() -> int:
                     page_store = PageStore(DATA_DIR / "pages")
                     _page_capabilities({
                         item["id"] for item in page_store.list_pages()
-                    })
+                    }, mode)
                     break
                 except SetupError as error:
-                    if APP_CONFIG_FILE.exists():
+                    if APP_CONFIG_FILE.exists() or mode != "layerv":
                         raise
                     print(str(error), file=sys.stderr, flush=True)
                     LAYERV_TOKEN_FILE.unlink(missing_ok=True)
@@ -1149,20 +1321,24 @@ def main() -> int:
                 _ha_broker_environment(config),
                 "ha_broker",
             )
-            layerv_broker = _spawn(
-                [sys.executable, "/app/layerv_broker.py"],
-                _layerv_broker_environment(options, config),
-                "access_pages_broker",
+            layerv_broker = (
+                _spawn(
+                    [sys.executable, "/app/layerv_broker.py"],
+                    _layerv_broker_environment(options, config),
+                    "access_pages_broker",
+                ) if mode == "layerv" else None
             )
             admin_gateway = _spawn(
                 [sys.executable, "/app/server.py"],
-                _admin_gateway_environment(options, config),
+                _admin_gateway_environment(options, config, mode),
                 "admin",
             )
-            guest_service = _spawn(
-                [sys.executable, "/app/guest_service.py"],
-                _guest_service_environment(options),
-                "guest_service",
+            guest_service = (
+                _spawn(
+                    [sys.executable, "/app/guest_service.py"],
+                    _guest_service_environment(options, mode),
+                    "guest_service",
+                ) if mode != "transition" else None
             )
             if ingress is None:
                 ingress = _start_ingress(config["admin_token"])
@@ -1170,46 +1346,120 @@ def main() -> int:
             processes = [
                 policy_store,
                 ha_broker,
-                layerv_broker,
+                *([layerv_broker] if layerv_broker else []),
                 admin_gateway,
-                guest_service,
+                *([guest_service] if guest_service else []),
                 ingress,
             ]
             try:
                 connector_entries = _reconcile_page_connectors()
-                _reconcile_page_endpoints(
-                    options, config, connector_entries, page_endpoints,
-                )
+                if mode != "transition":
+                    _reconcile_page_endpoints(
+                        options, config, connector_entries, page_endpoints, mode,
+                    )
             except Exception:
                 _stop(list(page_endpoints.values()))
                 raise
             processes.extend(page_endpoints.values())
 
+            provisioner = None
+            listener = None
+            mapped_port = None
+            certificate_expiration = None
+            if mode == "local" and local_config:
+                _sync_local_guest_configuration(local_config)
+                provisioner = _spawn(
+                    [sys.executable, "/usr/local/bin/local_provisioner.py"],
+                    {**RUNTIME_ENVIRONMENT, "LOCAL_GUEST_DIR": str(LOCAL_GUEST_DIR)},
+                    "local_provisioner",
+                )
+                _write_local_routes(connector_entries)
+
             next_page_reconcile = 0.0
+            next_local_check = 0.0
+            next_provisioner_retry = 0.0
+            mode_changed = False
             while True:
                 if shutdown_requested:
                     return 0
                 if RESET_REQUEST_FILE.is_file():
                     break
+                target_mode = GUEST_ACCESS.mode()
+                if target_mode != mode and target_mode != "transition":
+                    mode_changed = True
+                    break
+                if (mode == "local" and
+                        (GUEST_ACCESS.config_file.read_bytes()
+                         if GUEST_ACCESS.config_file.exists() else b"") != local_signature):
+                    mode_changed = True
+                    break
                 if time.monotonic() >= next_page_reconcile:
                     try:
                         connector_entries = _reconcile_page_connectors()
-                        _reconcile_page_endpoints(
-                            options, config, connector_entries, page_endpoints,
-                        )
+                        if mode != "transition":
+                            _reconcile_page_endpoints(
+                                options, config, connector_entries, page_endpoints, mode,
+                            )
+                            if mode == "local" and local_config:
+                                _write_local_routes(connector_entries)
                     except Exception:
                         _stop(list(page_endpoints.values()))
                         raise
                     processes = [
                         policy_store,
                         ha_broker,
-                        layerv_broker,
+                        *([layerv_broker] if layerv_broker else []),
                         admin_gateway,
-                        guest_service,
+                        *([guest_service] if guest_service else []),
                         ingress,
                         *page_endpoints.values(),
                     ]
                     next_page_reconcile = time.monotonic() + 1.0
+                if mode == "local" and time.monotonic() >= next_local_check:
+                    if local_config and LOCAL_TOKEN_HANDOFF.exists():
+                        _sync_local_guest_configuration(local_config)
+                    mapped_port = _supervisor_guest_host_port()
+                    certificate_expiration = None
+                    if local_config:
+                        try:
+                            certificate_expiration = certificate_expiry(
+                                LOCAL_TLS_DIR / "certificate.pem",
+                                LOCAL_TLS_DIR / "private-key.pem",
+                                local_config["hostname"],
+                            )
+                        except (OSError, ValueError, KeyError, ssl.SSLError):
+                            pass
+                    ready = bool(local_config and mapped_port == local_config["host_port"]
+                                 and certificate_expiration
+                                 and local_dns_allowed(LOCAL_DNS_STATUS,
+                                     local_config["hostname"], local_config["private_ip"]))
+                    if listener and (listener.poll() is not None or not ready):
+                        _stop([listener])
+                        listener = None
+                    if ready and listener is None:
+                        listener = _spawn(
+                            [sys.executable, "/usr/local/bin/local_listener.py"],
+                            {**RUNTIME_ENVIRONMENT,
+                             "LOCAL_GUEST_DIR": str(LOCAL_GUEST_DIR),
+                             "LOCAL_GUEST_ROUTES": str(LOCAL_ROUTES),
+                             "LOCAL_GUEST_CONFIG_JSON": json.dumps(local_config)},
+                            "local_listener",
+                        )
+                    _write_local_status(local_config, mapped_port=mapped_port,
+                                        listener_running=listener is not None and listener.poll() is None,
+                                        provisioner_running=provisioner is not None and provisioner.poll() is None,
+                                        certificate_expiration=certificate_expiration)
+                    next_local_check = time.monotonic() + 10.0
+                if provisioner and provisioner.poll() is not None:
+                    provisioner = None
+                    next_provisioner_retry = time.monotonic() + 30.0
+                if mode == "local" and local_config and provisioner is None and time.monotonic() >= next_provisioner_retry:
+                    provisioner = _spawn(
+                        [sys.executable, "/usr/local/bin/local_provisioner.py"],
+                        {**RUNTIME_ENVIRONMENT, "LOCAL_GUEST_DIR": str(LOCAL_GUEST_DIR)},
+                        "local_provisioner",
+                    )
+                    next_provisioner_retry = time.monotonic() + 30.0
                 for process in processes:
                     exit_code = process.poll()
                     if exit_code is not None:
@@ -1221,15 +1471,19 @@ def main() -> int:
             # from its admin UI to onboarding. Stopping the proxy here makes
             # Home Assistant's /app wrapper surface a transient 404.
             _stop([
+                *([listener] if listener else []),
+                *([provisioner] if provisioner else []),
                 policy_store,
                 ha_broker,
-                layerv_broker,
+                *([layerv_broker] if layerv_broker else []),
                 admin_gateway,
-                guest_service,
+                *([guest_service] if guest_service else []),
                 *page_endpoints.values(),
             ])
             processes = [ingress]
             retained_admin_token = config["admin_token"]
+            if mode_changed:
+                continue
             _reset_connection_files()
             print(
                 "LayerV connection reset — open the App Web UI to reconnect",
