@@ -101,13 +101,20 @@ class GitHub:
 
 
 def synchronize(planned, api):
-    if not planned:
-        return
     existing = api.issues()
-    for marker, content in planned.items():
-        matches = [issue for issue in existing if (issue.get("body") or "").startswith(marker + "\n")]
-        if len(matches) > 1:
+    managed = {}
+    for issue in existing:
+        body = issue.get("body") or ""
+        marker = body.split("\n", 1)[0]
+        if re.fullmatch(r"<!-- access-pages-security-review:\d{4}-\d{2}-\d{2} -->", marker):
+            managed.setdefault(marker, []).append(issue)
+
+    for marker in planned:
+        if len(managed.get(marker, [])) > 1:
             raise ValueError(f"Duplicate managed review alerts: {marker}")
+
+    for marker, content in planned.items():
+        matches = managed.get(marker, [])
         if not matches:
             api.request("POST", api.base, {**content, "assignees": ["AZDane"]})
             print("Created:", content["title"])
@@ -118,6 +125,13 @@ def synchronize(planned, api):
                 print("Updated:", content["title"])
             else:
                 print("Unchanged:", content["title"])
+
+    for marker, issues in managed.items():
+        if marker not in planned:
+            for issue in issues:
+                if issue["state"] == "open":
+                    api.request("PATCH", f"{api.base}/{issue['number']}", {"state": "closed", "state_reason": "completed"})
+                    print("Closed stale alert:", issue["number"])
 
 
 def main():

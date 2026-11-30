@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       write_issues:
-        description: Create or update due-review issues
+        description: Synchronize due-review issues
         type: boolean
         default: false
   pull_request:
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
         with:
           persist-credentials: false
-      - name: Alert maintainer about due assessments
+      - name: Synchronize due assessment alerts
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 security/review_alerts.py --write-issues
