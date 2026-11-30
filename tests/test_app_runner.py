@@ -31,6 +31,43 @@ class AppRunnerTests(unittest.TestCase):
             isolated_runner = runpy.run_path(str(MODULE_PATH))
         self.assertEqual(isolated_runner["RUNTIME_ENVIRONMENT"]["PYTHONPATH"], "/app")
 
+    def test_supervisor_guest_port_uses_network_mapping(self):
+        response = Mock(status=200)
+        response.read.return_value = json.dumps({
+            "data": {"network": {"8443/tcp": 18443}},
+        }).encode()
+        connection = Mock()
+        connection.getresponse.return_value = response
+        with (
+            patch.dict(os.environ, {"SUPERVISOR_TOKEN": "synthetic"}, clear=True),
+            patch.object(
+                app_runner.http.client, "HTTPConnection", return_value=connection,
+            ),
+        ):
+            self.assertEqual(app_runner._supervisor_guest_host_port(), 18443)
+        connection.request.assert_called_once_with(
+            "GET", "/addons/self/info",
+            headers={"Authorization": "Bearer synthetic"},
+        )
+        connection.close.assert_called_once()
+
+    def test_supervisor_guest_port_fails_closed_for_invalid_mapping(self):
+        for port in (None, True, 0, 65536, "8443"):
+            with self.subTest(port=port):
+                response = Mock(status=200)
+                response.read.return_value = json.dumps({
+                    "data": {"network": {"8443/tcp": port}},
+                }).encode()
+                connection = Mock()
+                connection.getresponse.return_value = response
+                with (
+                    patch.dict(os.environ, {"SUPERVISOR_TOKEN": "synthetic"}, clear=True),
+                    patch.object(
+                        app_runner.http.client, "HTTPConnection", return_value=connection,
+                    ),
+                ):
+                    self.assertIsNone(app_runner._supervisor_guest_host_port())
+
     def test_detected_native_restore_revokes_guests_and_discards_local_keys(self):
         with tempfile.TemporaryDirectory() as temporary:
             data = Path(temporary)

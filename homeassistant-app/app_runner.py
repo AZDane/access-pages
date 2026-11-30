@@ -871,7 +871,9 @@ def _supervisor_guest_host_port() -> int | None:
         if response.status != 200:
             return None
         payload = json.loads(response.read(65_536))
-        port = payload.get("data", {}).get("ports", {}).get("8443/tcp")
+        # Supervisor exposes configured App port mappings as ``network`` in
+        # /addons/self/info.  This is the same field shown by ``ha apps info``.
+        port = payload.get("data", {}).get("network", {}).get("8443/tcp")
         return port if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535 else None
     except (OSError, ValueError, TypeError, AttributeError):
         return None
