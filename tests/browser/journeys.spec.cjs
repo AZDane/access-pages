@@ -58,6 +58,38 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   expect(escapedRequests).toEqual([]);
 });
 
+test('compact cards fit side by side on desktop and stack on mobile', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.getByRole('button', {name: '+ New page', exact: true}).click();
+  await app.getByLabel('Page name', {exact: true}).fill('Compact browser');
+  await app.locator('#compact-cards').check();
+  await app.locator('#open-picker').click();
+  await app.locator('#picker-search').fill('light');
+  await app.getByRole('checkbox', {name: /Garden light/}).check();
+  await app.getByRole('checkbox', {name: /Other light/}).check();
+  await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('#preview').click();
+  const cards = app.locator('.resource-card');
+  await expect(cards).toHaveCount(2);
+  const first = await cards.nth(0).boundingBox();
+  const second = await cards.nth(1).boundingBox();
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  expect(Math.abs(first.y - second.y)).toBeLessThan(3);
+  expect(second.x).toBeGreaterThan(first.x);
+  await expect(app.getByRole('button', {name: 'Turn on'})).toHaveCount(2);
+
+  await page.setViewportSize({width: 390, height: 844});
+  const mobileFirst = await cards.nth(0).boundingBox();
+  const mobileSecond = await cards.nth(1).boundingBox();
+  expect(mobileSecond.y).toBeGreaterThan(mobileFirst.y);
+  expect(Math.abs(mobileSecond.x - mobileFirst.x)).toBeLessThan(3);
+});
+
 test('mobile guest can use only saved controls and loses access after owner revocation', async ({page, context, request}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(invitation);
