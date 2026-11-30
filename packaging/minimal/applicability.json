@@ -214,7 +214,7 @@
       },
       "inputs_sha256": {
         "native.json": "2b182938e38d6285ab0b135ea6e123561d91b482c7ac5fb9af35d580be71ee30",
-        "runtime.json": "ea4b90d928062ee2a1b8f9536d209dedc91d2218407735d08f43a26283e809ca"
+        "runtime.json": "61e418ccef4d9a43663be3edf8440d90b2e79fb40504081f221a59d3c471259d"
       }
     },
     "arm64": {
@@ -431,7 +431,7 @@
       },
       "inputs_sha256": {
         "native.json": "cf1303ba7b5093a0c517d8785382ca3544ad5abfac26a2246696796ca7741976",
-        "runtime.json": "d7ecbf0c3107700704cc3059bd8bb06d9b8451091c6997bf8d760a1835c0c365"
+        "runtime.json": "558ed2eb921861fa61899d8f59be00b7c1204f733f739b98f3454bf1568bc48c"
       }
     }
   },
@@ -444,7 +444,8 @@
     "packaging/minimal/patches/manifest.json": "bf17165c09da9b05056d2d59917311949bdc57426d35119f3c101378d91e1de3",
     "packaging/minimal/prepare.py": "0b11b8a3b6a4e1f7305a45a090febf0f155fbd440f8427ec508cb5e7083e5aec",
     "security/runtime_backports.py": "84a8a5a029c0ca404655b4cac503dc9cd28fee4dda4c0f0871cc0ab4eb3dbd84",
-    "tests/check_packaged_image.sh": "a94c979b5fe863986dccb5813713905b7b8f4535d7f74d56ebac60ca8f536cd8"
+    "tests/check_packaged_image.sh": "919c90e5394bb85759d872cc036faf78ea2eb04fd2e69d88ca98ab1f26bde4ee",
+    "tests/packaged_local_worker_probe.py": "f394888234fcaf88ead31b480b9a5d55a7c3a6de9a8a07d126c6c37b3c82b9b7"
   },
   "decisions": {
     "CVE-2026-107493": {

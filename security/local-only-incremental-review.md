@@ -46,3 +46,25 @@ stopped at the intended changed-control hash gate before the updated hashes
 were adopted. A later final-head CI run must reproduce this evidence, pass
 packaged probes and AppArmor checks, and pass read-only release validation.
 This review does not claim live HAOS, DuckDNS, ACME, or guest-device acceptance.
+
+## Packaged local-worker import correction — 2026-11-30 UTC
+
+The HAOS candidate exposed that `app_runner.py` replaces the image environment
+with a fixed allowlist when it launches child services. That allowlist omitted
+the image's existing `PYTHONPATH=/app`, so the separately identified local
+provisioner and listener could not import their immutable shared modules. The
+correction adds only the fixed `/app` import root to that allowlist; it does not
+inherit a caller-supplied path, change process identities, expose a credential,
+alter LayerV behavior, add filesystem access, or expand AppArmor.
+
+Security run [46338790846](https://github.com/AZDane/access-pages/actions/runs/46338790846)
+rebuilt both native architectures and retained the fresh evidence before
+stopping at the intended changed-control hash gate. Compared byte-for-byte with
+the previous green run 46218298330, each `runtime.json` changed only the
+`/usr/local/bin/app_runner.py` file hash; the recorded imports and calls were
+unchanged, and both complete 144-entry native inventories were identical. The
+new packaged probe starts both local workers from outside `/app` using the same
+sanitized environment. Its source and the harness that invokes it are now
+pinned as applicability controls. The existing review date and February 26,
+2027 UTC deadline are unchanged; a new final-head run must reproduce both exact
+runtime hashes and pass the probe under enforced AppArmor.
