@@ -9,6 +9,12 @@ information, and controls they need. They do not need a Home Assistant
 account, password, or VPN access, and no inbound router port needs to be
 opened.
 
+**LayerV (Recommended)** is the strongest guest access model Access Pages
+supports: it authenticates and admits a guest before a connection to the
+protected guest endpoint becomes available. Optional local-only HTTPS access
+is available for guests on trusted private networks. See the
+[local-only setup guide](https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md).
+
 ## Install Access Pages
 
 [![Open in Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAZDane%2Faccess-pages-app)
@@ -26,7 +32,8 @@ To add the repository manually, or if the button cannot reach your Home Assistan
 2. Open the top-right menu and select **Repositories**.
 3. Add `https://github.com/AZDane/access-pages-app` and confirm **Add**.
 4. Select **Access Pages**, choose **Install**, then **Start** and **Open Web UI**.
-5. Complete **Connect to LayerV** using your dedicated API key.
+5. Choose **Connect LayerV (Recommended)** using your dedicated API key,
+   or follow the [local-only setup guide](https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md).
 
 ## What it looks like
 

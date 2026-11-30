@@ -28,6 +28,7 @@ from themes import render_theme
 from rate_limit import MinimumIntervalRateLimiter, SlidingWindowRateLimiter
 from schedules import ScheduleStore, Scheduler
 from invitations import invitation_grant
+from guest_access import GuestAccessState
 from config import (
     ADMIN_TOKEN,
     SCHEDULE_DB_FILE,
@@ -159,6 +160,9 @@ PAGE_STORE = PageStore(
     PAGES_DIR,
     file_mode=int(os.getenv("PAGE_FILE_MODE", "600"), 8),
 )
+GUEST_ACCESS = GuestAccessState(PAGES_DIR)
+GUEST_MODE = os.getenv("ACCESS_PAGES_GUEST_MODE", "layerv")
+MANAGED_GUEST_MODE = "ACCESS_PAGES_GUEST_MODE" in os.environ
 POLICY_PUBLISHER = PolicyPublisher(
     POLICY_PUBLISH_URL,
     POLICY_PUBLISH_TOKEN,
@@ -823,6 +827,9 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     def _create_qurl(self, page_id, payload):
+        if GUEST_MODE not in {"layerv", "local"} or GUEST_ACCESS.mode() != GUEST_MODE:
+            self._send_json(503, {"error": "Guest access mode is changing"})
+            return
         page = self._load_page(page_id)
         if page is None:
             return
@@ -886,41 +893,54 @@ class Handler(BaseHTTPRequestHandler):
         created_at = utc_now()
         local_expires_at = created_at + lifetime_delta
 
-        try:
-            qurl = LAYERV_CLIENT.create_qurl(
-                label=label,
-                expires_in=lifetime,
-                one_time_use=one_time_use,
-                page_id=page_id,
-                grant_id=grant_id,
-                target_path=target_path,
-                target_path_supported=True,
-                session_duration=f"{min(int(lifetime_delta.total_seconds()), 86400)}s",
-            )
-        except LayerVError as error:
-            self._send_layerv_error(error)
-            return
+        if GUEST_MODE == "local":
+            try:
+                local = GUEST_ACCESS.local_config()
+            except (OSError, ValueError, TypeError):
+                self._send_json(503, {"error": "Complete local HTTPS setup before creating invitations"})
+                return
+            port = "" if local["host_port"] == 443 else f":{local['host_port']}"
+            qurl = {"qurl_link": f"https://{local['hostname']}{port}{target_path}"}
+        else:
+            try:
+                qurl = LAYERV_CLIENT.create_qurl(
+                    label=label,
+                    expires_in=lifetime,
+                    one_time_use=one_time_use,
+                    page_id=page_id,
+                    grant_id=grant_id,
+                    target_path=target_path,
+                    target_path_supported=True,
+                    session_duration=f"{min(int(lifetime_delta.total_seconds()), 86400)}s",
+                )
+            except LayerVError as error:
+                self._send_layerv_error(error)
+                return
 
         grant = invitation_grant(
             qurl, grant_id=grant_id, secret=raw_token, created_at=created_at,
             expires_at=local_expires_at, label=label, lifetime=lifetime,
             one_time_use=one_time_use, verification_required=verification_required,
-            notifications=notifications, resource_id=LAYERV_CLIENT.resource_id,
+            notifications=notifications,
+            resource_id="" if GUEST_MODE == "local" else LAYERV_CLIENT.resource_id,
         )
+        if GUEST_MODE == "local":
+            grant["transport"] = "local"
 
         if verification_required:
             try:
                 VERIFICATION_RECIPIENTS.set(page_id, grant_id, verification_email)
             except (EmailConfigError, OSError):
-                try:
-                    LAYERV_CLIENT.delete_qurl(
-                        resource_id=grant.get("resource_id", ""),
-                        qurl_id=grant.get("qurl_id", ""),
-                        page_id=page_id,
-                        grant_id=grant_id,
-                    )
-                except LayerVError:
-                    pass
+                if GUEST_MODE == "layerv":
+                    try:
+                        LAYERV_CLIENT.delete_qurl(
+                            resource_id=grant.get("resource_id", ""),
+                            qurl_id=grant.get("qurl_id", ""),
+                            page_id=page_id,
+                            grant_id=grant_id,
+                        )
+                    except LayerVError:
+                        pass
                 self._send_json(
                     HTTPStatus.INTERNAL_SERVER_ERROR,
                     {"error": "Could not store verification recipient"},
@@ -1024,7 +1044,9 @@ class Handler(BaseHTTPRequestHandler):
         qurl_id = grant.get("qurl_id", "")
         remote_error = None
         remote_pending = False
-        if not qurl_id:
+        if grant.get("transport", "layerv") == "local":
+            remote_already_missing = True
+        elif not qurl_id:
             remote_error = "Missing qURL ID; local access was revoked"
         else:
             try:
@@ -1042,7 +1064,7 @@ class Handler(BaseHTTPRequestHandler):
             except LayerVError as error:
                 remote_error = str(error)
                 remote_already_missing = False
-        if not qurl_id:
+        if not qurl_id and grant.get("transport", "layerv") != "local":
             remote_already_missing = False
 
         audit(
@@ -1112,6 +1134,8 @@ class Handler(BaseHTTPRequestHandler):
         remote_pending_count = 0
         for grant in grants:
             cleanup_guest_sessions(page_id, grant["id"])
+            if grant.get("transport", "layerv") == "local":
+                continue
             qurl_id = grant.get("qurl_id", "")
             if not qurl_id:
                 remote_failures.append({
@@ -1155,6 +1179,9 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def _reset_layer_v_connection(self, payload):
+        if GUEST_MODE != "layerv" or GUEST_ACCESS.mode() != "layerv":
+            self._send_json(409, {"error": "LayerV connection reset is available only in LayerV mode"})
+            return
         if payload.get("confirmation") != "RESET":
             self._send_json(
                 HTTPStatus.BAD_REQUEST,
@@ -1236,6 +1263,110 @@ class Handler(BaseHTTPRequestHandler):
             # Arm the supervisor only after the response is written, so it
             # cannot stop this gateway mid-response.
             temporary.replace(RESET_REQUEST_FILE)
+
+    def _guest_access_status(self):
+        try:
+            mode = GUEST_ACCESS.mode()
+            local = GUEST_ACCESS.local_config()
+        except (OSError, ValueError, TypeError):
+            mode = GUEST_ACCESS.mode()
+            local = None
+        try:
+            operational = json.loads((PAGES_DIR.parent / "admin-runtime" / "local-guest-status.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            operational = {}
+        self._send_json(200, {
+            "mode": mode,
+            "local_mode_supported": MANAGED_GUEST_MODE,
+            "recommended": "layerv",
+            "local_config": local,
+            "local_status": operational if mode == "local" else {},
+            "local_setup_guide": "LOCAL_ONLY_SETUP.md",
+        })
+
+    def _configure_local_guest(self, payload):
+        if not MANAGED_GUEST_MODE:
+            self._send_json(409, {"error": "Local-only guest access requires the Home Assistant App"})
+            return
+        if GUEST_MODE != "local" or GUEST_ACCESS.mode() != "local":
+            self._send_json(409, {"error": "Select local-only mode first"})
+            return
+        try:
+            config = payload.get("config")
+            token = payload.get("duckdns_token")
+            from guest_access import validate_local_config, durable_write
+            config = validate_local_config(config)
+            if token is not None and (not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9-]{16,128}", token)):
+                raise ValueError("Invalid DuckDNS token")
+            with GUEST_ACCESS.locked(exclusive=True):
+                if GUEST_ACCESS.mode() != "local":
+                    self._send_json(409, {"error": "Guest access mode changed; reload"})
+                    return
+                if any(PAGE_STORE.load(item["id"])["access_grants"] for item in PAGE_STORE.list_pages()):
+                    self._send_json(409, {"error": "Revoke all guest grants before changing local configuration"})
+                    return
+                GUEST_ACCESS.set_local_config(config)
+                if token:
+                    durable_write(
+                        PAGES_DIR.parent / "admin-runtime" / "duckdns-token-handoff",
+                        token.encode("ascii") + b"\n", 0o600,
+                    )
+        except (OSError, ValueError, TypeError) as error:
+            self._send_json(400, {"error": str(error)})
+            return
+        self._send_json(202, {"success": True, "local_config": config,
+                              "credential_received": bool(token)})
+
+    def _change_guest_access_mode(self, payload):
+        if not MANAGED_GUEST_MODE:
+            self._send_json(409, {"error": "Local-only guest access requires the Home Assistant App"})
+            return
+        target = payload.get("mode") if isinstance(payload, dict) else None
+        if target not in {"layerv", "local"} or payload.get("confirmation") != "SWITCH":
+            self._send_json(400, {"error": "Select a mode and type SWITCH to confirm revocation of all guest access"})
+            return
+        if GUEST_ACCESS.mode() == target:
+            self._send_json(200, {"success": True, "mode": target, "grants_revoked": 0})
+            return
+        if GUEST_ACCESS.mode() not in {GUEST_MODE, "transition"}:
+            self._send_json(409, {"error": "Guest access mode changed; reload"})
+            return
+        page_ids = sorted(item["id"] for item in PAGE_STORE.list_pages())
+        with ExitStack() as locks:
+            for page_id in page_ids:
+                locks.enter_context(page_action_lock(page_id))
+            with GUEST_ACCESS.locked(exclusive=True):
+                GUEST_ACCESS.set_mode("transition")
+            for page_id in page_ids:
+                SCHEDULE_STORE.pause_page(page_id, time.time(), revoke=True)
+            pages_updated, grants = PAGE_STORE.revoke_all_access_grants()
+            for grant in grants:
+                cleanup_guest_sessions(grant["_page_id"], grant["id"])
+                try:
+                    VERIFICATION_RECIPIENTS.delete(grant["_page_id"], grant["id"])
+                    ACTIVITY_STORE.mark_revoked(grant["_page_id"], grant)
+                except (OSError, sqlite3.Error, EmailConfigError):
+                    audit("guest_access_transition_cleanup_failed", grant_id=grant["id"])
+            pending = 0
+            for grant in grants:
+                if grant.get("transport", "layerv") == "layerv" and grant.get("qurl_id"):
+                    try:
+                        if isinstance(LAYERV_CLIENT, BrokerLayerVClient):
+                            result = LAYERV_CLIENT.queue_revocation(
+                                page_id=grant["_page_id"], grant_id=grant["id"],
+                            )
+                            pending += bool(result.get("pending", False))
+                        else:
+                            pending += 1  # The durable PageStore queue owns retry.
+                    except LayerVError:
+                        pending += 1
+            with GUEST_ACCESS.locked(exclusive=True):
+                GUEST_ACCESS.set_mode(target)
+        audit("guest_access_mode_changed", mode=target, grants_revoked=len(grants))
+        self._send_json(202, {"success": True, "mode": target,
+                              "pages_updated": pages_updated,
+                              "grants_revoked": len(grants),
+                              "layerv_revocations_pending": pending})
 
     def _execute_public_action(
         self,
@@ -1319,6 +1450,7 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "version": GATEWAY_VERSION,
+                    "guest_mode": GUEST_MODE,
                     "page_count": len(PAGE_STORE.list_pages()),
                     "connectors": connector_status,
                     "layerv_api_configured": LAYERV_CLIENT.configured,

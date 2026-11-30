@@ -84,6 +84,19 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertIn('id="confirm-dialog"', html)
         self.assertIn('id="accept-confirm"', html)
 
+    def test_local_mode_transition_waits_and_keeps_manual_setup_collapsed(self):
+        javascript = (STATIC / "admin.js").read_text(encoding="utf-8")
+        html = (STATIC / "admin.html").read_text(encoding="utf-8")
+
+        self.assertIn('id="local-guest-settings"', html)
+        self.assertIn("<details", html)
+        self.assertIn("Configure local-only HTTPS", html)
+        self.assertIn("waitForGuestMode(target)", javascript)
+        self.assertIn("reopenAdminPage()", javascript)
+        self.assertNotIn("window.location.reload(), 1200", javascript)
+        self.assertIn("enable the 8443/tcp mapping", javascript)
+        self.assertIn("disable the 8443/tcp mapping", javascript)
+
     def test_action_denials_do_not_look_like_revoked_access(self):
         """Keep a command failure from falsely ending a valid guest session."""
         javascript = (STATIC / "access.js").read_text(encoding="utf-8")
@@ -216,6 +229,20 @@ class FrontendAssetTests(unittest.TestCase):
                     1,
                     f"{name}.js function {function} is never referenced",
                 )
+
+    def test_local_guest_creation_does_not_require_layer_v(self):
+        javascript = (STATIC / "admin.js").read_text(encoding="utf-8")
+        generate = re.search(
+            r"async function generateQurl\(\) \{(?P<body>.*?)^\}",
+            javascript,
+            re.MULTILINE | re.DOTALL,
+        )
+
+        self.assertIsNotNone(generate)
+        self.assertIn(
+            'activeGuestMode !== "local" && !layerVApiConfigured',
+            generate.group("body"),
+        )
 
     def test_css_classes_are_referenced_or_intentionally_dynamic(self):
         dynamic_classes = {

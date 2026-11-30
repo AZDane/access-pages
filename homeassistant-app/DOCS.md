@@ -36,6 +36,12 @@ exposing the protected endpoint first and authenticating after a
 connection arrives, the protected path remains invisible and unreachable
 until access has been cryptographically verified.
 
+**LayerV (Recommended)** is the strongest guest access model Access Pages
+supports because authentication and admission happen before a connection to
+the protected guest endpoint becomes available. Optional local-only HTTPS
+access is available for trusted private networks; its setup and limitations
+are in the [separate local-only guide](https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md).
+
 Access Pages is independently developed open-source software.
 After admission, the Access Pages Gateway provides the purpose-limited
 page and enforces the capabilities assigned to the guest.
@@ -104,8 +110,9 @@ To add the repository manually, or if the button cannot reach your Home Assistan
 2.  Open the top-right menu and select **Repositories**.
 3.  Add `https://github.com/AZDane/access-pages-app` and confirm **Add**.
 4.  Select **Access Pages**, choose **Install**, then **Start** and **Open Web UI**.
-5.  Complete **Connect to LayerV** using your dedicated API key, following the
-    [LayerV setup instructions](#set-up-layerv).
+5.  Choose **Connect LayerV (Recommended)** using your dedicated API key,
+    following the [LayerV setup instructions](#set-up-layerv), or follow the
+    [local-only setup guide](https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md).
 
 Home Assistant provides local API access to the App automatically. You
 do not need to create a long-lived Home Assistant token for guests or

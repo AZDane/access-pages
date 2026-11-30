@@ -119,6 +119,7 @@ class GuestTimingTests(unittest.TestCase):
                         if logging_fails:
                             raise RuntimeError('synthetic observer failure')
                     with (patch.object(handler, '_scoped_POST', side_effect=error),
+                          patch.object(ha_broker, '_guest_access'),
                           patch.object(ha_broker.diagnostics, 'record', side_effect=record) as observe):
                         if logging_fails:
                             with self.assertRaises(RuntimeError):

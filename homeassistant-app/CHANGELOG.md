@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.167 — Optional local-only HTTPS guest access
+
+- Keep LayerV as the Recommended default and strongest guest access model; its local guest port remains closed.
+- Add optional private-network guest HTTPS with dedicated DuckDNS DNS-01 certificates, source-network restrictions, and separate listener and provisioner identities.
+- Preserve invitation sharing and grant behavior; switching access modes revokes guest grants and sessions. Native cold-backup rollback detection denies restored grants.
+- Retain the production Chainguard runtime, required backports, and 90-day security review policy. Validate local-only setup, guest access and revocation, App restart, and persisted page state on HAOS 18.4 with Supervisor and Core 2026.11.0. Cold restore, automatic certificate renewal, and a clean repository-origin upgrade remain unperformed.
+
 ## 0.1.166 — Refresh the production security runtime
 
 - Update the pinned official Chainguard runtime to its reviewed, vendor-maintained security build.

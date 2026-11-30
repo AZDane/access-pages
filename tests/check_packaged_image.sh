@@ -13,7 +13,7 @@ esac
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
 python3 tests/packaged_tls_probe.py --generate-fixture "$fixture"
-for probe in "$runtime_probe" packaged_security_probe packaged_app_probe packaged_tls_probe packaged_startup_probe packaged_permission_probe packaged_schedule_probe; do
+for probe in "$runtime_probe" packaged_security_probe packaged_app_probe packaged_tls_probe packaged_startup_probe packaged_local_worker_probe packaged_permission_probe packaged_schedule_probe; do
   docker run --rm --pull=never --platform "linux/$architecture" --network none \
     --user root --entrypoint python --add-host supervisor:127.0.0.1 \
     --volume "$PWD/tests/fixtures/packaged-app-options.json:/data/options.json:ro" \
@@ -24,7 +24,10 @@ docker run --rm --pull=never --platform "linux/$architecture" --network none \
   --user 2103:2103 --entrypoint python \
   --volume "$PWD/tests/packaged_qurl_probe.py:/tmp/probe.py:ro" "$image" /tmp/probe.py
 if [[ "$architecture" == amd64 ]]; then
-  docker run --rm --pull=never --network none --user 1000:1000 --entrypoint python \
+  # Unit tests need their own writable state; real image permissions are
+  # checked by the packaged probes above and the confined runs below.
+  docker run --rm --pull=never --network none --user 1000:1000 \
+    --tmpfs /data:rw,uid=1000,gid=1000,mode=0700 --entrypoint python \
     --volume "$PWD:/src:ro" --workdir /src --env PYTHONPATH=/src \
     "$image" -m unittest discover -s tests -v
 fi
@@ -69,7 +72,7 @@ for command in (["/bin/sh", "-c", "exit 0"], ["/usr/bin/nsenter", "--help"], ["/
     else:
         raise AssertionError(f"AppArmor allowed {command[0]}")
 PY
-for probe in packaged_app_probe packaged_security_probe packaged_startup_probe packaged_tls_probe packaged_schedule_probe; do
+for probe in packaged_app_probe packaged_security_probe packaged_startup_probe packaged_local_worker_probe packaged_tls_probe packaged_schedule_probe; do
   docker run --rm --network none --user root --entrypoint python \
     --add-host supervisor:127.0.0.1 --security-opt "apparmor=$profile_name" \
     --volume "$PWD/tests/fixtures/packaged-app-options.json:/data/options.json:ro" \

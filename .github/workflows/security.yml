@@ -278,6 +278,7 @@ jobs:
           bash tests/check_upstream_python.sh access-pages:standalone-test "$ARCH" upstream-standalone
           bash tests/check_upstream_python.sh "access-pages-app:$ARCH" "$ARCH" upstream-app
           python3 security/collect_applicability.py "access-pages-app:$ARCH" --architecture "$ARCH" --output applicability-app
+          sha256sum applicability-app/runtime.json applicability-app/native.json
           python3 security/minimal_advisories.py "access-pages-app:$ARCH" "vulnerability-$ARCH.json" --architecture "$ARCH" --output advisory-app --runtime-evidence runtime-app --applicability-evidence applicability-app
 
       - name: Retain complete vulnerability and artifact evidence

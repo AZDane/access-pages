@@ -10,7 +10,8 @@ profile access_pages flags=(attach_disconnected,mediate_deleted) {
   /usr/bin/python3.15 rix,
   /usr/local/bin/qurl rix,
   /usr/local/bin/access-pages-guest-endpoint rix,
-  /usr/local/bin/{app_runner,ingress_proxy,onboarding}.py r,
+  /usr/local/bin/lego rix,
+  /usr/local/bin/{app_runner,ingress_proxy,onboarding,local_provisioner,local_listener}.py r,
   /usr/lib/python3.15/** mr,
   /app/{,**} r,
 
@@ -41,6 +42,10 @@ profile access_pages flags=(attach_disconnected,mediate_deleted) {
   /data/.app-config.json.tmp rwk,
   /data/installation-id rwk,
   /data/.installation-id.tmp rwk,
+  /data/authorization-generation rwk,
+  /data/.authorization-generation.* rwk,
+  /data/authorization-live-generation rwk,
+  /data/.authorization-live-generation.* rwk,
   /data/reset-connection.request rwk,
   /data/.reset-connection.request.tmp rwk,
   /data/admin-runtime/{,**} rwk,
@@ -57,6 +62,7 @@ profile access_pages flags=(attach_disconnected,mediate_deleted) {
   /data/secrets/{,**} rwk,
   /data/connector-config/{,**} rwk,
   /data/connector-state/{,**} rwk,
+  /data/local-guest/{,**} rwk,
   /data/page-connectors/{,**} rwk,
   # The Connector's /var/log/layerv path links to this persistent log tree.
   /data/logs/{,**} rwk,
@@ -67,6 +73,9 @@ profile access_pages flags=(attach_disconnected,mediate_deleted) {
   /run/access-pages/guest/http.sock rw,
   /run/access-pages/ha-guest/ rw,
   /run/access-pages/ha-guest/http.sock rw,
+  /run/access-pages/local/ rw,
+  /run/access-pages/local/routes.json rw,
+  /run/access-pages/local/.routes.json.* rw,
 
   # Python, SQLite and the Connector may create bounded temporary files.
   /tmp/{,**} rwk,

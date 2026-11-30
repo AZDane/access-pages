@@ -6,6 +6,10 @@ import schedule_routes
 def handle_get(handler, parsed, path, runtime):
     if schedule_routes.handle(handler, path, runtime):
         return
+    if path == "/api/admin/guest-access":
+        if handler._require_admin():
+            handler._guest_access_status()
+        return
     if path == "/api/admin/notification-options":
         if not handler._require_admin():
             return
@@ -135,6 +139,14 @@ def handle_get(handler, parsed, path, runtime):
 
 def handle_post(handler, path, payload, runtime):
     if schedule_routes.handle(handler, path, runtime, payload):
+        return
+    if path == "/api/admin/guest-access/mode":
+        if handler._require_admin():
+            handler._change_guest_access_mode(payload)
+        return
+    if path == "/api/admin/guest-access/config":
+        if handler._require_admin():
+            handler._configure_local_guest(payload)
         return
     if path.startswith("/api/admin/pages/") and path.endswith("/finish-sharing"):
         if not handler._require_admin():
@@ -336,7 +348,7 @@ def handle_post(handler, path, payload, runtime):
             handler._send_json(404, {"error": "not found"})
             return
 
-        with runtime.page_action_lock(page_id):
+        with runtime.page_action_lock(page_id), runtime.GUEST_ACCESS.locked():
             handler._create_qurl(page_id, payload)
         return
     handler._send_json(404, {"error": "not found"})

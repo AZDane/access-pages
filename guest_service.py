@@ -66,6 +66,7 @@ PUBLIC_GUEST_ERRORS = {
     "action_deadline": "This command timed out before dispatch. Refresh state before trying again.",
 }
 GUEST_REQUEST_SLOTS = BoundedSemaphore(64)
+GUEST_MODE = os.environ.get("ACCESS_PAGES_GUEST_MODE", "layerv")
 
 
 def _connector_healthy() -> bool:
@@ -260,7 +261,7 @@ class GuestHandler(HealthHandler):
             return
         # The LayerV broker remains listening in administrative recovery, but
         # no existing guest session may be used while its Agent is invalid.
-        if not _connector_healthy():
+        if GUEST_MODE == "layerv" and not _connector_healthy():
             self._json(503, {"error": "Guest access temporarily unavailable"})
             return
         match = GUEST_ROUTE.fullmatch(parsed.path)

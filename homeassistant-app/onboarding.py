@@ -41,8 +41,13 @@ HTML = """<!doctype html>
                autocomplete="off" spellcheck="false" required>
         <p class="help">Recommended scopes: Read qURLs; Create, update &amp;
            delete qURLs; Bootstrap LayerV qURL Connector agents.</p>
-        <button type="submit">Connect LayerV</button>
+        <button type="submit">Connect LayerV (Recommended)</button>
       </form>
+      <hr>
+      <h2>Local-only guest access</h2>
+      <p>LayerV is Recommended and is the strongest guest access model Access Pages supports: it authenticates and admits guests before a connection to the protected guest endpoint becomes available. Local-only uses a reachable HTTPS listener on your chosen network.</p>
+      <p><a href="https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md" target="_blank" rel="noopener noreferrer">Read the separate local-only setup guide</a> before continuing.</p>
+      <button id="local-setup" type="button">Set up local-only access</button>
       <p id="status" role="status"></p>
     </section>
     <p class="provider">Powered by <a href="https://layerv.ai" target="_blank"
@@ -158,6 +163,22 @@ form.addEventListener("submit", async (event) => {
     button.disabled = false;
   }
 });
+document.getElementById("local-setup").addEventListener("click", async () => {
+  const button = document.getElementById("local-setup");
+  if (!window.confirm("Use local-only guest access? You will need a dedicated DuckDNS hostname, browser-trusted certificate, and an explicitly enabled HTTPS port. LayerV is Recommended.")) return;
+  button.disabled = true;
+  try {
+    const response = await fetch("api/onboarding/local", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+    if (!response.ok) throw new Error("Could not select local-only access");
+    status.textContent = "Opening local-only setup…";
+    await waitForGateway();
+    window.location.reload();
+  } catch (error) {
+    errorBox.textContent = error.message;
+    errorBox.classList.add("visible");
+    button.disabled = false;
+  }
+});
 """
 
 
@@ -242,7 +263,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": "not found"})
 
     def do_POST(self):
-        if not self.path.split("?", 1)[0].endswith("/api/onboarding/key"):
+        local = self.path.split("?", 1)[0].endswith("/api/onboarding/local")
+        if not local and not self.path.split("?", 1)[0].endswith("/api/onboarding/key"):
             self._json(404, {"error": "not found"})
             return
         with self.server.submission_lock:
@@ -259,7 +281,8 @@ class Handler(BaseHTTPRequestHandler):
                 payload = json.loads(self.rfile.read(length).decode("utf-8"))
                 if not isinstance(payload, dict):
                     raise ValueError("Request must be a JSON object")
-                key = _valid_key(payload.get("api_key"))
+                key = ("__ACCESS_PAGES_SELECT_LOCAL_ONLY__" if local
+                       else _valid_key(payload.get("api_key")))
                 _submit_secret(key)
             except (
                 ValueError,

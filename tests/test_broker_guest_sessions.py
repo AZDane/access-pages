@@ -171,6 +171,55 @@ class BrokerGuestSessionTests(unittest.TestCase):
             self.assertIsNone(ha_broker._guest_session_status("page-a", self.grant_a, session))
         ha_broker.HA_CLIENT.call_service.assert_not_called()
 
+    def test_local_capability_cannot_admit_layerv_grant_or_wrong_mode(self):
+        from guest_access import GuestAccessState
+        state = GuestAccessState(self.pages.directory)
+        state.set_local_config({
+            'hostname': 'test.duckdns.org', 'private_ip': '192.168.1.5',
+            'host_port': 8443, 'source_networks': ['192.168.1.0/24'],
+            'acme_email': 'owner@example.com', 'accept_lets_encrypt_terms': True,
+        })
+        page = self.pages.load('page-a')
+        for grant in page['access_grants']:
+            if grant['id'] == self.grant_a:
+                grant['transport'] = 'local'
+        self.pages.replace('page-a', page)
+        self.registry.write_text(json.dumps({
+            'page-a': {'hash': sha256(self.cap_a.encode()).hexdigest(), 'transport': 'local'},
+        }))
+        certificate_status = self.pages.directory.parent / 'local-certificate-status.json'
+        certificate_status.write_text(json.dumps({
+            'hostname': 'test.duckdns.org', 'private_ip': '192.168.1.5',
+            'expires_at': self.expiry.timestamp(),
+        }))
+        with (patch('ha_broker.local_dns_allowed', return_value=True),
+              patch('ha_broker.LOCAL_CERT_STATUS', certificate_status)):
+            # A local endpoint capability is useless while LayerV is selected.
+            self.assertNotEqual(self.exchange(self.cap_a, 'page-a', self.grant_a, self.secret_a)[0], 200)
+            state.set_mode('local')
+            admitted, result = self.exchange(self.cap_a, 'page-a', self.grant_a, self.secret_a)
+            self.assertEqual(admitted, 200)
+            session = result['session']
+            self.assertNotEqual(self.exchange(self.cap_a, 'page-a', self.grant_b, self.secret_b)[0], 200)
+            certificate_status.write_text(json.dumps({
+                'hostname': 'test.duckdns.org', 'private_ip': '192.168.1.5',
+                'expires_at': 1,
+            }))
+            self.assertNotEqual(self.action(session, capability=self.cap_a)[0], 200)
+            ha_broker.HA_CLIENT.call_service.assert_not_called()
+            certificate_status.write_text(json.dumps({
+                'hostname': 'test.duckdns.org', 'private_ip': '192.168.1.5',
+                'expires_at': self.expiry.timestamp(),
+            }))
+            with patch('ha_broker.local_dns_allowed', return_value=False):
+                self.assertNotEqual(self.action(session, capability=self.cap_a)[0], 200)
+            ha_broker.HA_CLIENT.call_service.assert_not_called()
+            state.set_mode('transition')
+            self.assertNotEqual(self.status(self.cap_a, 'page-a', self.grant_a, session)[0], 200)
+            self.assertNotEqual(self.action(session, capability=self.cap_a)[0], 200)
+            ha_broker.HA_CLIENT.call_service.assert_not_called()
+            self.assertNotEqual(self.exchange(self.cap_a, 'page-a', self.grant_a, self.secret_a)[0], 200)
+
     def tearDown(self):
         self.server.shutdown()
         self.thread.join()

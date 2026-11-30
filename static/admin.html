@@ -81,6 +81,30 @@
           Configure email & alerts
         </button>
       </section>
+      <section class="panel" id="guest-access-panel">
+        <p class="eyebrow">Guest access model</p>
+        <h2 id="guest-access-mode-label">LayerV · Recommended</h2>
+        <p>LayerV is the strongest guest access model Access Pages supports. It authenticates and admits guests before a connection to the protected guest endpoint becomes available. Access Pages then applies its own guest authorization.</p>
+        <p>Local-only exposes a reachable HTTPS listener on your chosen network. Guest authentication happens after a connection to that listener.</p>
+        <p><a href="https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md" target="_blank" rel="noopener noreferrer">Local-only setup guide</a></p>
+        <p id="guest-access-operational" class="status" role="status">Checking access mode…</p>
+        <p id="guest-access-port-warning" class="status warning" role="status"></p>
+        <button id="switch-guest-access" class="secondary" type="button">Switch access mode</button>
+        <details id="local-guest-settings" class="local-guest-settings hidden">
+          <summary>Configure local-only HTTPS</summary>
+          <form id="local-guest-form">
+            <label>Dedicated DuckDNS hostname <input name="hostname" placeholder="home-example.duckdns.org" required></label>
+            <label>Home Assistant private IPv4 address <input name="private_ip" placeholder="192.168.1.10" required></label>
+            <label>Supervisor guest host port <input name="host_port" type="number" min="1" max="65535" value="8443" required></label>
+            <label>Allowed source networks (comma separated CIDRs) <input name="source_networks" placeholder="192.168.1.0/24" required></label>
+            <label>Let's Encrypt contact email <input name="acme_email" type="email" required></label>
+            <label>DuckDNS account token <input name="duckdns_token" type="password" autocomplete="new-password" placeholder="Leave blank to keep the stored token"></label>
+            <label><input name="accept_lets_encrypt_terms" type="checkbox" required> I accept the Let's Encrypt Subscriber Agreement.</label>
+            <button type="submit" class="primary">Save local HTTPS setup</button>
+            <p id="local-guest-form-status" class="status" role="status"></p>
+          </form>
+        </details>
+      </section>
       <section class="connection-panel panel">
         <div>
           <p class="eyebrow">LayerV connection</p>
