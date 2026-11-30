@@ -182,6 +182,57 @@ async function testAdminReset() {
   assert.match(failed.elements.get("reset-status").textContent, /Reset rejected/);
 }
 
+async function testAdminModeTransition() {
+  let healthReads = 0;
+  let confirmation = "";
+  const fixture = harness("admin", {
+    async fetch(route, options = {}) {
+      if (route === "api/admin/guest-access/mode") {
+        assert.equal(options.method, "POST");
+        assert.equal(JSON.parse(options.body).mode, "local");
+        return jsonResponse(202, {success: true, mode: "local"});
+      }
+      if (route.startsWith("health?mode-transition=")) {
+        healthReads++;
+        if (healthReads === 1) {
+          return jsonResponse(200, {status: "ok", guest_mode: "layerv"});
+        }
+        if (healthReads === 2) {
+          return jsonResponse(401, {error: "Ingress session changing"});
+        }
+        return jsonResponse(200, {status: "ok", guest_mode: "local"});
+      }
+      throw new Error(`Unexpected request: ${route}`);
+    },
+  });
+  fixture.context.confirmAction = async (message) => {
+    confirmation = message;
+    return true;
+  };
+  const switching = fixture.elements.get("switch-guest-access").listeners.get("click")();
+  await settle();
+  assert.match(confirmation, /enable the 8443\/tcp mapping/);
+  assert.equal(fixture.elements.get("switch-guest-access").disabled, true);
+  assert.deepEqual(fixture.clock.delays(), [500]);
+  await fixture.clock.advance(500);
+  assert.deepEqual(fixture.clock.delays(), [500]);
+  await fixture.clock.advance(500);
+  await switching;
+  assert.equal(healthReads, 3);
+  assert.equal(fixture.navigations.length, 1);
+  const destination = new URL(fixture.navigations[0]);
+  assert.equal(destination.pathname, "/api/hassio_ingress/session/admin");
+  assert.ok(destination.searchParams.has("mode"));
+
+  vm.runInContext("activeGuestMode = 'local'", fixture.context);
+  fixture.context.confirmAction = async (message) => {
+    confirmation = message;
+    return false;
+  };
+  await fixture.elements.get("switch-guest-access").listeners.get("click")();
+  assert.match(confirmation, /disable the 8443\/tcp mapping/);
+}
+
 async function testGuestVisibility() {
   const stateRequests = [];
   const cameraRequests = [];
@@ -1141,6 +1192,7 @@ async function testEntityUnsavedChanges() {
   await testInvitationAndRevocationFeedback();
   await assertBodyTimeoutKeepsRequestId();
   await testAdminReset();
+  await testAdminModeTransition();
   await testGuestVisibility();
   await testRevocationOnReturn();
   await testUnavailableOnReturn();

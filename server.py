@@ -1450,6 +1450,7 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "version": GATEWAY_VERSION,
+                    "guest_mode": GUEST_MODE,
                     "page_count": len(PAGE_STORE.list_pages()),
                     "connectors": connector_status,
                     "layerv_api_configured": LAYERV_CLIENT.configured,

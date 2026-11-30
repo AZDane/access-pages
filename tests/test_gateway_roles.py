@@ -74,7 +74,9 @@ class GatewayBoundaryTests(unittest.TestCase):
             {"entity_id": "switch.lamp", "state": "off", "attributes": {}}
         ]
         self.assertEqual(self.request("GET", "/admin")[0], 200)
-        self.assertEqual(self.request("GET", "/health")[0], 200)
+        health_status, health_body = self.request("GET", "/health")
+        self.assertEqual(health_status, 200)
+        self.assertEqual(json.loads(health_body)["guest_mode"], server.GUEST_MODE)
         self.assertEqual(self.request("GET", "/access/guest?preview_token=" + preview)[0], 200)
         self.assertEqual(self.request("GET", "/api/admin/preview/guest?preview_token=" + preview)[0], 200)
         self.assertEqual(self.request(

@@ -234,7 +234,31 @@ h1 {
 }
 
 .status.success { color: var(--success); }
+.status.warning { color: var(--warning); }
 .status.error { color: var(--danger); }
+
+.local-guest-settings {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-low, rgba(8,21,46,.6));
+}
+
+.local-guest-settings > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.local-guest-settings[open] > summary {
+  margin-bottom: 18px;
+}
+
+.local-guest-settings form {
+  display: grid;
+  gap: 14px;
+}
 
 .page-list {
   display: grid;
