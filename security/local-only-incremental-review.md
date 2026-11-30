@@ -68,3 +68,24 @@ sanitized environment. Its source and the harness that invokes it are now
 pinned as applicability controls. The existing review date and February 26,
 2027 UTC deadline are unchanged; a new final-head run must reproduce both exact
 runtime hashes and pass the probe under enforced AppArmor.
+
+## Supervisor port-map correction — 2026-11-30 UTC
+
+The live HAOS candidate exposed that Supervisor returns the App host-port map
+under the `network` key of `/addons/self/info`; the runner was looking for the
+nonexistent `ports` key and therefore kept the local listener closed even
+though Supervisor had mapped container TCP 8443. The correction reads only the
+existing `network["8443/tcp"]` value and retains the same type, range and
+fail-closed checks. It does not change the listener, LayerV mode, process
+identities, AppArmor, capabilities, filesystem access or credential handling.
+
+Security run [46342768947](https://github.com/AZDane/access-pages/actions/runs/46342768947)
+rebuilt both architectures and retained fresh evidence before stopping at the
+intended changed-application hash gate. Compared with run 46338790846, each
+`runtime.json` changed only the `/usr/local/bin/app_runner.py` file hash and
+the recorded Supervisor lookup call from `ports` to `network`; the complete
+native inventories remain byte-identical. The packaged suites and local-worker
+probe passed on both architectures. The exact new runtime hashes are adopted
+without changing the existing review date, dispositions, controls or February
+26, 2027 UTC deadline; final-head CI must reproduce them and pass the complete
+policy gate before promotion.
