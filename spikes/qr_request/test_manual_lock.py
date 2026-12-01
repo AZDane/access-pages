@@ -15,6 +15,7 @@ class ManualRouteLockTests(unittest.TestCase):
         mode_lock = RLock()
         first_entered = Event()
         release_first = Event()
+        second_started = Event()
         second_entered = Event()
 
         @contextmanager
@@ -43,12 +44,15 @@ class ManualRouteLockTests(unittest.TestCase):
 
             handler = SimpleNamespace(_require_admin=lambda: True,
                                       _create_qurl=create)
+            if number == 2:
+                second_started.set()
             admin.handle_post(handler, "/api/admin/pages/guest/qurls", {}, runtime)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             first = pool.submit(request, 1)
             self.assertTrue(first_entered.wait(3))
             second = pool.submit(request, 2)
+            self.assertTrue(second_started.wait(3))
             self.assertFalse(second_entered.wait(0.05))
             release_first.set()
             first.result(timeout=3)
