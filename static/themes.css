@@ -112,3 +112,202 @@
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
+
+/* An independent Home Assistant-inspired option. No frontend assets are loaded. */
+:root[data-theme="home_assistant"] {
+  color-scheme: light;
+  --background: #fafafa;
+  --panel: #ffffff;
+  --panel-2: #f0f2f3;
+  --text: #212121;
+  --muted: #565b61;
+  --accent: #006d91;
+  --accent-rgb: 0, 109, 145;
+  --line: #d9dfe2;
+  --theme-line: var(--line);
+  --theme-accent: var(--accent);
+  --secondary-text: var(--muted);
+  --link: var(--accent);
+  --surface-low: var(--background);
+  --surface-panel: var(--panel);
+  --surface-raised: var(--panel);
+  --control: var(--panel-2);
+  --control-text: var(--text);
+  --subtle-fill: var(--panel-2);
+  --card-fill: var(--panel);
+  --primary-fill: #006d91;
+  --primary-text: #ffffff;
+  --accent-fill: #e7f4f8;
+  --accent-line: #98cbdc;
+  --accent-ring: rgba(0, 109, 145, .24);
+  --success: #1d6e30;
+  --success-fill: #ecf7ee;
+  --success-line: #b3d9b9;
+  --warning: #895300;
+  --warning-fill: #fff5df;
+  --warning-line: #e2c987;
+  --danger: #b3261e;
+  --danger-text: var(--danger);
+  --danger-fill: #fdecea;
+  --danger-line: #e7b4b0;
+  --state-neutral: var(--muted);
+  --state-resting: var(--accent);
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, .12);
+  --floating-shadow: 0 4px 16px rgba(0, 0, 0, .14);
+  --ha-icon-fill: #e7f4f8;
+  --ha-icon-color: #006d91;
+  accent-color: var(--accent);
+}
+
+:root[data-theme="home_assistant"] body {
+  background: var(--background);
+  font-family: Roboto, Arial, ui-sans-serif, system-ui, sans-serif;
+}
+:root[data-theme="home_assistant"] body:has(#resources) .shell { width: min(100%, 900px); }
+:root[data-theme="home_assistant"] .brand-row {
+  justify-content: flex-start;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+:root[data-theme="home_assistant"] .brand-row > img { height: 40px; }
+:root[data-theme="home_assistant"] .brand-row > .access-pages-wordmark { height: 27px; }
+:root[data-theme="home_assistant"] body:has(#resources) header {
+  margin-bottom: 12px;
+  text-align: left;
+}
+:root[data-theme="home_assistant"] body:has(#resources) .eyebrow {
+  margin-bottom: 4px;
+  font-size: .68rem;
+  letter-spacing: .04em;
+}
+:root[data-theme="home_assistant"] body:has(#resources) header h1 {
+  font-size: clamp(1.5rem, 4vw, 1.8rem);
+  letter-spacing: 0;
+}
+:root[data-theme="home_assistant"] body:has(#resources) header p:last-child { margin: 6px 0 0; }
+:root[data-theme="home_assistant"] .status.connected {
+  margin: 0 0 22px;
+  text-align: left;
+}
+:root[data-theme="home_assistant"] .resource-area > h2 {
+  margin: 8px 0 10px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+:root[data-theme="home_assistant"] .resource-card,
+:root[data-theme="home_assistant"] .empty {
+  border-radius: 12px;
+  box-shadow: none;
+}
+:root[data-theme="home_assistant"] .resource-card { min-height: 110px; }
+:root[data-theme="home_assistant"] .resources.compact-cards .resource-card { padding: 14px; }
+:root[data-theme="home_assistant"] .resource-header {
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+:root[data-theme="home_assistant"] .resource-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:root[data-theme="home_assistant"] .resource-card h2 {
+  margin: 0;
+  font-size: .98rem;
+  font-weight: 700;
+}
+:root[data-theme="home_assistant"] .ha-entity-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ha-icon-fill);
+  color: var(--ha-icon-color);
+}
+:root[data-theme="home_assistant"] .ha-entity-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:root[data-theme="home_assistant"] .resource-card[data-domain="light"]:has(.state-on) .ha-entity-icon {
+  background: #fff0dc;
+  color: #a45c00;
+}
+:root[data-theme="home_assistant"] .entity-state,
+:root[data-theme="home_assistant"] .read-only-resource:not(.compact-read-only-resource) .entity-state {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+:root[data-theme="home_assistant"] .entity-state .state-dot { display: none; }
+:root[data-theme="home_assistant"] .entity-state strong { font-size: .8rem; }
+:root[data-theme="home_assistant"] .action-grid button {
+  min-height: 48px;
+  border-radius: 9px;
+  background: var(--primary-fill);
+  color: var(--primary-text);
+  font-weight: 700;
+}
+:root[data-theme="home_assistant"] body:has(#resources) button { border-radius: 10px; }
+:root[data-theme="home_assistant"] .access-pages-wordmark,
+:root[data-theme="home_assistant"] .app-footer img,
+:root[data-theme="home_assistant"] .powered-by img { filter: brightness(.3); }
+:root[data-theme="home_assistant"] :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="home_assistant"] {
+    color-scheme: dark;
+    --background: #111111;
+    --panel: #1c1c1c;
+    --panel-2: #2b2b2b;
+    --text: #e1e1e1;
+    --muted: #acacac;
+    --accent: #80cbed;
+    --accent-rgb: 128, 203, 237;
+    --line: #3b3b3b;
+    --primary-fill: #087aa4;
+    --accent-fill: #19343f;
+    --accent-line: #42677a;
+    --accent-ring: rgba(128, 203, 237, .28);
+    --success: #8bd69a;
+    --success-fill: #183321;
+    --success-line: #416e4a;
+    --warning: #f3c77d;
+    --warning-fill: #3b2d18;
+    --warning-line: #806545;
+    --danger: #f2a49b;
+    --danger-fill: #3c2120;
+    --danger-line: #89534d;
+    --card-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+    --floating-shadow: 0 4px 16px rgba(0, 0, 0, .36);
+    --ha-icon-fill: #253840;
+    --ha-icon-color: #80cbed;
+  }
+  :root[data-theme="home_assistant"] .resource-card[data-domain="light"]:has(.state-on) .ha-entity-icon {
+    background: #43341e;
+    color: #f3c77d;
+  }
+  :root[data-theme="home_assistant"] .access-pages-wordmark,
+  :root[data-theme="home_assistant"] .app-footer img,
+  :root[data-theme="home_assistant"] .powered-by img { filter: none; }
+}
+
+@media (max-width: 520px) {
+  :root[data-theme="home_assistant"] .brand-row { margin-bottom: 16px; }
+  :root[data-theme="home_assistant"] .brand-row > img { height: 34px; }
+  :root[data-theme="home_assistant"] .brand-row > .access-pages-wordmark { height: 22px; }
+  :root[data-theme="home_assistant"] body:has(#resources) header p:last-child { display: block; }
+  :root[data-theme="home_assistant"] .entity-state strong { display: block; }
+  :root[data-theme="home_assistant"] .action-grid { grid-template-columns: 1fr; }
+}
