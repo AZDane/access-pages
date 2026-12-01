@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Access Pages guest appearance prototype</title>
+  <link rel="stylesheet" href="../../static/access.css">
+  <link rel="stylesheet" href="../../static/themes.css">
+  <link rel="stylesheet" href="prototype.css">
+</head>
+<body>
+  <main class="shell">
+    <div class="brand-row">
+      <img src="../../static/access-pages-mark.png" alt="">
+      <img class="access-pages-wordmark" src="../../static/access-pages-wordmark.png" alt="Access Pages">
+    </div>
+    <header>
+      <p class="eyebrow">Purpose-limited access</p>
+      <h1>Garden visit</h1>
+      <p>Lights, entry, and temperature for your visit today.</p>
+    </header>
+    <div class="status connected">Controls available · Access ends at 6:00 PM</div>
+    <section id="resources" class="resources compact-cards" aria-label="Approved controls"></section>
+    <footer>
+      <p>Only the controls approved for this guest link are available.</p>
+      <div class="powered-by"><span>Powered by</span><a href="https://layerv.ai"><img src="../../static/layerv-wordmark.png" alt="LayerV"></a></div>
+    </footer>
+  </main>
+  <script>
+    // Static, noninteractive sample. No service or invitation is called.
+    const params = new URLSearchParams(location.search);
+    if (params.get('variant') === 'after') document.body.classList.add('prototype-after');
+    const theme = params.get('theme') || 'midnight';
+    if (['midnight', 'aurora', 'ember', 'amethyst', 'daylight'].includes(theme)) {
+      document.documentElement.dataset.theme = theme;
+    }
+    const resources = document.getElementById('resources');
+    const compact = params.get('layout') !== 'standard';
+    resources.classList.toggle('compact-cards', compact);
+    const grouped = params.get('grouped') !== 'false';
+    const items = [
+      {area: 'Garden', name: 'Garden path', state: 'Off', action: 'Turn on', kind: 'light'},
+      {area: 'Garden', name: 'Patio lights', state: 'On', action: 'Turn off', kind: 'light'},
+      {area: 'Garden', name: 'Outdoor temperature', state: '74 °F', detail: 'Current temperature', kind: 'sensor'},
+      {area: 'Entry', name: 'Front door', state: 'Locked', detail: 'Entry lock', kind: 'lock'},
+      {area: 'Entry', name: 'Entry lights', state: 'Off', action: 'Turn on', kind: 'light'},
+      {area: 'Entry', name: 'Indoor temperature', state: '72 °F', detail: 'Current temperature', kind: 'sensor'},
+    ];
+    let currentArea = '';
+    let container = resources;
+    for (const item of items) {
+      if (grouped && item.area !== currentArea) {
+        currentArea = item.area;
+        const section = document.createElement('section');
+        section.className = 'resource-area';
+        const heading = document.createElement('h2');
+        heading.textContent = currentArea;
+        container = document.createElement('div');
+        container.className = 'resource-area-grid';
+        section.append(heading, container);
+        resources.append(section);
+      }
+      if (!grouped) container = resources;
+      const card = document.createElement('article');
+      card.className = 'resource-card';
+      if (!item.action) card.classList.add('read-only-resource', 'compact-read-only-resource');
+      const header = document.createElement('div');
+      header.className = 'resource-header';
+      const identity = document.createElement('div');
+      identity.className = 'resource-identity';
+      const name = document.createElement('h2');
+      name.textContent = item.name;
+      identity.append(name);
+      const state = document.createElement('div');
+      state.className = `entity-state state-${item.state.toLowerCase()}`;
+      const dot = document.createElement('span');
+      dot.className = 'state-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      const stateText = document.createElement('div');
+      const primary = document.createElement('strong');
+      primary.textContent = item.state;
+      stateText.append(primary);
+      if (item.detail) {
+        const detail = document.createElement('span');
+        detail.textContent = item.detail;
+        stateText.append(detail);
+      }
+      state.append(dot, stateText);
+      header.append(identity, state);
+      card.append(header);
+      if (item.action) {
+        const actions = document.createElement('div');
+        actions.className = 'action-grid';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = item.action;
+        actions.append(button);
+        card.append(actions);
+      }
+      container.append(card);
+    }
+  </script>
+</body>
+</html>

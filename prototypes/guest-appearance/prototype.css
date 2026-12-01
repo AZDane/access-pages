@@ -1,0 +1,74 @@
+/* Visual exploration only. Production CSS and theme tokens are untouched. */
+.prototype-after {
+  --panel: var(--surface-panel, rgba(13, 30, 62, .94));
+  --line: var(--theme-line, rgba(135, 184, 255, .28));
+}
+
+.prototype-after .shell { width: min(100%, 760px); }
+.prototype-after .brand-row { justify-content: flex-start; margin-bottom: 12px; }
+.prototype-after .brand-row > img { height: 54px; }
+.prototype-after .brand-row > .access-pages-wordmark { height: 31px; }
+.prototype-after header { text-align: left; margin-bottom: 12px; }
+.prototype-after header h1 { font-size: clamp(1.8rem, 5vw, 2.3rem); letter-spacing: -.025em; }
+.prototype-after header p:last-child { margin: 8px 0 0; line-height: 1.45; }
+.prototype-after .status.connected {
+  width: fit-content;
+  margin: 0 0 22px;
+  padding: 8px 12px;
+  border: 1px solid var(--success-line, rgba(85, 231, 157, .35));
+  border-radius: 999px;
+  background: var(--success-fill, rgba(85, 231, 157, .09));
+  color: var(--success);
+  font-size: .78rem;
+  font-weight: 700;
+  text-align: left;
+}
+.prototype-after .resource-area > h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 5px 0 11px;
+  color: var(--muted);
+  font-size: .85rem;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.prototype-after .resource-area > h2::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.prototype-after .resource-card {
+  border-radius: 16px;
+  box-shadow: var(--card-shadow, 0 6px 18px rgba(0, 0, 0, .13));
+}
+.prototype-after .resource-card h2 { font-size: 1.05rem; }
+.prototype-after .entity-state { border-radius: 12px; }
+.prototype-after .action-grid button {
+  min-height: 48px;
+  border-radius: 11px;
+  background: var(--control, var(--surface-low, rgba(5, 17, 34, .42)));
+  color: var(--link, var(--text));
+  border: 1px solid var(--accent-line, var(--line));
+  font-weight: 750;
+  opacity: 1;
+}
+.prototype-after footer { margin-top: 28px; }
+
+@media (max-width: 520px) {
+  .prototype-after .brand-row { margin-bottom: 10px; }
+  .prototype-after .brand-row > img { height: 45px; }
+  .prototype-after .brand-row > .access-pages-wordmark { height: 26px; }
+  .prototype-after .eyebrow { display: block; margin-bottom: 4px; font-size: .66rem; }
+  .prototype-after header { margin-bottom: 10px; }
+  .prototype-after header h1 { font-size: 1.85rem; }
+  .prototype-after header p:last-child { display: block; font-size: .83rem; }
+  .prototype-after .status.connected { margin-bottom: 16px; font-size: .73rem; }
+  .prototype-after .resources,
+  .prototype-after .resource-area-grid { gap: 10px; }
+  .prototype-after .resources.compact-cards .resource-card:not(.complex-resource-card) {
+    padding: 14px;
+  }
+  .prototype-after .action-grid { grid-template-columns: 1fr; }
+  .prototype-after .action-grid button { min-height: 48px; }
+}
