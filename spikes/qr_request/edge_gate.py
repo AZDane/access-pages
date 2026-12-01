@@ -17,10 +17,11 @@ class QRRoute:
 
 
 class LocalQREdgeGate:
-    """An atomic, enabled-only listener snapshot before any guest proxy call.
+    """One enabled-only registry snapshot before any guest proxy call.
 
-    A production listener would receive this state from a separately verified,
-    fail-closed registry. The model intentionally has no page store or backend.
+    A production listener would read a separately verified, fail-closed
+    projection for each QR request. The edge keeps only identifiers and expiry,
+    never page metadata or grants. This model has no page store or backend.
     """
 
     def __init__(self, routes: dict[str, QRRoute], *, listener_mode="local",
@@ -28,7 +29,7 @@ class LocalQREdgeGate:
         self.listener_mode = listener_mode
         self.origin = origin
         self.routes = {
-            identifier: route for identifier, route in routes.items()
+            identifier: route.expires_at for identifier, route in routes.items()
             if route.enabled and route.page_mode == "local"
         } if listener_mode == "local" else {}
 
@@ -45,9 +46,10 @@ class LocalQREdgeGate:
         match = QR_PATH.fullmatch(path)
         if match is None or method not in {"GET", "POST"}:
             return None
-        route = self.routes.get(match.group(1))
-        if route is None or route.expires_at <= now:
+        identifier = match.group(1)
+        expires_at = self.routes.get(identifier)
+        if expires_at is None or expires_at <= now:
             return None
         if method == "POST" and origin != self.origin:
             return None
-        return route.page_id
+        return identifier

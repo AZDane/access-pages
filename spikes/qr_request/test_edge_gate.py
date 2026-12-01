@@ -18,14 +18,14 @@ class EdgeGateSpikeTests(unittest.TestCase):
 
     def attempt(self, gate, *, identifier=IDENTIFIER, method="POST",
                 origin="https://guest.example", current_mode="local"):
-        page_id = gate.admit(method, f"/r/{identifier}", now=NOW, origin=origin,
-                             current_mode=current_mode)
-        if page_id is not None:
+        admitted_identifier = gate.admit(method, f"/r/{identifier}", now=NOW,
+                                          origin=origin, current_mode=current_mode)
+        if admitted_identifier is not None:
             # A future backend is the sole owner of these operations. A denied
             # edge request must never invoke that backend at all.
             for name in self.side_effects:
                 self.side_effects[name] += 1
-        return page_id
+        return admitted_identifier
 
     def assert_denied_without_side_effects(self, gate, **kwargs):
         self.assertIsNone(self.attempt(gate, **kwargs))
@@ -63,7 +63,7 @@ class EdgeGateSpikeTests(unittest.TestCase):
 
     def test_rollback_rotates_registry_before_listener_admission(self):
         old = LocalQREdgeGate({IDENTIFIER: QRRoute("guest", "before-backup", NOW + 30)})
-        self.assertEqual(old.admit("GET", f"/r/{IDENTIFIER}", now=NOW), "guest")
+        self.assertEqual(old.admit("GET", f"/r/{IDENTIFIER}", now=NOW), IDENTIFIER)
         restored = LocalQREdgeGate({})
         self.assert_denied_without_side_effects(restored)
 
@@ -71,7 +71,7 @@ class EdgeGateSpikeTests(unittest.TestCase):
         gate = LocalQREdgeGate({IDENTIFIER: QRRoute("guest", "generation-1", NOW + 30)})
         for origin in (None, "https://other.example", "https://guest.example.evil"):
             self.assert_denied_without_side_effects(gate, origin=origin)
-        self.assertEqual(self.attempt(gate), "guest")
+        self.assertEqual(self.attempt(gate), IDENTIFIER)
 
 
 if __name__ == "__main__":
