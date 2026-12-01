@@ -138,6 +138,47 @@ test('optional Home Assistant appearance keeps guest controls legible in both co
   expect(dark).toEqual({background: 'rgb(17, 17, 17)', button: 'rgb(8, 122, 164)', overflow: false});
 });
 
+test('compact light stays in its grid slot when turning on reveals brightness', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.getByRole('button', {name: '+ New page', exact: true}).click();
+  await app.getByLabel('Page name', {exact: true}).fill('Stable compact light');
+  await app.locator('#group-by-area').check();
+  await app.locator('#compact-cards').check();
+  await app.locator('#open-picker').click();
+  await app.locator('#picker-search').fill('light');
+  await app.getByRole('checkbox', {name: /Garden light/}).check();
+  await app.locator('#picker-search').fill('Test lamp');
+  await app.getByRole('checkbox', {name: /Test lamp/}).check();
+  await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('#preview').click();
+
+  const lamp = app.locator('.resource-card').filter({has: app.getByRole('heading', {name: 'Test lamp'})});
+  const neighbor = app.locator('.resource-card').filter({has: app.getByRole('heading', {name: 'Garden light'})});
+  await expect(lamp.locator('.range-parameter')).toHaveCount(0);
+  const before = await lamp.boundingBox();
+  const neighborBefore = await neighbor.boundingBox();
+  expect(Math.abs(before.y - neighborBefore.y)).toBeLessThan(3);
+  await lamp.getByRole('button', {name: 'Turn on'}).click();
+  await expect(lamp.locator('.range-parameter')).toBeVisible();
+  await expect(lamp).toHaveClass(/parameter-resource-card/);
+  const after = await lamp.boundingBox();
+  const neighborAfter = await neighbor.boundingBox();
+  expect(Math.abs(after.y - neighborAfter.y)).toBeLessThan(3);
+  expect(Math.abs(after.x - before.x)).toBeLessThan(3);
+  expect(Math.abs(after.width - before.width)).toBeLessThan(3);
+  expect(await lamp.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(lamp.locator('.range-parameter')).toBeVisible();
+  expect(await lamp.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await lamp.getByRole('button', {name: 'Turn off'}).click();
+  await expect(lamp.locator('.range-parameter')).toHaveCount(0);
+});
+
 test('mobile guest can use only saved controls and loses access after owner revocation', async ({page, context, request}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(invitation);
