@@ -1249,6 +1249,28 @@ class ParameterValidationTests(unittest.TestCase):
         }))
         client.call_service.assert_not_called()
 
+    def test_media_mute_preview_rejects_non_boolean_and_unknown_parameters(self):
+        responses = []
+        handler = object.__new__(Handler)
+        handler._send_json = lambda status, payload: responses.append((status, payload))
+        page = {"id": "guest", "resources": [{
+            "id": "player", "entity_id": "media_player.test", "domain": "media_player",
+            "actions": [{"id": "volume_mute", "name": "Mute or unmute",
+                         "service": "volume_mute"}],
+        }]}
+        client = Mock()
+        client.get_states.return_value = [{
+            "entity_id": "media_player.test", "state": "on",
+            "attributes": {"supported_features": 8},
+        }]
+        with patch("server.HA_CLIENT", client):
+            for supplied in ({}, {"is_volume_muted": 1},
+                             {"is_volume_muted": True, "extra": "x"}):
+                with self.subTest(supplied=supplied):
+                    handler._execute_public_action(page, "player", "volume_mute", supplied)
+                    self.assertEqual(responses[-1][0], 400)
+            client.call_service.assert_not_called()
+
     def test_rejects_select_option_not_reported_by_home_assistant(self):
         responses = []
         handler = object.__new__(Handler)

@@ -29,7 +29,7 @@ class ReviewAlertTests(unittest.TestCase):
 
     def test_hardened_and_both_backport_reviews_follow_approved_dates(self):
         entries = hardened_reviews(Path('packaging'))
-        self.assertEqual(len(entries), 26)
+        self.assertEqual(len(entries), 27)
         self.assertEqual({e['id'] for e in entries if e['type'] == 'hardened-runtime'},
                          REVIEWED_CVES)
         self.assertEqual({e['review_due'] for e in entries}, {'2027-02-26'})

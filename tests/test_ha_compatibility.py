@@ -17,6 +17,21 @@ def cover(flags=112, state="open"):
 
 
 class CompatibilityTests(unittest.TestCase):
+    def test_media_controls_require_saved_actions_and_live_feature_bits(self):
+        state = {"entity_id": "media_player.tv", "state": "off",
+                 "attributes": {"supported_features": 128 | 256 | 8,
+                                "media_title": "Private title", "source": "HDMI 1"}}
+        resource = {"id": "tv", "entity_id": "media_player.tv", "domain": "media_player",
+                    "name": "TV", "actions": []}
+        self.assertEqual(public_resource_state(resource, state)["actions"], [])
+        resource["actions"] = [{"id": service, "service": service, "name": service}
+                               for service in ("turn_on", "turn_off", "volume_mute")]
+        self.assertEqual({item["id"] for item in public_resource_state(resource, state)["actions"]},
+                         {"turn_on", "turn_off", "volume_mute"})
+        state["attributes"]["supported_features"] = 128
+        self.assertEqual({item["id"] for item in public_resource_state(resource, state)["actions"]},
+                         {"turn_on"})
+
     def test_names_and_fallbacks_do_not_change_saved_labels(self):
         state = cover()
         for metadata, expected in [

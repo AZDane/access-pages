@@ -286,6 +286,11 @@ def _service_data(resource, action, supplied):
         if value < 0 or value > 1:
             raise BrokerPolicyError("Volume is outside capability")
         result["volume_level"] = value
+    elif domain == "media_player" and service == "volume_mute":
+        allowed_keys = {"is_volume_muted"}
+        if set(supplied) != allowed_keys or type(supplied["is_volume_muted"]) is not bool:
+            raise BrokerPolicyError("Invalid mute setting")
+        result["is_volume_muted"] = supplied["is_volume_muted"]
 
     if set(supplied) - allowed_keys:
         raise BrokerPolicyError("Unknown action parameters")
