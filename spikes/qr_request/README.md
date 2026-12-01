@@ -112,7 +112,9 @@ grants, page metadata, and HA actions remain untouched. This is **design
 evidence only**. The corresponding negative integration tests against the real
 listener, request store, notification sender, and HA broker remain a mandatory
 gate before a production endpoint can be proposed. The current production
-listener's route allowlist rejects every `/r/...` path today.
+listener's route allowlist rejects every `/r/...` path today. The spike's
+`test_current_listener.py` invokes the real listener handler and verifies
+these requests stop before guest route lookup or upstream connection.
 
 A future QR POST needs exactly one Origin header matching the configured
 Local Only HTTPS origin. The listener should validate it and forward that
