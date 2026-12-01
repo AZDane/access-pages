@@ -164,11 +164,42 @@ The prototype exercises request invalidation and an empty listener registry
 after detected rollback; it does not wire either operation into the native
 startup sequence.
 
+## Live HAOS Demo validation (2026-12-01)
+
+On an isolated HAOS 18.4 VM with Supervisor 2026.11.0 and Core 2026.11.3,
+the fresh Home Assistant configuration loaded only built-in Demo entities and
+excluded LAN discovery integrations. Access Pages ran in Local Only mode with
+the guest `8443/tcp` host port unmapped. This VM is a disposable test instance;
+no production-accessible QR request route or grant was created.
+
+- The App's existing Supervisor token successfully read `/addons/self/info`.
+  Its `data.slug` was the installed full App slug
+  (`d3aed051_access_pages`), with no added permission.
+- A fresh mobile-sized browser opened `/app/d3aed051_access_pages`, was sent
+  to Home Assistant's login, and reached the Access Pages admin panel after
+  test-owner authentication. A direct Ingress request without an Ingress
+  session returned 401; a session created through HA's authenticated
+  `supervisor/ingress/session` WebSocket command returned the onboarding or
+  admin page. The session-bearing Ingress URL is unsuitable for email.
+- Authenticated `/api/config` returned null for both `internal_url` and
+  `external_url` on this clean install. Administrator email links therefore
+  need a configured HA URL or an explicit alternative; this installation
+  cannot supply one automatically.
+- The reviewed Area and compact-card files were built into a **local-only
+  disposable test image** based on the public 0.1.169 App image. The image
+  was neither pushed nor released. A page with four Demo controls rendered
+  entity-level and inherited device-level Areas, an Unassigned group, and
+  compact cards together. An approved preview action changed only a Demo
+  fan. The page and test image survived a normal App restart. This validates
+  the test environment and those UI changes, not a QR production flow.
+
+No Companion App was registered, SMTP was not configured, and the Local Only
+certificate/listener was not enabled. Notification taps, delivered email
+links, guest invitations, and the public QR denial matrix still require their
+respective live or production integration checks.
+
 ## Open live validation and product decisions
 
-- On a supported HAOS installation, confirm `/addons/self/info` provides the
-  full installed slug and that `https://<configured HA URL>/app/<slug>` opens
-  the authenticated Access Pages admin panel from a fresh browser session.
 - Tap a test notification on current iOS and Android Companion Apps, including
   both legacy `notify.mobile_app_*` services and modern notify entities.
 - Test administrator email links with external and internal HA URLs, and the
