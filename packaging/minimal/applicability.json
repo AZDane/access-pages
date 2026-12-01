@@ -142,6 +142,10 @@
           "cve": "CVE-2026-124024",
           "sha256": "911986159219b7e6697d59d44d927a6eed38f4f962af7ff7dac8441470434f1f"
         },
+        "CGA-jjww-mr4f-fg9r": {
+          "cve": "CVE-2026-107784",
+          "sha256": "e453ea105eae63bf16150ac3241e8b96c9b78e7081733b32baccdb32e590e9a2"
+        },
         "CGA-mj98-xvc8-76m8": {
           "cve": "CVE-2026-16052",
           "sha256": "1b6c252c8b67f5bda123d48f95f0ef5c5d45bccf59d4a3612da5d8b3e5bfc077"
@@ -278,6 +282,10 @@
         "CGA-74hh-3h7m-hwp2": {
           "cve": "CVE-2026-19552",
           "sha256": "f4910dea36fd6da8820be886a7c568c07aa58b557a65bb0f55aafc90d7a32536"
+        },
+        "CGA-774g-5r8p-9pcr": {
+          "cve": "CVE-2026-107784",
+          "sha256": "d141c8e5d255abcc0b3f5ee35a339adf8a282cb462fad448b13cc6cadbd5bd29"
         },
         "CGA-7h77-cjfp-gqpf": {
           "cve": "CVE-2026-126765",
@@ -460,6 +468,10 @@
       "disposition": "unreachable",
       "reason": "No CMS encryption consumer; ordinary TLS does not use the affected path."
     },
+    "CVE-2026-107784": {
+      "disposition": "unreachable",
+      "reason": "The reported tarfile extraction escape requires Windows drive-relative path semantics. Both packaged architectures run on Linux with POSIX path handling; a drive prefix such as C: is an ordinary filename there, so this Windows-only escape cannot occur in the shipped App."
+    },
     "CVE-2026-119586": {
       "disposition": "component_absent",
       "reason": "Affected SQLite .recover command-line shell is absent."
@@ -539,6 +551,6 @@
     }
   },
   "review_before": "2027-02-26T00:00:00+00:00",
-  "reviewed_at": "2026-11-28T00:00:00+00:00",
+  "reviewed_at": "2026-12-01T00:00:00+00:00",
   "schema": 1
 }

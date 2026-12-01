@@ -19,6 +19,7 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWED_CVES = {
+    'CVE-2026-107784',
     'CVE-2026-107496', 'CVE-2026-119586',
     'CVE-2026-121758', 'CVE-2026-124024', 'CVE-2026-126765',
     'CVE-2026-16052', 'CVE-2026-19552', 'CVE-2026-88822',
