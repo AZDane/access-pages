@@ -42,7 +42,18 @@ review found no changed import or call inventory. Replacing that file hash in
 the retained PR image evidence yields combined `runtime.json` hashes of
 `9fb368c09bb9fb8e616583c89787be4dfdb026452d30d687830a2c653eb904a2`
 for amd64 and `80d4a3fcb5721e7a44876fad1c9d8156dc7f2d0efd9df3ad6741b200fafbb97c`
-for arm64. These are now pinned in `applicability.json`.
+for arm64. These were pinned before the guest access wording PR merged.
+
+After that merge, the final green image evidence from PR #124 and this PR was
+compared for both architectures. All runtime observations outside `application`
+are identical. The combined application inventory takes the media action files
+from this PR and the guest-service, server, theme, and onboarding files from
+merged `main`. Every recorded packaged Python source hash matches the combined
+working tree. The resulting `runtime.json` hashes are amd64
+`051002a58488501c292fd0e1cf41cc4f439d04187008c912d26c48e5ae824659`
+and arm64
+`f3681f607c072af82d013539f4028e695752abe1c255a1640e29ab`.
+These are now pinned in `applicability.json`.
 
 Final-head CI must reproduce these observations and pass the complete package,
 vulnerability, AppArmor, and container checks before merge. The protected PR

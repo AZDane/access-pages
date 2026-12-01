@@ -41,6 +41,10 @@ supports because authentication and admission happen before a connection to
 the protected guest endpoint becomes available. Optional local-only HTTPS
 access is available for trusted private networks; its setup and limitations
 are in the [separate local-only guide](https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md).
+Local-only access is for private network use. Port forwarding, public reverse
+proxies, tunnels, and other internet exposure are unsupported. LayerV is the
+supported path for remote guests. The distinction is a security architecture
+decision, not a licensing or monetization restriction.
 
 Access Pages is independently developed open-source software.
 After admission, the Access Pages Gateway provides the purpose-limited

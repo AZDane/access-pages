@@ -20,7 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import guest_diagnostics as diagnostics
 import guest_request as lifetime
-from themes import render_theme
+from themes import render_guest_provider, render_theme
 
 
 SOCKET_PATH = Path(os.environ.get(
@@ -338,6 +338,7 @@ class GuestHandler(HealthHandler):
             if not suffix:
                 body = (STATIC_DIR / "access.html").read_text(encoding="utf-8").replace(
                     '<html lang="en">', f'<html lang="en" data-page-id="{page_id}">', 1)
+                body = render_guest_provider(body, GUEST_MODE)
                 body = body.replace('src="/static/', f'src="{prefix}static/')
                 body = body.replace('href="/static/', f'href="{prefix}static/')
                 body = body.replace('<head>', f'<head><base href="{prefix}">', 1)

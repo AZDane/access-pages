@@ -24,7 +24,7 @@ import internal as internal_routes
 from activity import GuestActivityStore
 from actions import execute_public_action
 from audit import audit
-from themes import render_theme
+from themes import render_guest_provider, render_theme
 from rate_limit import MinimumIntervalRateLimiter, SlidingWindowRateLimiter
 from schedules import ScheduleStore, Scheduler
 from invitations import invitation_grant
@@ -449,7 +449,10 @@ class Handler(BaseHTTPRequestHandler):
         )
         body = target.read_bytes()
         if target.name in {"admin.html", "access.html"}:
-            body = render_theme(body.decode("utf-8")).encode("utf-8")
+            html = body.decode("utf-8")
+            if target.name == "access.html":
+                html = render_guest_provider(html, GUEST_MODE)
+            body = render_theme(html).encode("utf-8")
         self._send_bytes(200, body, content_type)
 
     def _send_access_shell(self, page_id):
@@ -459,6 +462,7 @@ class Handler(BaseHTTPRequestHandler):
             f'<html lang="en" data-page-id="{page_id}">',
             1,
         )
+        body = render_guest_provider(body, GUEST_MODE)
         self._send_bytes(200, render_theme(body).encode("utf-8"), "text/html; charset=utf-8")
 
     def _read_json(self, max_bytes=512_000):
