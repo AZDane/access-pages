@@ -31,6 +31,7 @@ from ha import (
     normalize_capabilities,
     public_state_fields,
     public_resource_state,
+    public_page_area_resources,
     validate_dispatch_deadline,
     validate_action_state,
 )
@@ -433,6 +434,17 @@ class Handler(BaseHTTPRequestHandler):
                     raise BrokerPolicyError("Entity is not assigned", HTTPStatus.FORBIDDEN)
                 states = HA_CLIENT.get_states(set(requested))
                 self._send(200, states)
+            elif self.path == "/v1/page-areas":
+                page_id = payload.get("page_id")
+                if (set(payload) != {"page_id"} or not isinstance(page_id, str)
+                        or not PAGE_ID_RE.fullmatch(page_id)):
+                    raise BrokerPolicyError("Invalid page ID")
+                page = _page(page_id)
+                if not page.get("group_by_area"):
+                    raise BrokerPolicyError("Area grouping is disabled", HTTPStatus.FORBIDDEN)
+                self._send(200, HA_CLIENT.get_selected_entity_areas({
+                    item["entity_id"] for item in page["resources"]
+                }))
             elif self.path == "/v1/camera-image":
                 body, content_type = camera_image(
                     str(payload.get("page_id", "")),
@@ -1081,24 +1093,27 @@ def _guest_page_view(page_id, grant_id, session):
     resources = page["resources"]
     entity_ids = {item["entity_id"] for item in resources}
     states = HA_CLIENT.get_states(entity_ids) if entity_ids else []
+    by_entity = {item.get("entity_id"): item for item in states
+                 if isinstance(item, dict) and item.get("entity_id") in entity_ids}
+    public_resources = [public_resource_state(item, by_entity.get(item["entity_id"], {}))
+                        for item in resources]
+    grouped, public_resources = public_page_area_resources(HA_CLIENT, page, public_resources)
     current = _page(page_id)
     checked = _guest_session_status(page_id, grant_id, session)
     if not checked or checked["status"] != "session_ready" or current != page:
         return None
-    by_entity = {item.get("entity_id"): item for item in states
-                 if isinstance(item, dict) and item.get("entity_id") in entity_ids}
     return {
         "id": page_id,
         "title": page["title"],
         "description": page["description"],
+        "group_by_area": grouped,
         "proximity": {
             "required": bool(page.get("proximity", {}).get("enabled", False)),
             "radius_meters": int(page.get("proximity", {}).get("radius_meters", 500)),
             "verification_ttl_seconds": 300,
         },
         "refreshed_at": datetime.now(timezone.utc).isoformat(),
-        "resources": [public_resource_state(item, by_entity.get(item["entity_id"], {}))
-                      for item in resources],
+        "resources": public_resources,
     }
 
 

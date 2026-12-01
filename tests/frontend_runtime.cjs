@@ -591,6 +591,51 @@ async function testInterruptedActionsAndCamera() {
   assert.equal(vm.runInContext("accessEnded", camera.context), false, "Obsolete camera failure cannot end renewed access");
 }
 
+function testAreaGroupingPreservesOrderAndFallback() {
+  const fixture = harness("access", {});
+  const makeResource = (id, areaId, areaName) => ({
+    id, name: id, entity_id: `sensor.${id}`, domain: "sensor",
+    state: "on", actions: [{id: "view", service: "view", name: "Display"}],
+    area_id: areaId, area_name: areaName,
+  });
+  const page = {id: "fixture", title: "Fixture", group_by_area: true,
+    resources: [makeResource("first", "office", "Office"),
+      makeResource("second", "kitchen", "Kitchen"),
+      makeResource("third", "office", "Office"),
+      makeResource("fourth", "", "")]};
+  fixture.context.page = page;
+  vm.runInContext("render(page)", fixture.context);
+  const groups = fixture.elements.get("resources").children;
+  assert.equal(groups.length, 3);
+  assert.equal(groups[0].children[0].textContent, "Office");
+  assert.deepEqual(groups[0].children[1].children.map(card => card.children[0].children[0].children[0].textContent),
+    ["first", "third"]);
+  assert.equal(groups[1].children[0].textContent, "Kitchen");
+  assert.equal(groups[2].children[0].textContent, "Unassigned");
+  page.resources[1].area_id = undefined;
+  vm.runInContext("render(page)", fixture.context);
+  assert.equal(fixture.elements.get("resources").children.length, 4);
+  page.resources = [makeResource("only", "", "")];
+  vm.runInContext("render(page)", fixture.context);
+  assert.equal(fixture.elements.get("resources").children[0].children[0].textContent,
+    "Unassigned");
+}
+
+function testAreaGroupingLimitWarning() {
+  const fixture = harness("admin", {});
+  const checkbox = fixture.elements.get("group-by-area");
+  const warning = fixture.elements.get("area-grouping-warning");
+  checkbox.checked = true;
+  vm.runInContext("for (let n = 0; n < 257; n++) selections.set(`sensor.entity_${n}`, new Set(['view'])); updateSelectionSummary()", fixture.context);
+  assert.equal(warning.classList.contains("hidden"), false);
+  vm.runInContext("selections.delete('sensor.entity_256'); updateSelectionSummary()", fixture.context);
+  assert.equal(warning.classList.contains("hidden"), true);
+  vm.runInContext("selections.set('sensor.entity_256', new Set(['view']))", fixture.context);
+  checkbox.checked = false;
+  checkbox.listeners.get("change")();
+  assert.equal(warning.classList.contains("hidden"), true);
+}
+
 async function testInvitationAndRevocationFeedback() {
   let writes = 0;
   const fixture = harness("admin", {async fetch() { writes++; return jsonResponse(400, {error: "Rejected invitation"}); }});
@@ -1179,6 +1224,8 @@ async function testEntityUnsavedChanges() {
 }
 
 (async () => {
+  testAreaGroupingPreservesOrderAndFallback();
+  testAreaGroupingLimitWarning();
   await testEntityUnsavedChanges();
   await testCompatibilityRepairAndTilt();
   await testVerificationOptionAvailability();

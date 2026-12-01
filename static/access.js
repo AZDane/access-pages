@@ -1067,7 +1067,32 @@ function render(page) {
     return;
   }
 
+  const grouped = page.group_by_area === true && page.resources.every(
+    (resource) => typeof resource.area_id === "string" &&
+      typeof resource.area_name === "string",
+  );
+  const areaGroups = new Map();
+  const cardContainer = (resource) => {
+    if (!grouped) return resources;
+    const key = resource.area_id || "";
+    let group = areaGroups.get(key);
+    if (!group) {
+      group = document.createElement("section");
+      group.className = "resource-area";
+      const heading = document.createElement("h2");
+      heading.textContent = resource.area_name || "Unassigned";
+      const grid = document.createElement("div");
+      grid.className = "resource-area-grid";
+      group.append(heading, grid);
+      resources.appendChild(group);
+      areaGroups.set(key, grid);
+      return grid;
+    }
+    return group;
+  };
+
   page.resources.forEach((resource) => {
+    const container = cardContainer(resource);
     const hasCallableAction = resource.actions.some(
       (action) => normalizedActionId(action) !== "view",
     );
@@ -1119,7 +1144,7 @@ function render(page) {
     renderCameraFrame(page, resource, card);
 
     if (resource.domain === "climate" && renderClimateControls(page, resource, card)) {
-      resources.appendChild(card);
+      container.appendChild(card);
       return;
     }
 
@@ -1128,7 +1153,7 @@ function render(page) {
     const hasParameterControls = renderParameterControls(page, resource, card);
 
     if (!hasCallableAction) {
-      resources.appendChild(card);
+      container.appendChild(card);
       return;
     }
 
@@ -1159,7 +1184,7 @@ function render(page) {
     if (actionGrid.childElementCount) {
       card.appendChild(actionGrid);
     }
-    resources.appendChild(card);
+    container.appendChild(card);
   });
 }
 

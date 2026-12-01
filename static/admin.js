@@ -32,6 +32,8 @@ const saveBottomButton = document.getElementById("save-bottom");
 const refreshButton = document.getElementById("refresh");
 
 const titleInput = document.getElementById("title");
+const groupByAreaInput = document.getElementById("group-by-area");
+const areaGroupingWarning = document.getElementById("area-grouping-warning");
 const pageIdInput = document.getElementById("page-id");
 const descriptionInput = document.getElementById("description");
 const proximityEnabledInput = document.getElementById("proximity-enabled");
@@ -959,7 +961,9 @@ function selectedResourceCount() {
 }
 
 function updateSelectionSummary() {
-  selectedCount.textContent = selectedResourceCount();
+  const count = selectedResourceCount();
+  selectedCount.textContent = count;
+  areaGroupingWarning.classList.toggle("hidden", !groupByAreaInput.checked || count <= 256);
 }
 
 function updateSelection(entityId, service, checked, defaultName = "") {
@@ -1445,7 +1449,8 @@ function resourceDraft() {
 
 function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
-    proximityEnabledInput.checked, proximityRadiusInput.value, resourceDraft()]);
+    proximityEnabledInput.checked, proximityRadiusInput.value,
+    groupByAreaInput.checked, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -1525,6 +1530,7 @@ function blankPage() {
     id: "",
     title: "",
     description: "",
+    group_by_area: false,
     proximity: {enabled: false, radius_meters: 500},
     resources: [],
     access_grants: [],
@@ -2611,6 +2617,7 @@ function prepareEditor(page, existing) {
   pageIdInput.value = page.id;
   pageIdInput.disabled = existing;
   descriptionInput.value = page.description || "";
+  groupByAreaInput.checked = Boolean(page.group_by_area);
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
   proximityRadiusInput.value = page.proximity?.radius_meters || 500;
   proximityRadiusField.classList.toggle(
@@ -2760,6 +2767,7 @@ function buildPagePayload() {
     id: pageIdInput.value.trim(),
     title: titleInput.value.trim(),
     description: descriptionInput.value.trim(),
+    group_by_area: groupByAreaInput.checked,
     proximity: {
       enabled: proximityEnabledInput.checked,
       radius_meters: Number(proximityRadiusInput.value),
@@ -2774,6 +2782,8 @@ proximityEnabledInput.addEventListener("change", () => {
     !proximityEnabledInput.checked,
   );
 });
+
+groupByAreaInput.addEventListener("change", updateSelectionSummary);
 
 async function savePage() {
   if (editorSaving || editorClosing) return;

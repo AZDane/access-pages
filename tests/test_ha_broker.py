@@ -88,6 +88,7 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
                     (token, "guest", "/v1/states", 404),
                     (token, "guest", "/v1/page-action", 404),
                     (token, "guest", "/v1/discovery", 404),
+                    (token, "guest", "/v1/page-areas", 404),
                     (token, "guest", "/v1/send-notification", 404),
                 ):
                     with self.subTest(supplied=supplied, claim=claim, route=route):
@@ -231,6 +232,34 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
                     client.discover_entities.assert_called_once_with(force=False)
             finally:
                 server.shutdown()
+                thread.join()
+
+    def test_admin_area_route_uses_only_saved_page_entities(self):
+        page = self.store.load("guest")
+        page["group_by_area"] = True
+        self.store.replace("guest", page)
+        with (patch("ha_broker.PAGE_STORE", self.store),
+              patch("ha_broker.HA_CLIENT") as client,
+              ThreadingHTTPServer(("127.0.0.1", 0), ha_broker.Handler) as listener):
+            client.get_selected_entity_areas.return_value = {
+                "light.allowed": {"area_id": "office", "area_name": "Office"},
+            }
+            thread = threading.Thread(target=listener.serve_forever)
+            thread.start()
+            try:
+                connection = http.client.HTTPConnection("127.0.0.1", listener.server_port)
+                connection.request("POST", "/v1/page-areas",
+                                   body=json.dumps({"page_id": "guest"}), headers={
+                                       "X-Broker-Role": "admin",
+                                       "X-Broker-Token": "synthetic-admin-broker-token",
+                                   })
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(set(json.loads(response.read())), {"light.allowed"})
+                connection.close()
+                client.get_selected_entity_areas.assert_called_once_with({"light.allowed"})
+            finally:
+                listener.shutdown()
                 thread.join()
 
     def test_admin_cleanup_deletes_sessions_only_after_local_grant_removal(self):
