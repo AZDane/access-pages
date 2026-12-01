@@ -140,6 +140,9 @@ Native cold-backup rollback detection already revokes restored guest grants
 and sessions. The future QR store must also rotate/clear QR identifiers and
 pending requests in the same pre-start recovery step. Manual filesystem copies
 of both backup markers remain outside the existing rollback guarantee.
+The prototype exercises request invalidation and an empty listener registry
+after detected rollback; it does not wire either operation into the native
+startup sequence.
 
 ## Open live validation and product decisions
 

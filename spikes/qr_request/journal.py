@@ -76,6 +76,12 @@ class RequestJournal:
             db.execute("UPDATE requests SET status=? WHERE id=?", (status, request_id))
             return status
 
+    def invalidate_after_backup_rollback(self):
+        """Model the pre-start rollback fence after restored grants are revoked."""
+        with self.transaction() as db:
+            db.execute("""UPDATE requests SET status='invalidated'
+                WHERE status IN ('pending', 'reserved')""")
+
     def start_delivery(self, request_id, *, grant_active, link_available):
         """Admin-triggered email attempt uses only the original live grant."""
         with self.transaction() as db:

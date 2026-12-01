@@ -104,6 +104,17 @@ class JournalSpikeTests(unittest.TestCase):
         self.assertEqual(self.journal.reconcile("request-1", grant_exists=False,
             grant_active=False, now=self.now, local_mode=False), "invalidated")
 
+    def test_detected_backup_rollback_invalidates_restored_requests(self):
+        self.journal.submit_for_test("pending", "guest", "old-qr", self.now)
+        self.journal.submit_for_test("reserved", "guest", "old-qr", self.now)
+        self.journal.reserve("reserved", "guest", "old-qr", self.now, 3600)
+        self.journal.invalidate_after_backup_rollback()
+        restarted = RequestJournal(self.journal_path)
+        for request_id in ("pending", "reserved"):
+            self.assertEqual(restarted.row(request_id)["status"], "invalidated")
+            with self.assertRaises(ValueError):
+                restarted.reserve(request_id, "guest", "old-qr", self.now, 3600)
+
 
 if __name__ == "__main__":
     unittest.main()

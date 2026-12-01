@@ -58,6 +58,12 @@ class EdgeGateSpikeTests(unittest.TestCase):
         self.assert_denied_without_side_effects(LocalQREdgeGate({IDENTIFIER: QRRoute(
             "guest", "generation-1", NOW + 30, page_mode="layerv")}))
 
+    def test_rollback_rotates_registry_before_listener_admission(self):
+        old = LocalQREdgeGate({IDENTIFIER: QRRoute("guest", "before-backup", NOW + 30)})
+        self.assertEqual(old.admit("GET", f"/r/{IDENTIFIER}", now=NOW), "guest")
+        restored = LocalQREdgeGate({})
+        self.assert_denied_without_side_effects(restored)
+
     def test_post_requires_exact_origin(self):
         gate = LocalQREdgeGate({IDENTIFIER: QRRoute("guest", "generation-1", NOW + 30)})
         for origin in (None, "https://other.example", "https://guest.example.evil"):
