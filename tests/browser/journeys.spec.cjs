@@ -100,7 +100,7 @@ test('compact cards work with Areas on desktop and reduce mobile scrolling', asy
   const button = await app.getByRole('button', {name: 'Turn on'}).first().boundingBox();
   expect(button.height).toBeGreaterThanOrEqual(44);
   const count = (await (await request.get('/__calls')).json()).length;
-  await app.getByRole('button', {name: 'Turn on'}).first().click();
+  await app.getByRole('button', {name: 'Turn on'}).nth(1).click();
   await expect.poll(async () => (await (await request.get('/__calls')).json()).length).toBe(count + 1);
 });
 
