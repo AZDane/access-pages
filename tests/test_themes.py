@@ -46,7 +46,11 @@ class ThemeTests(unittest.TestCase):
                 handler._send_static_file("admin.html")
                 admin = send.call_args.args[1].decode()
                 self.assertIn(f'data-theme="{theme}"', admin)
-                self.assertIn(f'name="theme-color" content="{color}"', admin)
+                if theme == "home_assistant":
+                    self.assertIn('media="(prefers-color-scheme: light)" content="#fafafa"', admin)
+                    self.assertIn('media="(prefers-color-scheme: dark)" content="#111111"', admin)
+                else:
+                    self.assertIn(f'name="theme-color" content="{color}"', admin)
                 self.assertIn('href="static/themes.css"', admin)
                 handler._send_access_shell("garden")
                 preview = send.call_args.args[1].decode()
@@ -63,18 +67,21 @@ class ThemeTests(unittest.TestCase):
         handler.headers["X-Access-Pages-Page-ID"] = "garden"
         handler.headers["X-Page-Capability"] = "test-capability"
         handler.headers["Cookie"] = "access_pages_guest=abcdefghijklmnop"
-        with (patch.dict(os.environ, {"ACCESS_PAGES_THEME": "daylight"}),
-              patch.object(guest_service, "STATIC_DIR", ROOT / "static"),
-              patch.object(guest_service, "_connector_healthy", return_value=True),
-              patch.object(guest_service, "_broker_guest_auth", return_value=(200, {})),
-              patch.object(handler, "_send") as send):
-            handler._serve_guest("GET")
-            self.assertEqual(send.call_args.args[0], 200)
-            html = send.call_args.args[1].decode()
-            self.assertIn('data-theme="daylight" data-page-id="garden"', html)
-            self.assertIn(f'href="{prefix}static/themes.css"', html)
-            handler.path = prefix + "static/themes.css"
-            handler._serve_guest("GET")
-            self.assertEqual(send.call_args.args[0], 200)
-            self.assertEqual(send.call_args.args[2], "text/css")
-            self.assertEqual(send.call_args.args[1], (ROOT / "static/themes.css").read_bytes())
+        for theme in ("daylight", "home_assistant"):
+            with (self.subTest(theme=theme),
+                  patch.dict(os.environ, {"ACCESS_PAGES_THEME": theme}),
+                  patch.object(guest_service, "STATIC_DIR", ROOT / "static"),
+                  patch.object(guest_service, "_connector_healthy", return_value=True),
+                  patch.object(guest_service, "_broker_guest_auth", return_value=(200, {})),
+                  patch.object(handler, "_send") as send):
+                handler.path = prefix
+                handler._serve_guest("GET")
+                self.assertEqual(send.call_args.args[0], 200)
+                html = send.call_args.args[1].decode()
+                self.assertIn(f'data-theme="{theme}" data-page-id="garden"', html)
+                self.assertIn(f'href="{prefix}static/themes.css"', html)
+                handler.path = prefix + "static/themes.css"
+                handler._serve_guest("GET")
+                self.assertEqual(send.call_args.args[0], 200)
+                self.assertEqual(send.call_args.args[2], "text/css")
+                self.assertEqual(send.call_args.args[1], (ROOT / "static/themes.css").read_bytes())

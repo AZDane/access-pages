@@ -36,7 +36,7 @@ options:
   diagnostic_logging: "off"
   resource_isolation: guest
 schema:
-  theme: "list(midnight|aurora|ember|amethyst|daylight)"
+  theme: "list(midnight|aurora|ember|amethyst|daylight|home_assistant)"
   connector_id: "str?"
   include_domains: "str"
   include_areas: "str?"

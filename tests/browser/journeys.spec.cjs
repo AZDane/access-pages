@@ -104,6 +104,40 @@ test('compact cards work with Areas on desktop and reduce mobile scrolling', asy
   await expect.poll(async () => (await (await request.get('/__calls')).json()).length).toBe(count + 1);
 });
 
+test('optional Home Assistant appearance keeps guest controls legible in both color modes', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto(invitation);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'midnight');
+  await expect(page.locator('.ha-entity-icon')).toHaveCount(0);
+
+  // Replace only the selected HTML theme value before the module starts.
+  // The production allowlist and guest shell are covered by test_themes.py.
+  await page.route(/\/g\/page-a\/grant_aaaaaaaaaaaaaaaa\/$/, async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace('data-theme="midnight"', 'data-theme="home_assistant"');
+    await route.fulfill({response, body});
+  });
+  await page.emulateMedia({colorScheme: 'light'});
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'home_assistant');
+  await expect(page.locator('.ha-entity-icon')).toHaveCount(1);
+  await expect(page.getByRole('button', {name: 'Turn on', exact: true})).toBeVisible();
+  const light = await page.evaluate(() => ({
+    background: getComputedStyle(document.body).backgroundColor,
+    button: getComputedStyle(document.querySelector('.action-grid button')).backgroundColor,
+    overflow: document.documentElement.scrollWidth > innerWidth,
+  }));
+  expect(light).toEqual({background: 'rgb(250, 250, 250)', button: 'rgb(0, 109, 145)', overflow: false});
+
+  await page.emulateMedia({colorScheme: 'dark'});
+  const dark = await page.evaluate(() => ({
+    background: getComputedStyle(document.body).backgroundColor,
+    button: getComputedStyle(document.querySelector('.action-grid button')).backgroundColor,
+    overflow: document.documentElement.scrollWidth > innerWidth,
+  }));
+  expect(dark).toEqual({background: 'rgb(17, 17, 17)', button: 'rgb(8, 122, 164)', overflow: false});
+});
+
 test('mobile guest can use only saved controls and loses access after owner revocation', async ({page, context, request}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(invitation);
