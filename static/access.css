@@ -639,6 +639,18 @@ footer a:hover {
 
 /* Compact mobile layout */
 @media (max-width: 520px) {
+  .resources.compact-cards .resource-card:not(.complex-resource-card) {
+    padding: 12px 14px;
+  }
+
+  .resources.compact-cards .resource-card:not(.complex-resource-card) .resource-header {
+    margin-bottom: 8px;
+  }
+
+  .resources.compact-cards .compact-read-only-resource {
+    min-height: 72px;
+  }
+
   body {
     padding:
       max(12px, env(safe-area-inset-top))

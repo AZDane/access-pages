@@ -88,6 +88,14 @@ test('compact cards fit side by side on desktop and stack on mobile', async ({pa
   const mobileSecond = await cards.nth(1).boundingBox();
   expect(mobileSecond.y).toBeGreaterThan(mobileFirst.y);
   expect(Math.abs(mobileSecond.x - mobileFirst.x)).toBeLessThan(3);
+  await app.locator('#resources').evaluate((element) => element.classList.remove('compact-cards'));
+  const defaultMobileFirst = await cards.nth(0).boundingBox();
+  const defaultMobileSecond = await cards.nth(1).boundingBox();
+  expect(defaultMobileFirst.height - mobileFirst.height).toBeGreaterThanOrEqual(10);
+  expect(defaultMobileSecond.height - mobileSecond.height).toBeGreaterThanOrEqual(10);
+  await app.locator('#resources').evaluate((element) => element.classList.add('compact-cards'));
+  const button = await app.getByRole('button', {name: 'Turn on'}).first().boundingBox();
+  expect(button.height).toBeGreaterThanOrEqual(44);
 });
 
 test('mobile guest can use only saved controls and loses access after owner revocation', async ({page, context, request}) => {
