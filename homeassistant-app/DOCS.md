@@ -387,8 +387,11 @@ including existing guest links when reopened or refreshed.
 | `ember` | Warm charcoal and copper with rose-tinted buttons. |
 | `amethyst` | Plum surfaces with lavender accents and violet-to-berry buttons. |
 | `daylight` | Pale blue and white surfaces, dark text, and indigo buttons. |
+| `home_assistant` | Home Assistant-inspired neutral cards and solid blue controls; follows each device's light or dark appearance. |
 
 Existing installations keep Midnight until a different theme is selected.
+This theme uses Access Pages' own styles; it does not import Home Assistant
+frontend assets or copy a user's Home Assistant profile theme or accent color.
 For a standalone deployment, set `ACCESS_PAGES_THEME` to one of these values.
 An unrecognized standalone value falls back to Midnight.
 
