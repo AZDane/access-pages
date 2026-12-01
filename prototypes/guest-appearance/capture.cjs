@@ -19,6 +19,18 @@ async function main() {
         await page.close();
       }
     }
+    for (const mode of ['light', 'dark']) {
+      for (const [name, viewport] of [
+        ['desktop', {width: 1100, height: 900}],
+        ['mobile', {width: 390, height: 844}],
+      ]) {
+        const page = await browser.newPage({viewport, deviceScaleFactor: 1, colorScheme: mode});
+        await page.goto(`${url}?variant=before&layout=compact&grouped=true&theme=home_assistant`);
+        await page.locator('.resource-card').last().waitFor();
+        await page.screenshot({path: join(__dirname, `home-assistant-${mode}-${name}.png`), fullPage: true});
+        await page.close();
+      }
+    }
   } finally {
     await browser.close();
   }

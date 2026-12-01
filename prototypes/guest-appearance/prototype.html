@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="../../static/access.css">
   <link rel="stylesheet" href="../../static/themes.css">
   <link rel="stylesheet" href="prototype.css">
+  <link rel="stylesheet" href="ha-theme.css">
 </head>
 <body>
   <main class="shell">
@@ -31,7 +32,7 @@
     const params = new URLSearchParams(location.search);
     if (params.get('variant') === 'after') document.body.classList.add('prototype-after');
     const theme = params.get('theme') || 'midnight';
-    if (['midnight', 'aurora', 'ember', 'amethyst', 'daylight'].includes(theme)) {
+    if (['midnight', 'aurora', 'ember', 'amethyst', 'daylight', 'home_assistant'].includes(theme)) {
       document.documentElement.dataset.theme = theme;
     }
     const resources = document.getElementById('resources');
@@ -46,6 +47,11 @@
       {area: 'Entry', name: 'Entry lights', state: 'Off', action: 'Turn on', kind: 'light'},
       {area: 'Entry', name: 'Indoor temperature', state: '72 °F', detail: 'Current temperature', kind: 'sensor'},
     ];
+    const icons = {
+      light: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4m-6-5c0-2-3-3.5-3-7a7 7 0 0 1 14 0c0 3.5-3 5-3 7H8Z"/></svg>',
+      sensor: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0Zm2 2v-7"/></svg>',
+      lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>',
+    };
     let currentArea = '';
     let container = resources;
     for (const item of items) {
@@ -63,11 +69,16 @@
       if (!grouped) container = resources;
       const card = document.createElement('article');
       card.className = 'resource-card';
+      card.dataset.kind = item.kind;
       if (!item.action) card.classList.add('read-only-resource', 'compact-read-only-resource');
       const header = document.createElement('div');
       header.className = 'resource-header';
       const identity = document.createElement('div');
       identity.className = 'resource-identity';
+      const icon = document.createElement('span');
+      icon.className = 'ha-entity-icon';
+      icon.innerHTML = icons[item.kind] || icons.sensor;
+      identity.append(icon);
       const name = document.createElement('h2');
       name.textContent = item.name;
       identity.append(name);
