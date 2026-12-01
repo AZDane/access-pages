@@ -1200,7 +1200,9 @@ function render(page) {
     const actionGrid = document.createElement("div");
     actionGrid.className = "action-grid";
     const hasParameterControls = renderParameterControls(page, resource, card);
-    if (hasParameterControls) card.classList.add("complex-resource-card");
+    if (hasParameterControls) {
+      card.classList.add("parameter-resource-card");
+    }
 
     if (!hasCallableAction) {
       container.appendChild(card);

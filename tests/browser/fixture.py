@@ -30,6 +30,8 @@ states = [{"entity_id": f"switch.{name}", "state": "off",
            "attributes": {"friendly_name": label}}
           for name, label in (("garden", "Garden light"), ("patio", "Patio light"),
                               ("other", "Other light"))]
+states.append({"entity_id": "light.test_lamp", "state": "off",
+               "attributes": {"friendly_name": "Test lamp"}})
 
 
 class QuietHandler(BaseHTTPRequestHandler):
@@ -53,8 +55,9 @@ class SyntheticHA(QuietHandler):
         elif self.path == "/api/states":
             self.respond(states)
         elif self.path == "/api/services":
-            self.respond([{"domain": "switch", "services": {
-                name: {"target": {}, "fields": {}} for name in ("turn_on", "turn_off")}}])
+            self.respond([{"domain": domain, "services": {
+                name: {"target": {}, "fields": {}} for name in ("turn_on", "turn_off")}}
+                for domain in ("switch", "light")])
         else:
             self.send_error(404)
 
@@ -64,10 +67,16 @@ class SyntheticHA(QuietHandler):
             return
         payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
         if self.path == "/api/template":
-            self.respond([{"entity_id": item["entity_id"],
-                           "area_id": "garden" if item["entity_id"] != "switch.other" else "hall",
-                           "area_name": "Garden" if item["entity_id"] != "switch.other" else "Hall"}
-                          for item in states] if "area_id" in payload["template"] else [])
+            template = payload["template"]
+            selected = (
+                json.loads(template.split("{% for entity_id in ", 1)[1].split(" %}", 1)[0])
+                if "{% for entity_id in " in template
+                else [item["entity_id"] for item in states]
+            )
+            self.respond([{"entity_id": entity_id,
+                           "area_id": "garden" if entity_id != "switch.other" else "hall",
+                           "area_name": "Garden" if entity_id != "switch.other" else "Hall"}
+                          for entity_id in selected] if "area_id" in template else [])
         elif self.path in ("/api/services/switch/turn_on", "/api/services/switch/turn_off"):
             entity = next((item for item in states if item["entity_id"] == payload.get("entity_id")), None)
             if entity is None or set(payload) != {"entity_id"}:
@@ -75,6 +84,18 @@ class SyntheticHA(QuietHandler):
                 return
             calls.append({"path": self.path, **payload})
             entity["state"] = "on" if self.path.endswith("turn_on") else "off"
+            self.respond([])
+        elif self.path in ("/api/services/light/turn_on", "/api/services/light/turn_off"):
+            entity = next((item for item in states if item["entity_id"] == payload.get("entity_id")), None)
+            if entity is None or set(payload) != {"entity_id"}:
+                self.send_error(400)
+                return
+            calls.append({"path": self.path, **payload})
+            entity["state"] = "on" if self.path.endswith("turn_on") else "off"
+            if entity["state"] == "on":
+                entity["attributes"]["brightness"] = 181
+            else:
+                entity["attributes"].pop("brightness", None)
             self.respond([])
         else:
             self.send_error(404)
