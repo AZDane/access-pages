@@ -920,13 +920,13 @@ def public_page_area_resources(client, page, resources):
         areas = client.get_page_areas(page["id"], {
             resource["entity_id"] for resource in page["resources"]
         })
-        if not any(area["area_id"] for area in areas.values()):
-            return False, resources
         return True, [
             {**resource, **areas[assigned["entity_id"]]}
             for resource, assigned in zip(resources, page["resources"])
         ]
-    except (HomeAssistantError, KeyError):
+    except Exception:
+        # Area metadata is optional presentation data. A template, broker, or
+        # malformed response failure must never block an authorized page.
         return False, resources
 
 

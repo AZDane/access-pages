@@ -128,6 +128,9 @@ class CompatibilityTests(unittest.TestCase):
         ]), self.assertRaises(HomeAssistantError):
             client.get_selected_entity_areas({"cover.blind"})
         self.assertLessEqual(len(client._selected_area_cache), 32)
+        with patch.object(client, "_request") as request, self.assertRaises(HomeAssistantError):
+            client.get_selected_entity_areas({f"sensor.entity_{n}" for n in range(257)})
+        request.assert_not_called()
 
     def test_optional_naming_failure_keeps_discovery_and_identity(self):
         client = HomeAssistantClient("http://ha.invalid", "test")

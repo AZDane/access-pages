@@ -33,6 +33,7 @@ const refreshButton = document.getElementById("refresh");
 
 const titleInput = document.getElementById("title");
 const groupByAreaInput = document.getElementById("group-by-area");
+const areaGroupingWarning = document.getElementById("area-grouping-warning");
 const pageIdInput = document.getElementById("page-id");
 const descriptionInput = document.getElementById("description");
 const proximityEnabledInput = document.getElementById("proximity-enabled");
@@ -960,7 +961,9 @@ function selectedResourceCount() {
 }
 
 function updateSelectionSummary() {
-  selectedCount.textContent = selectedResourceCount();
+  const count = selectedResourceCount();
+  selectedCount.textContent = count;
+  areaGroupingWarning.classList.toggle("hidden", !groupByAreaInput.checked || count <= 256);
 }
 
 function updateSelection(entityId, service, checked, defaultName = "") {
@@ -2779,6 +2782,8 @@ proximityEnabledInput.addEventListener("change", () => {
     !proximityEnabledInput.checked,
   );
 });
+
+groupByAreaInput.addEventListener("change", updateSelectionSummary);
 
 async function savePage() {
   if (editorSaving || editorClosing) return;

@@ -13,7 +13,7 @@ os.environ.setdefault("HA_TOKEN", "test-ha-token")
 os.environ.setdefault("ADMIN_TOKEN", "test-admin-token")
 
 from layerv import LayerVError
-from ha import BrokerHomeAssistantClient
+from ha import BrokerHomeAssistantClient, HomeAssistantError
 from pages import PageConfigError
 from pages import PageStore
 import server as gateway_server
@@ -921,8 +921,21 @@ class ParameterValidationTests(unittest.TestCase):
         }
         with patch("server.HA_CLIENT", client):
             unassigned_result = object.__new__(Handler)._public_page({**page, "group_by_area": True})
-        self.assertFalse(unassigned_result["group_by_area"])
-        self.assertNotIn("area_name", unassigned_result["resources"][0])
+        self.assertTrue(unassigned_result["group_by_area"])
+        self.assertEqual(unassigned_result["resources"][0]["area_name"], "")
+        for failure in (HomeAssistantError("template failed"), OSError("broker failed"),
+                        RuntimeError("unexpected broker failure")):
+            with self.subTest(failure=failure), patch("server.HA_CLIENT", client):
+                client.get_page_areas.side_effect = failure
+                fallback = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+                self.assertFalse(fallback["group_by_area"])
+                self.assertNotIn("area_name", fallback["resources"][0])
+                self.assertEqual(fallback["resources"][0]["id"], "fan")
+        client.get_page_areas.side_effect = None
+        client.get_page_areas.return_value = None
+        with patch("server.HA_CLIENT", client):
+            malformed = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+        self.assertFalse(malformed["group_by_area"])
         self.assertNotIn(
             "camera_refresh_interval", camera_result["resources"][1]
         )

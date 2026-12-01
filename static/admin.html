@@ -159,6 +159,9 @@
           <input id="group-by-area" type="checkbox">
           <span>Group guest cards by Area<small>Use Home Assistant Area assignments. Entities without an Area appear under Unassigned.</small></span>
         </label>
+        <p id="area-grouping-warning" class="wide field-help hidden" role="status" aria-live="polite">
+          Area grouping supports up to 256 selected entities. This page will show the usual ungrouped layout until the selection is reduced.
+        </p>
 
         <div class="wide proximity-settings">
           <label class="proximity-toggle">
