@@ -1,11 +1,12 @@
 # Media player controls incremental review — 2026-12-01 UTC
 
-PR candidate security run [46578037483](https://github.com/AZDane/access-pages/actions/runs/46578037483)
+PR candidate security run [46580509359](https://github.com/AZDane/access-pages/actions/runs/46580509359)
 packaged both architectures and stopped at the expected exact runtime hash gate.
-Its retained `applicability-app` evidence was compared with the reviewed Area
-grouping candidate in [run 46574794778](https://github.com/AZDane/access-pages/actions/runs/46574794778),
-which is now on `main`. Both native inventories are byte-identical to that
-baseline. All runtime observations outside `application` are identical. The
+Its retained `applicability-app` evidence was compared with the reviewed compact
+card candidate in [run 46577714899](https://github.com/AZDane/access-pages/actions/runs/46577714899),
+now on `main` along with Area grouping. Both native inventories are
+byte-identical to that baseline. All runtime observations outside
+`application` are identical. The
 only changed packaged application files are `actions.py`, `ha.py`, and
 `ha_broker.py`. The new action dispatch branch is the only changed call
 inventory; the import inventory is unchanged.
@@ -32,9 +33,9 @@ dispositions and review deadlines are unchanged. Final-head CI must rebuild
 both architectures, collect fresh image-bound evidence, verify updated source
 hashes, and pass the full security and packaged test gates. The candidate
 `runtime.json` hashes now pinned in `applicability.json` are amd64
-`3d4f8820991707a94ebc8ea6456645432f5a40bbab081e9815c99507bc54d8b7`
+`2a03dd48c3dbb9c2cf2370b63257d128fc44068fae8b05a023b6462862f29c9b`
 and arm64
-`aef9e41953f8e97be70a05b41f97e7b8df0b67545f7333b833947cafea1784eb`.
+`b471a1545bedd516e26f31b82f070fcfb05fb2b77e0186b40e8b0976b85d2980`.
 Final-head CI must reproduce these observations and pass the complete package,
 vulnerability, AppArmor, and container checks before merge. The protected PR
 review remains required.
