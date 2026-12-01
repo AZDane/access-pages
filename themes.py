@@ -16,12 +16,12 @@ DEFAULT_THEME = "midnight"
 def render_guest_provider(html: str, mode: str) -> str:
     """Render fixed provider text for the configured guest transport."""
     if mode == "local":
-        provider = '<div class="powered-by">Local-only guest access</div>'
+        provider = 'Local-only guest access'
     else:
         provider = (
-            '<div class="powered-by"><span>Powered by</span>'
+            '<span>Powered by</span>'
             '<a href="https://layerv.ai" target="_blank" rel="noopener noreferrer">'
-            '<img src="/static/layerv-wordmark.png" alt="LayerV"></a></div>'
+            '<img src="/static/layerv-wordmark.png" alt="LayerV"></a>'
         )
     return html.replace('<!-- guest-provider -->', provider, 1)
 
