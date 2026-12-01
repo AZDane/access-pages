@@ -31,11 +31,19 @@ This change adds no native dependency, database consumer, dynamic SQL,
 new network route, or new guest state attribute. Existing applicability
 dispositions and review deadlines are unchanged. Final-head CI must rebuild
 both architectures, collect fresh image-bound evidence, verify updated source
-hashes, and pass the full security and packaged test gates. The candidate
-`runtime.json` hashes now pinned in `applicability.json` are amd64
+hashes, and pass the full security and packaged test gates. The earlier candidate
+`runtime.json` hashes were amd64
 `2a03dd48c3dbb9c2cf2370b63257d128fc44068fae8b05a023b6462862f29c9b`
 and arm64
 `b471a1545bedd516e26f31b82f070fcfb05fb2b77e0186b40e8b0976b85d2980`.
+After merging the Home Assistant theme from `main`, only the packaged
+`themes.py` source hash changes from this candidate. The theme's earlier image
+review found no changed import or call inventory. Replacing that file hash in
+the retained PR image evidence yields combined `runtime.json` hashes of
+`9fb368c09bb9fb8e616583c89787be4dfdb026452d30d687830a2c653eb904a2`
+for amd64 and `80d4a3fcb5721e7a44876fad1c9d8156dc7f2d0efd9df3ad6741b200fafbb97c`
+for arm64. These are now pinned in `applicability.json`.
+
 Final-head CI must reproduce these observations and pass the complete package,
 vulnerability, AppArmor, and container checks before merge. The protected PR
 review remains required.

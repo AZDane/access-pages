@@ -43,6 +43,36 @@ let cachedProximity = null;
 let proximityDisclosureAccepted = false;
 const parameterDrafts = new Map();
 const cameraFrames = new Map();
+const homeAssistantAppearance = document.documentElement.dataset.theme === "home_assistant";
+
+// Fixed, decorative outlines. Entity data never supplies SVG markup or a path.
+const themeIconPaths = Object.freeze({
+  light: "M9 18h6m-5 3h4m-6-5c0-2-3-3.5-3-7a7 7 0 0 1 14 0c0 3.5-3 5-3 7H8Z",
+  switch: "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Zm5 3v10",
+  sensor: "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0Zm2 2V9",
+  binary_sensor: "M4 12h4l2-5 4 10 2-5h4",
+  lock: "M5 10h14v11H5V10Zm3 0V7a4 4 0 0 1 8 0v3m-4 5v2",
+  climate: "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0Zm2 2V9",
+  fan: "M12 12c-1-3-4-5-2-8 2-3 6 0 5 3m-3 5c3-1 5-4 8-2 3 2 0 6-3 5m-5-3c1 3 4 5 2 8-2 3-6 0-5-3m3-5c-3 1-5 4-8 2-3-2 0-6 3-5m5 2a1 1 0 1 0 0 2a1 1 0 0 0 0-2",
+  cover: "M4 20V5h16v15M4 9h16M4 13h16M4 17h16",
+  media_player: "M5 4h14v16H5V4Zm5 4 6 4-6 4V8Z",
+  camera: "M4 7h4l2-2h4l2 2h4v12H4V7Zm8 3a3 3 0 1 0 0 6a3 3 0 0 0 0-6Z",
+});
+
+function createThemeIcon(domain) {
+  const icon = document.createElement("span");
+  icon.className = "ha-entity-icon";
+  icon.setAttribute("aria-hidden", "true");
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", Object.hasOwn(themeIconPaths, domain)
+    ? themeIconPaths[domain]
+    : "M4 5h16v14H4V5Zm0 5h16m-8-5v14");
+  svg.appendChild(path);
+  icon.appendChild(svg);
+  return icon;
+}
 
 class AccessEndedError extends Error {}
 
@@ -1112,6 +1142,7 @@ function render(page) {
     );
     const card = document.createElement("article");
     card.className = "resource-card";
+    if (homeAssistantAppearance) card.dataset.domain = resource.domain;
     if (resource.domain === "camera" || resource.domain === "climate") {
       card.classList.add("complex-resource-card");
     }
@@ -1131,6 +1162,7 @@ function render(page) {
     const heading = document.createElement("h2");
     heading.textContent = resource.name;
 
+    if (homeAssistantAppearance) identity.appendChild(createThemeIcon(resource.domain));
     identity.appendChild(heading);
 
     const details = statusDetails(resource);
