@@ -41,6 +41,12 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
   SMTP failure. The existing email template can be reused unchanged, but
   there is no admin resend endpoint. The admin UI currently says “sent” after
   SMTP accepts the message; this does not establish inbox delivery.
+- The existing `/api/admin/email/test` sends a message and audits the result,
+  but `SMTPConfigStore.configured()` checks only saved configuration. There is
+  no durable proof that the current SMTP settings passed a test send. QR
+  enablement will need a recorded success tied to the current settings and
+  invalidated whenever those settings are changed or deleted. The test's
+  acceptable age remains a product decision; delivery can still fail later.
 - The manual admin route in `admin.py` holds `page_action_lock` and the
   `GUEST_ACCESS` lock around the entire `_create_qurl` call, including its
   final page load and replace. Revoke, page update/delete, and mode switch
@@ -90,7 +96,9 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
    attempt to “uncertain” on restart. On failure, show
    “grant created; invitation not confirmed” and offer an explicit retry that
    reloads the same active grant and link. Recheck expiry/revocation immediately
-   before send. A stable Message-ID reduces duplicate inbox messages if SMTP
+   before send. Serialize the active-grant check and bounded SMTP attempt with
+   page revocation and mode change, so a retry cannot start after either has
+   taken effect. A stable Message-ID reduces duplicate inbox messages if SMTP
    accepted just before a crash; it cannot guarantee exactly-once email.
    Once SMTP accepts, show “accepted by email server; inbox delivery unknown.”
 7. Remove the saved bootstrap link after accepted delivery if later resend is
