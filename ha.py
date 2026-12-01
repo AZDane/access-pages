@@ -69,10 +69,13 @@ CURATED_ACTIONS = {
         "return_to_base": "Return to base",
     },
     "media_player": {
+        "turn_on": "Turn on",
+        "turn_off": "Turn off",
         "media_play": "Play",
         "media_pause": "Pause",
         "media_stop": "Stop",
         "volume_set": "Set volume",
+        "volume_mute": "Mute or unmute",
     },
     "script": {
         "turn_on": "Run",
@@ -90,6 +93,7 @@ ACTION_FEATURES = {
               "open_cover_tilt": 16, "close_cover_tilt": 32, "stop_cover_tilt": 64},
     "fan": {"set_percentage": 1, "turn_off": 16, "turn_on": 32},
     "media_player": {"media_pause": 1, "volume_set": 4,
+                     "volume_mute": 8, "turn_on": 128, "turn_off": 256,
                      "media_stop": 4096, "media_play": 16384},
     "vacuum": {"pause": 4, "stop": 8, "return_to_base": 16, "start": 8192},
     "climate": {"set_temperature": 1},

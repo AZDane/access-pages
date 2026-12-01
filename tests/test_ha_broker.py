@@ -29,6 +29,26 @@ from verification import VerificationStore
 
 
 class HomeAssistantBrokerPolicyTests(unittest.TestCase):
+    def test_media_mute_requires_boolean_and_live_feature(self):
+        resource = {"id": "tv", "entity_id": "media_player.tv", "domain": "media_player",
+                    "actions": [{"id": "volume_mute", "service": "volume_mute"}]}
+        action = resource["actions"][0]
+        state = {"entity_id": "media_player.tv", "state": "on",
+                 "attributes": {"supported_features": 8}}
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [state]
+            for supplied in ({}, {"is_volume_muted": 1}, {"is_volume_muted": "true"},
+                             {"is_volume_muted": True, "extra": "x"}):
+                with self.subTest(supplied=supplied), self.assertRaises(ha_broker.BrokerPolicyError):
+                    ha_broker._service_data(resource, action, supplied)
+            self.assertEqual(ha_broker._service_data(resource, action,
+                                                     {"is_volume_muted": True}),
+                             {"is_volume_muted": True})
+            state["attributes"]["supported_features"] = 0
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker._service_data(resource, action, {"is_volume_muted": False})
+            client.call_service.assert_not_called()
+
     def test_guest_page_capability_resolves_only_one_current_page(self):
         token = "synthetic-page-capability-123456"
         registry = Path(self.temporary.name) / "guest-registry.json"

@@ -463,7 +463,8 @@ function actionVisibility(resource, action) {
     domain === "light" ||
     domain === "switch" ||
     domain === "input_boolean" ||
-    domain === "fan"
+    domain === "fan" ||
+    (domain === "media_player" && ["turn_on", "turn_off"].includes(actionId))
   ) {
     if (state === "on") {
       return {
@@ -571,6 +572,7 @@ function visibleActions(resource) {
     "set_value",
     "select_option",
     "volume_set",
+    "volume_mute",
   ]);
   return resource.actions
     .filter((action) => normalizedActionId(action) !== "view")
@@ -805,6 +807,17 @@ function renderParameterControls(page, resource, card) {
   }
 
   if (resource.domain === "media_player") {
+    const muteAction = approvedAction(resource, "volume_mute");
+    if (muteAction) {
+      addChoices({
+        action: muteAction,
+        labelText: "Sound",
+        values: [true, false],
+        currentValue: null,
+        payloadKey: "is_volume_muted",
+        format: (muted) => muted ? "Mute" : "Unmute",
+      });
+    }
     const volume = capabilities.volume;
     if (volume) {
       addRange({
