@@ -6,10 +6,10 @@ production guest HTML, CSS, JavaScript, theme, authorization, or layout setting.
 The fixture contains sample entities and never calls a service.
 
 The proposal reduces the oversized brand row, keeps the page description
-visible on phones, makes the access status easier to scan, gives Area headings
-a quieter divider, and uses flatter cards and action buttons that fit Home
-Assistant's visual language. It keeps Access Pages branding and a separate
-guest page. Existing `midnight`, `aurora`, `ember`, `amethyst`, and `daylight`
+visible on phones, makes the access status easier to scan, and adjusts card
+spacing and shape. Area grouping and filled action buttons are already part of
+the current guest page and are retained. It keeps Access Pages branding and a
+separate guest page. Existing `midnight`, `aurora`, `ember`, `amethyst`, and `daylight`
 tokens are inherited from `static/themes.css`; this prototype adds no theme
 selector. `layout=standard` and `grouped=false` demonstrate the current
 noncompact and ungrouped options.
