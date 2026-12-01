@@ -41,11 +41,16 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
   SMTP failure. The existing email template can be reused unchanged, but
   there is no admin resend endpoint. The admin UI currently says “sent” after
   SMTP accepts the message; this does not establish inbox delivery.
-- The manual `_create_qurl` path reloads a page and replaces it without
-  holding `page_action_lock` across both operations. Two simultaneous creates
-  can lose a grant, and a revoke between load and replace can be restored.
-  This affects the existing production workflow and should be fixed in an
-  independent PR before any QR approval code reuses it.
+- The manual admin route in `admin.py` holds `page_action_lock` and the
+  `GUEST_ACCESS` lock around the entire `_create_qurl` call, including its
+  final page load and replace. Revoke, page update/delete, and mode switch
+  take the page lock too. Inspection of `_create_qurl` alone misleadingly
+  suggested a released manual-creation race; the route wrapper prevents it.
+  A QR approval handler must obey the same lock order and recheck current
+  page, mode, generation, and grant state before committing.
+  `test_manual_lock.py` exercises concurrent calls to the real manual admin
+  route and verifies that the second creation cannot enter the helper until
+  the first releases the page lock.
 - Existing scheduled invitations already use a stable Message-ID and reuse
   the same saved grant for SMTP retries. Their recovery pattern is useful, but
   QR requests need admin-initiated retries and a separate request association.
@@ -116,11 +121,11 @@ header allowlist should stay unchanged. An exact Origin check prevents browser
 cross-site form submission; it is not proof of visitor identity because
 non-browser clients can choose their own header.
 
-Production still needs a single page-level lock/fencing rule around request
-reservation and the actual grant write. The current manual guest creation
-path reloads then replaces its page without holding `page_action_lock` for the
-entire operation; the spike does not prove that path race-free. Keep the
-request journal separate from access authority: only the existing grant in
+Production QR approval still needs a single page-level lock/fencing rule
+around request reservation and the actual grant write. The manual admin route
+already serializes its grant creation, but this spike has no approval route
+and does not prove that a future one preserves that rule. Keep the request
+journal separate from access authority: only the existing grant in
 `PageStore` and the current guest admission checks may authorize access.
 
 The QR registry must never authorize a grant. The request service must check
