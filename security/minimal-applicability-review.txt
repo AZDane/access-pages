@@ -2,13 +2,14 @@ Hardened runtime applicability review — 2026-11-19 UTC
 
 Owner-approved reassessment — 2026-11-28 UTC
 
-The maintainer approved the 19 bounded runtime CVE dispositions and three
+The maintainer approved the original 19 bounded runtime CVE dispositions and three
 qURL component-absence dispositions documented below for the exact reviewed
 application, runtime, native binaries, and confinement controls. This approval
 does not classify vulnerable components as patched or cover arbitrary Python
-code or changed native consumers. The applicability policy review is dated
-2026-11-28 00:00 UTC and now expires exclusively at 2027-02-26 00:00 UTC
-under the approved 90-day policy. Promotion still requires fresh, complete evidence
+code or changed native consumers. That review was dated 2026-11-28 00:00 UTC;
+the incremental review below advances the policy date to 2026-12-01 00:00 UTC.
+It still expires exclusively at 2027-02-26 00:00 UTC under the approved 90-day
+policy. Promotion still requires fresh, complete evidence
 from both final native images and every required PR check.
 
 The classification is explicit: official vendor fixes retire HTTP
@@ -19,6 +20,38 @@ decisions. The qURL advisories remain visible in the unfiltered scanner report
 and have separate exact-binary component-absence decisions. Publisher records,
 source and binary hashes, collector hashes, and invalidation checks remain
 mandatory.
+
+Incremental advisory review — 2026-12-01 UTC
+
+The final PR #125 images retained complete, image-bound publisher evidence for
+53 matching records and 21 unique CVEs on each architecture. The only new
+record since the 2026-11-28 review is CVE-2026-107784, reported for installed
+Python 3.15.2_git20261127-r0 as CGA-jjww-mr4f-fg9r on amd64 and
+CGA-774g-5r8p-9pcr on arm64. The records have detection status, with no vendor
+fix event. The unfiltered reports and all existing decisions remain visible.
+
+CPython identifies this as a Windows tarfile extraction-filter flaw: a
+drive-relative member or link target such as C:foo may escape a relative
+destination under Windows path semantics. The exact final images are Linux
+amd64 and Linux arm64. POSIX path handling treats C:foo as an ordinary relative
+name; it has no Windows drive-relative meaning. The packaged application source
+and import inventory contain no path that extracts untrusted tar archives.
+The CI evidence collectors use tarfile on the trusted image export outside
+the shipped application. This is a bounded unreachable disposition for the
+exact Linux images, not a claim that the installed Python package is patched
+or safe on Windows. It must be revisited if the runtime platform, packaged
+application paths, source hashes, or publisher advisory scope changes.
+
+The publisher records are pinned by their reviewed fingerprints and added to
+both architecture watch lists, so disappearing detections require review. The
+applicability policy now contains 20 bounded runtime CVE decisions. The review
+date advances to 2026-12-01 without extending the existing 2027-02-26 expiry.
+Both native-image gates must pass again before merge.
+
+Primary sources:
+https://github.com/python/cpython/issues/161323
+https://github.com/python/cpython/pull/161334
+https://mail.python.org/archives/list/security-announce@python.org/thread/ANUOLPP6MFFJ45RT6XG2BRGZPFHMGDAS/
 
 Production runtime maintenance reassessment — 2026-11-28 UTC
 

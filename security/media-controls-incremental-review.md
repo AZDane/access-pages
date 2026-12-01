@@ -55,6 +55,11 @@ and arm64
 `f3681f607c072af82d013539f4028e695752abe1c255a1640e29ab`.
 These are now pinned in `applicability.json`.
 
+The final-head package run also detected newly published
+`CVE-2026-107784` for the pinned Python package on both architectures.
+Its Linux-specific exposure assessment and publisher fingerprints are recorded
+in `security/minimal-applicability-review.txt` and the applicability policy.
+
 Final-head CI must reproduce these observations and pass the complete package,
 vulnerability, AppArmor, and container checks before merge. The protected PR
 review remains required.
