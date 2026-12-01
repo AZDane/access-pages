@@ -478,6 +478,9 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
     group_by_area = payload.get("group_by_area", False)
     if not isinstance(group_by_area, bool):
         raise PageConfigError("group_by_area must be true or false")
+    compact_cards = payload.get("compact_cards", False)
+    if not isinstance(compact_cards, bool):
+        raise PageConfigError("compact_cards must be true or false")
 
     raw_proximity = payload.get("proximity", {})
     if raw_proximity is None:
@@ -631,6 +634,7 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
         "title": title,
         "description": description,
         "group_by_area": group_by_area,
+        "compact_cards": compact_cards,
         "proximity": {
             "enabled": proximity_enabled,
             "radius_meters": proximity_radius,
@@ -656,6 +660,7 @@ def page_admin_view(page: dict) -> dict:
         "title": page["title"],
         "description": page["description"],
         "group_by_area": page.get("group_by_area", False),
+        "compact_cards": page.get("compact_cards", False),
         "proximity": page.get("proximity", {
             "enabled": False,
             "radius_meters": 500,

@@ -28,7 +28,8 @@ PREFIX = "/api/hassio_ingress/browser-test"
 calls = []
 states = [{"entity_id": f"switch.{name}", "state": "off",
            "attributes": {"friendly_name": label}}
-          for name, label in (("garden", "Garden light"), ("other", "Other light"))]
+          for name, label in (("garden", "Garden light"), ("patio", "Patio light"),
+                              ("other", "Other light"))]
 
 
 class QuietHandler(BaseHTTPRequestHandler):
@@ -63,7 +64,9 @@ class SyntheticHA(QuietHandler):
             return
         payload = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
         if self.path == "/api/template":
-            self.respond([{"entity_id": item["entity_id"], "area_id": "", "area_name": ""}
+            self.respond([{"entity_id": item["entity_id"],
+                           "area_id": "garden" if item["entity_id"] != "switch.other" else "hall",
+                           "area_name": "Garden" if item["entity_id"] != "switch.other" else "Hall"}
                           for item in states] if "area_id" in payload["template"] else [])
         elif self.path in ("/api/services/switch/turn_on", "/api/services/switch/turn_off"):
             entity = next((item for item in states if item["entity_id"] == payload.get("entity_id")), None)

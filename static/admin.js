@@ -34,6 +34,7 @@ const refreshButton = document.getElementById("refresh");
 const titleInput = document.getElementById("title");
 const groupByAreaInput = document.getElementById("group-by-area");
 const areaGroupingWarning = document.getElementById("area-grouping-warning");
+const compactCardsInput = document.getElementById("compact-cards");
 const pageIdInput = document.getElementById("page-id");
 const descriptionInput = document.getElementById("description");
 const proximityEnabledInput = document.getElementById("proximity-enabled");
@@ -1450,7 +1451,7 @@ function resourceDraft() {
 function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
     proximityEnabledInput.checked, proximityRadiusInput.value,
-    groupByAreaInput.checked, resourceDraft()]);
+    groupByAreaInput.checked, compactCardsInput.checked, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -1531,6 +1532,7 @@ function blankPage() {
     title: "",
     description: "",
     group_by_area: false,
+    compact_cards: false,
     proximity: {enabled: false, radius_meters: 500},
     resources: [],
     access_grants: [],
@@ -2618,6 +2620,7 @@ function prepareEditor(page, existing) {
   pageIdInput.disabled = existing;
   descriptionInput.value = page.description || "";
   groupByAreaInput.checked = Boolean(page.group_by_area);
+  compactCardsInput.checked = Boolean(page.compact_cards);
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
   proximityRadiusInput.value = page.proximity?.radius_meters || 500;
   proximityRadiusField.classList.toggle(
@@ -2768,6 +2771,7 @@ function buildPagePayload() {
     title: titleInput.value.trim(),
     description: descriptionInput.value.trim(),
     group_by_area: groupByAreaInput.checked,
+    compact_cards: compactCardsInput.checked,
     proximity: {
       enabled: proximityEnabledInput.checked,
       radius_meters: Number(proximityRadiusInput.value),

@@ -636,6 +636,26 @@ function testAreaGroupingLimitWarning() {
   assert.equal(warning.classList.contains("hidden"), true);
 }
 
+function testCompactCardsSettingKeepsControls() {
+  const fixture = harness("access", {});
+  const page = {id: "fixture", title: "Fixture", compact_cards: true,
+    resources: [{id: "lamp", name: "Lamp", entity_id: "switch.lamp",
+      domain: "switch", state: "off", actions: [
+        {id: "turn_on", name: "Turn on", service: "turn_on"},
+      ]}]};
+  fixture.context.page = page;
+  vm.runInContext("render(page)", fixture.context);
+  const container = fixture.elements.get("resources");
+  assert.equal(container.classList.contains("compact-cards"), true);
+  assert.equal(container.children.length, 1);
+  const controlCount = container.children[0].children.at(-1).children.length;
+  assert.ok(controlCount > 0);
+  page.compact_cards = false;
+  vm.runInContext("render(page)", fixture.context);
+  assert.equal(container.classList.contains("compact-cards"), false);
+  assert.equal(container.children[0].children.at(-1).children.length, controlCount);
+}
+
 async function testInvitationAndRevocationFeedback() {
   let writes = 0;
   const fixture = harness("admin", {async fetch() { writes++; return jsonResponse(400, {error: "Rejected invitation"}); }});
@@ -1226,6 +1246,7 @@ async function testEntityUnsavedChanges() {
 (async () => {
   testAreaGroupingPreservesOrderAndFallback();
   testAreaGroupingLimitWarning();
+  testCompactCardsSettingKeepsControls();
   await testEntityUnsavedChanges();
   await testCompatibilityRepairAndTilt();
   await testVerificationOptionAvailability();
