@@ -1,6 +1,6 @@
 # Area grouping incremental applicability review — 2026-11-30 UTC
 
-Security run [46495656594](https://github.com/AZDane/access-pages/actions/runs/46495656594)
+Security run [46574794778](https://github.com/AZDane/access-pages/actions/runs/46574794778)
 packaged the PR candidate on amd64 and arm64. The packaged application tests
 passed on both architectures, and the policy stopped at the expected exact
 runtime hash gate. Complete evidence artifacts were compared with passing
@@ -13,9 +13,12 @@ All runtime observations outside `application` are identical. Packaged file
 hashes changed only for `ha.py`, `ha_broker.py`, `pages.py`, and `server.py`.
 The new Python imports are `collections.OrderedDict`, `threading.Lock`, and
 the internal Area response helper; collected calls add bounded cache operations,
-the selected Area lookup, and the `areas.values` fallback check. Static HTML,
+the selected Area lookup and fail-open presentation fallback. Static HTML,
 CSS, and JavaScript change only
-the entity picker label and optional guest presentation.
+the entity picker label, optional guest presentation, and an administrator
+warning above the 256 selected entity limit. Simulated broker errors and
+malformed Area responses leave the authorized guest page loading ungrouped;
+entities without an Area remain under an `Unassigned` heading.
 
 The lookup uses the already authorized HA template API. It sends only saved
 page entity IDs, limits responses and cache entries, and falls back to the
@@ -29,8 +32,8 @@ The existing bounded CVE dispositions and February 26, 2027 UTC review
 deadline are unchanged; no component is claimed patched.
 
 The candidate `runtime.json` hashes now pinned in `applicability.json` are
-amd64 `244c324bd38f768262e9e11b63f8ca14f641c26b3214b709b3cf64ddb7744986`
-and arm64 `5647fec39a770f226d2e90d0d101cd5b6d3a45de35699183efaf463b42d25ba9`.
+amd64 `1c9c80a1555073d043c54f2cc3cceb4cf99063f0a76af030dd47b679529359f2`
+and arm64 `1bc01ecccc351f50ebb6ac5be04e335f179dc7d0ad23cb0434d7e742d0082dba`.
 Final-head CI must reproduce these exact observations and pass the complete
 package, vulnerability, AppArmor, and container checks before merge. The owner
 adopts this proposed assessment only through review and the protected PR flow.
