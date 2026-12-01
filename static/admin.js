@@ -551,7 +551,7 @@ document.getElementById("switch-guest-access").addEventListener("click", async (
   const target = activeGuestMode === "local" ? "layerv" : "local";
   const name = target === "layerv" ? "LayerV (Recommended)" : "local-only HTTPS";
   const portInstruction = target === "local"
-    ? "After switching, enable the 8443/tcp mapping in App Configuration and make it match the local HTTPS setup."
+    ? "Local-only is for private networks. Port forwarding, public reverse proxies, tunnels, and other internet exposure are unsupported; use LayerV for remote guests. After switching, enable the 8443/tcp mapping in App Configuration and make it match the local HTTPS setup."
     : "After switching, disable the 8443/tcp mapping in App Configuration. LayerV does not use it.";
   if (!await confirmAction(`Switch to ${name}? Every existing guest grant and session will be revoked. Scheduled invitations will pause and will not resume automatically. ${portInstruction} Access Pages cannot change Supervisor port settings automatically.`, {title: "Change guest access model?", acceptLabel: "Revoke guests and switch"})) return;
   const switchButton = document.getElementById("switch-guest-access");

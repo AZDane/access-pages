@@ -85,7 +85,7 @@
         <p class="eyebrow">Guest access model</p>
         <h2 id="guest-access-mode-label">LayerV · Recommended</h2>
         <p>LayerV is the strongest guest access model Access Pages supports. It authenticates and admits guests before a connection to the protected guest endpoint becomes available. Access Pages then applies its own guest authorization.</p>
-        <p>Local-only exposes a reachable HTTPS listener on your chosen network. Guest authentication happens after a connection to that listener.</p>
+        <p>Local-only is for private network guests. It exposes a reachable HTTPS listener, and guest authentication happens after connection. Port forwarding, public reverse proxies, tunnels, and other internet exposure are unsupported. Use LayerV for remote guests. This is a security architecture choice, not a licensing restriction.</p>
         <p><a href="https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md" target="_blank" rel="noopener noreferrer">Local-only setup guide</a></p>
         <p id="guest-access-operational" class="status" role="status">Checking access mode…</p>
         <p id="guest-access-port-warning" class="status warning" role="status"></p>

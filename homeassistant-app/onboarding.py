@@ -45,7 +45,7 @@ HTML = """<!doctype html>
       </form>
       <hr>
       <h2>Local-only guest access</h2>
-      <p>LayerV is Recommended and is the strongest guest access model Access Pages supports: it authenticates and admits guests before a connection to the protected guest endpoint becomes available. Local-only uses a reachable HTTPS listener on your chosen network.</p>
+      <p>LayerV is Recommended and is the strongest guest access model Access Pages supports: it authenticates and admits guests before a connection to the protected guest endpoint becomes available. Local-only is for private network guests and uses a reachable HTTPS listener. Port forwarding, public reverse proxies, tunnels, and other internet exposure are unsupported. Use LayerV for remote guests. This is a security architecture choice, not a licensing restriction.</p>
       <p><a href="https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md" target="_blank" rel="noopener noreferrer">Read the separate local-only setup guide</a> before continuing.</p>
       <button id="local-setup" type="button">Set up local-only access</button>
       <p id="status" role="status"></p>
@@ -165,7 +165,7 @@ form.addEventListener("submit", async (event) => {
 });
 document.getElementById("local-setup").addEventListener("click", async () => {
   const button = document.getElementById("local-setup");
-  if (!window.confirm("Use local-only guest access? You will need a dedicated DuckDNS hostname, browser-trusted certificate, and an explicitly enabled HTTPS port. LayerV is Recommended.")) return;
+  if (!window.confirm("Use local-only guest access on a private network? Port forwarding, public reverse proxies, tunnels, and other internet exposure are unsupported. Use LayerV for remote guests. You will need a dedicated DuckDNS hostname, browser-trusted certificate, and an explicitly enabled HTTPS port.")) return;
   button.disabled = true;
   try {
     const response = await fetch("api/onboarding/local", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});

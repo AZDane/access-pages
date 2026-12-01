@@ -4,13 +4,25 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
-from themes import THEMES, render_theme
+from themes import THEMES, render_guest_provider, render_theme
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class ThemeTests(unittest.TestCase):
+    def test_guest_footer_matches_transport(self):
+        shell = (ROOT / "static/access.html").read_text()
+        local = render_guest_provider(shell, "local")
+        self.assertIn("Local-only guest access", local)
+        self.assertNotIn("Powered by", local)
+        self.assertNotIn("layerv.ai", local)
+        remote = render_guest_provider(shell, "layerv")
+        self.assertIn("Powered by", remote)
+        self.assertIn("layerv.ai", remote)
+        self.assertNotIn("<!-- guest-provider -->", local)
+        self.assertNotIn("<!-- guest-provider -->", remote)
+
     def test_default_and_untrusted_values_keep_original_theme(self):
         html = (ROOT / "static/access.html").read_text()
         for value in (None, "", "unknown", '"><script>alert(1)</script>'):
