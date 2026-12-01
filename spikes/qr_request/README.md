@@ -9,7 +9,12 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
 - The Local Only listener currently admits only the guest grant route. A QR
   request form would require a separate, narrowly allowed route and must keep
   existing TLS, source-network, connection, and admission limits. This spike
-  does not change that listener.
+  does not change that listener. The proposed QR route is rejected at the
+  listener's first HTTP route dispatch, before the existing guest proxy and
+  Guest Service. An empty enabled-QR registry must return immediately. An
+  enabled-only in-memory registry permits a constant-time identifier lookup;
+  disabled pages have no entry and cannot cause a backend call. Registry
+  updates must be atomic and fail closed on startup, reload, or rollback.
 - The App already uses `SUPERVISOR_TOKEN` with `/addons/self/info` to read its
   own network mapping. The same response should supply the installed full App
   slug, avoiding a new Supervisor permission. Confirm `data.slug` on supported
@@ -36,6 +41,11 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
   SMTP failure. The existing email template can be reused unchanged, but
   there is no admin resend endpoint. The admin UI currently says “sent” after
   SMTP accepts the message; this does not establish inbox delivery.
+- The manual `_create_qurl` path reloads a page and replaces it without
+  holding `page_action_lock` across both operations. Two simultaneous creates
+  can lose a grant, and a revoke between load and replace can be restored.
+  This affects the existing production workflow and should be fixed in an
+  independent PR before any QR approval code reuses it.
 - Existing scheduled invitations already use a stable Message-ID and reuse
   the same saved grant for SMTP retries. Their recovery pattern is useful, but
   QR requests need admin-initiated retries and a separate request association.
@@ -90,12 +100,36 @@ crashes before and after the existing `PageStore` grant write, QR generation
 invalidation, Local Only mode change, same-grant email retry, and grant
 revocation. No network listener or production store reads this prototype.
 
+The `edge_gate.py` model tests the disabled default, LayerV, disabled page,
+invalid/expired/regenerated identifier, deleted page, and mode change. Denied
+model requests never call a fake backend, so pending records, notifications,
+grants, page metadata, and HA actions remain untouched. This is **design
+evidence only**. The corresponding negative integration tests against the real
+listener, request store, notification sender, and HA broker remain a mandatory
+gate before a production endpoint can be proposed. The current production
+listener's route allowlist rejects every `/r/...` path today.
+
+A future QR POST needs exactly one Origin header matching the configured
+Local Only HTTPS origin. The listener should validate it and forward that
+single validated value only on the QR route. The guest route's existing
+header allowlist should stay unchanged. An exact Origin check prevents browser
+cross-site form submission; it is not proof of visitor identity because
+non-browser clients can choose their own header.
+
 Production still needs a single page-level lock/fencing rule around request
 reservation and the actual grant write. The current manual guest creation
 path reloads then replaces its page without holding `page_action_lock` for the
 entire operation; the spike does not prove that path race-free. Keep the
 request journal separate from access authority: only the existing grant in
 `PageStore` and the current guest admission checks may authorize access.
+
+The QR registry must never authorize a grant. The request service must check
+the current page mode, QR generation, expiry, and enablement again under the
+page lock before allocating a pending record or approving a grant. This
+second check closes a stale listener-snapshot window during disable,
+regeneration, deletion, or LayerV switch. Rate limits and notification budgets
+apply only after that check. A disabled or absent page must produce the same
+generic response as an invalid identifier, without page metadata.
 
 Native cold-backup rollback detection already revokes restored guest grants
 and sessions. The future QR store must also rotate/clear QR identifiers and
