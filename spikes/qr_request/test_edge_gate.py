@@ -16,8 +16,10 @@ class EdgeGateSpikeTests(unittest.TestCase):
             "pending", "notifications", "grants", "metadata", "ha_actions"
         )}
 
-    def attempt(self, gate, *, identifier=IDENTIFIER, method="POST", origin="https://guest.example"):
-        page_id = gate.admit(method, f"/r/{identifier}", now=NOW, origin=origin)
+    def attempt(self, gate, *, identifier=IDENTIFIER, method="POST",
+                origin="https://guest.example", current_mode="local"):
+        page_id = gate.admit(method, f"/r/{identifier}", now=NOW, origin=origin,
+                             current_mode=current_mode)
         if page_id is not None:
             # A future backend is the sole owner of these operations. A denied
             # edge request must never invoke that backend at all.
@@ -32,6 +34,7 @@ class EdgeGateSpikeTests(unittest.TestCase):
     def test_layer_v_listener_and_page_reject(self):
         route = QRRoute("guest", "generation-1", NOW + 30)
         self.assert_denied_without_side_effects(LocalQREdgeGate({IDENTIFIER: route}, listener_mode="layerv"))
+        self.assert_denied_without_side_effects(LocalQREdgeGate({IDENTIFIER: route}), current_mode="layerv")
         self.assert_denied_without_side_effects(LocalQREdgeGate({IDENTIFIER: QRRoute(
             "guest", "generation-1", NOW + 30, page_mode="layerv")}))
 

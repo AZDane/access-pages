@@ -15,6 +15,9 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
   enabled-only in-memory registry permits a constant-time identifier lookup;
   disabled pages have no entry and cannot cause a backend call. Registry
   updates must be atomic and fail closed on startup, reload, or rollback.
+  The edge must also check the *current* global mode for each QR request:
+  `app_runner` can observe a mode transition before it has stopped the old
+  listener. A stale startup snapshot must not admit QR requests in LayerV.
 - The App already uses `SUPERVISOR_TOKEN` with `/addons/self/info` to read its
   own network mapping. The same response should supply the installed full App
   slug, avoiding a new Supervisor permission. Confirm `data.slug` on supported

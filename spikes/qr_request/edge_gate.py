@@ -32,10 +32,15 @@ class LocalQREdgeGate:
             if route.enabled and route.page_mode == "local"
         } if listener_mode == "local" else {}
 
-    def admit(self, method: str, path: str, *, now: float, origin: str | None = None):
+    def admit(self, method: str, path: str, *, now: float, origin: str | None = None,
+              current_mode="local"):
         # The disabled default exits before path parsing, page lookup, storage,
         # notifications, or existing grant-shaped guest infrastructure.
         if not self.routes:
+            return None
+        # A mode switch can happen before the App runner stops this listener.
+        # The edge must consult current mode, not just its startup snapshot.
+        if self.listener_mode != "local" or current_mode != "local":
             return None
         match = QR_PATH.fullmatch(path)
         if match is None or method not in {"GET", "POST"}:
