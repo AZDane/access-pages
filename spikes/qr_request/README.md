@@ -60,7 +60,9 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
 1. Store only a random QR identifier/generation and a 30-minute pending
    request containing validated name and email. The public form uses generic
    text and returns the same response for valid submissions and duplicates.
-   It never reveals the page, Areas, resources, or actions.
+   It never reveals the page, Areas, resources, or actions. Syntax validation
+   does not verify identity: show both name and email to the administrator as
+   visitor-supplied, unverified claims.
 2. Require Local Only, working local HTTPS admission, tested SMTP, and at
    least one configured administrator notification channel at enable time.
    “Working” means a recent test message was accepted by SMTP, not a promise
