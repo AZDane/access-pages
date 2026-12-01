@@ -2,7 +2,7 @@
 
 ## 0.1.170 — Guest page options and media controls
 
-- Add optional grouping of guest controls by Home Assistant Area and an optional compact card layout. Existing page layouts remain unchanged unless selected.
+- Add optional grouping of guest controls by Home Assistant Area and an optional compact card layout. Compact cards stay in place when a live control appears. Existing page layouts remain unchanged unless selected.
 - Add an optional Home Assistant-inspired appearance that follows the guest device's light or dark preference. Midnight remains the default theme.
 - Add individually approved media player power and Mute/Unmute controls when the device reports support. Existing media title, artist, and source visibility for approved media players is unchanged.
 - Clarify that local-only HTTPS is supported for private-network guests, while LayerV is the supported path for remote guests. Show the matching guest footer for the active access mode.
