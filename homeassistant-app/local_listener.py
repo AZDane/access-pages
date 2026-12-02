@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 from http import HTTPStatus
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -46,18 +48,53 @@ QR_IDENTIFIER_LIMIT = SlidingWindowRateLimiter(25, 3600, max_keys=256)
 QR_GLOBAL_LIMIT = SlidingWindowRateLimiter(100, 3600, max_keys=1)
 QR_REQUEST_SLOTS = threading.BoundedSemaphore(8)
 QR_DIAGNOSTIC_LIMIT = SlidingWindowRateLimiter(5, 3600, max_keys=16)
-QR_FORM = (b'<!doctype html><html lang="en"><meta charset="utf-8">'
+QR_STYLE = b"""
+:root{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{min-height:100svh;margin:0;padding:28px 16px;display:grid;place-items:center;color:#f4f8ff;background:radial-gradient(circle at 12% 0%,#123b62 0,transparent 42%),radial-gradient(circle at 100% 100%,#261a62 0,transparent 40%),#07142c}
+main{width:min(100%,520px);padding:clamp(26px,6vw,44px);border:1px solid #31547b;border-radius:26px;background:#0d203e;box-shadow:0 24px 70px #02081780}
+.mark{display:grid;place-items:center;width:54px;height:54px;margin-bottom:28px;border-radius:15px;background:linear-gradient(135deg,#12bce5,#7435ed);font-size:19px;font-weight:800;letter-spacing:-.06em}
+.eyebrow{margin:0 0 12px;color:#39c9ed;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+h1{margin:0;font-size:clamp(29px,7vw,40px);line-height:1.12;letter-spacing:-.035em}
+.intro{margin:16px 0 30px;color:#b9cbe3;font-size:16px;line-height:1.55}
+form{display:grid;gap:20px}
+label{display:grid;gap:9px;font-size:15px;font-weight:700}
+input{width:100%;min-height:54px;padding:13px 15px;border:1px solid #426185;border-radius:13px;background:#071831;color:#f4f8ff;font:inherit;font-size:16px;outline:none}
+input::placeholder{color:#829cba}
+input:focus-visible{border-color:#38c9ef;box-shadow:0 0 0 3px #38c9ef38}
+button{min-height:56px;margin-top:5px;padding:14px 20px;border:1px solid #64d9f6;border-radius:14px;background:linear-gradient(105deg,#12bce5,#7335ed);color:white;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+button:focus-visible{outline:3px solid #b9edff;outline-offset:3px}
+.note{margin:24px 0 0;padding-top:21px;border-top:1px solid #284466;color:#a8bdd7;font-size:14px;line-height:1.5}
+@media(max-width:420px){body{padding:16px}main{border-radius:21px}.mark{margin-bottom:24px}}
+"""
+QR_STYLE_HASH = base64.b64encode(hashlib.sha256(QR_STYLE).digest()).decode("ascii")
+QR_HEAD = (b'<!doctype html><html lang="en"><head><meta charset="utf-8">'
            b'<meta name="viewport" content="width=device-width,initial-scale=1">'
-           b'<title>Request guest access</title><h1>Request guest access</h1>'
-           b'<p>Enter your name and email address. The owner will review your request. '
-           b'Submitting does not give you access.</p>'
-           b'<form method="post"><label>Name <input name="name" required maxlength="80" '
-           b'autocomplete="name"></label><br><label>Email <input name="email" '
-           b'type="email" required maxlength="254" autocomplete="email"></label><br>'
-           b'<button type="submit">Send request</button></form></html>')
-QR_RECEIVED = (b'<!doctype html><html lang="en"><meta charset="utf-8">'
-               b'<title>Request received</title><h1>Request received</h1>'
-               b'<p>If approved, the owner will email you a separate guest invitation.</p></html>')
+           b'<meta name="theme-color" content="#07142c">')
+QR_FRAME = b'<div class="mark" aria-hidden="true">AP</div><p class="eyebrow">Access Pages</p>'
+QR_FORM = (QR_HEAD + b'<title>Request guest access</title><style>' + QR_STYLE +
+           b'</style></head><body><main>' + QR_FRAME +
+           b'<h1>Request guest access</h1>'
+           b'<p class="intro">Enter your details to ask the owner for temporary access. '
+           b'Submitting this form does not open any controls.</p>'
+           b'<form method="post"><label for="visitor-name">Your name'
+           b'<input id="visitor-name" name="name" required maxlength="80" '
+           b'autocomplete="name" placeholder="Name"></label>'
+           b'<label for="visitor-email">Your email'
+           b'<input id="visitor-email" name="email" type="email" required '
+           b'maxlength="254" autocomplete="email" inputmode="email" '
+           b'autocapitalize="off" spellcheck="false" placeholder="you@example.com">'
+           b'</label><button type="submit">Send request</button></form>'
+           b'<p class="note">The owner reviews each request. If approved, you will '
+           b'receive a separate private invitation by email.</p></main></body></html>')
+QR_RECEIVED = (QR_HEAD + b'<title>Request received</title><style>' + QR_STYLE +
+               b'</style></head><body><main>' + QR_FRAME +
+               b'<h1>Request received</h1>'
+               b'<p class="intro">The owner can now review your request. If approved, '
+               b'a separate private invitation will be sent to your email.</p>'
+               b'<p class="note">This request does not give you access yet.</p>'
+               b'</main></body></html>')
 
 
 def _routes() -> dict[str, str]:
@@ -324,14 +361,16 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
         finally:
             REQUEST_SLOTS.release()
 
-    def _qr_html(self, status: int, body: bytes) -> None:
+    def _qr_html(self, status: int, body: bytes, *, form: bool = False) -> None:
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Referrer-Policy", "no-referrer")
+        # The form needs an exact same-origin Referer fallback for browsers
+        # that omit Origin on a same-origin form POST. Nothing is sent off-site.
+        self.send_header("Referrer-Policy", "same-origin" if form else "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'sha256-" + QR_STYLE_HASH + "'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
@@ -364,14 +403,22 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
                 if self.headers.get("Content-Length") or self.headers.get("Transfer-Encoding"):
                     self._qr_deny(HTTPStatus.BAD_REQUEST, "get_body")
                     return
-                self._qr_html(HTTPStatus.OK, QR_FORM)
+                self._qr_html(HTTPStatus.OK, QR_FORM, form=True)
                 return
             if method != "POST" or self.headers.get("Transfer-Encoding") or self.headers.get("Expect"):
                 self._qr_deny(HTTPStatus.BAD_REQUEST, "method_or_transfer")
                 return
             origins = self.headers.get_all("Origin", [])
-            if origins != [f"https://{allowed_host}"]:
-                self._qr_deny(HTTPStatus.FORBIDDEN, "origin")
+            expected_origin = f"https://{allowed_host}"
+            same_origin_referer = self.headers.get_all("Referer", []) == [
+                f"{expected_origin}{parsed.path}"]
+            fetch_site = self.headers.get_all("Sec-Fetch-Site", [])
+            origin_fallback = (origins in ([], ["null"]) and same_origin_referer
+                               and fetch_site in ([], ["same-origin"]))
+            if origins != [expected_origin] and not origin_fallback:
+                reason = ("origin_missing" if not origins else
+                          "origin_null" if origins == ["null"] else "origin_mismatch")
+                self._qr_deny(HTTPStatus.FORBIDDEN, reason)
                 return
             if self.headers.get_all("Content-Type", []) != ["application/x-www-form-urlencoded"]:
                 self._qr_deny(HTTPStatus.BAD_REQUEST, "content_type")
@@ -409,7 +456,7 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
             try:
                 backend.request("POST", f"/api/qr/requests/{identifier}", body=body,
                                 headers={"Content-Type": "application/json",
-                                         "Origin": origins[0],
+                                         "Origin": expected_origin,
                                          "X-QR-Request-Token": QR_REQUEST_TOKEN})
                 result = backend.getresponse()
                 result.read(2048)
