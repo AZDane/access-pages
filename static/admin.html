@@ -245,7 +245,7 @@
         <p>Visitors can scan a wall QR code to ask for access. The code never opens controls. You review each request, create a guest, and email that guest a separate private link.</p>
         <div id="qr-local-setup" class="qr-setup hidden">
           <h3>Set up the guest HTTPS address</h3>
-          <p>Local Only mode is selected, but it needs a separate private HTTPS address before visitors can use a QR code.</p>
+          <p>Local Only mode is selected, but its guest HTTPS listener is not set up yet. In the Home Assistant App Configuration, map 8443/tcp to a private host port. Then save your dedicated DuckDNS hostname, private IP, and token in the setup form.</p>
           <button id="qr-open-local-setup" class="secondary" type="button">Open Local Only HTTPS setup</button>
         </div>
         <div id="qr-email-setup" class="qr-setup hidden">
