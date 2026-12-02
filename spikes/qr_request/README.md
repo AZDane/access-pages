@@ -120,28 +120,40 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
    taken effect. A stable Message-ID reduces duplicate inbox messages if SMTP
    accepted just before a crash; it cannot guarantee exactly-once email.
    Once SMTP accepts, show “accepted by email server; inbox delivery unknown.”
-   An administrator may deliberately resend to the same guest email address
-   after reviewing it again if the guest deleted the email, using the same
-   active renewable grant and saved link. This is a new email attempt with a
-   new Message-ID;
-   retrying an uncertain attempt reuses that attempt's Message-ID. Resending
-   cannot restore an expired, revoked, or already consumed single-use grant.
-7. Retain the saved bootstrap link only while the active grant remains eligible
-   for deliberate resend, then remove it on expiry/revocation or the existing
-   “Finished Sharing” action. An administrator who removed the saved link
-   cannot resend that same invitation. Retain the request-to-grant association
-   until grant end and relevant audit retention; purge other personal request
-   data promptly.
-   Purged IDs always fail closed. Pending requests survive normal restart with
-   their original expiry and no automatic repeat notification.
+7. A guest who lost an accepted invitation needs an explicit administrator
+   **Replace Access Link** action, distinct from delivery retry. For a Local
+   Only grant, reserve the replacement in the journal, then rotate the
+   bootstrap secret and saved URL in the existing grant under the page and
+   guest-mode locks after rechecking that Local Only is still active.
+   Keep the grant ID, permissions, and original expiration. The old URL must
+   stop working immediately. Existing guest sessions are bound to the old
+   token hash and also cease to work; warn the administrator before replacing.
+   Reconcile a crash before or after the page write against the current grant
+   hash and saved URL, then send the fresh URL with a new Message-ID. An
+   uncertain retry of that same email attempt retains its Message-ID. Never
+   create a second grant or extend access through this action. QR disable or
+   regeneration does not prevent replacing an already approved, active Local
+   Only grant. Reject replacement after expiry, revocation, page deletion, or
+   a switch to LayerV; a consumed single-use invitation
+   requires a new request and explicit new grant rather than silently granting
+   another use. Confirm the recipient and rate limit replacements.
+8. Retain the saved bootstrap link only while manual copy/sharing or an
+   unfinished delivery attempt needs it. A deliberate replacement can mint a
+   fresh URL even if the prior saved copy was removed by “Finished Sharing.”
+   Remove saved links on expiry/revocation. Retain the request-to-grant
+   association until grant end and relevant audit retention; purge other
+   personal request data promptly. Purged IDs always fail closed. Pending
+   requests survive normal restart with their original expiry and no
+   automatic repeat notification.
 
 ## Recovery and security checks exercised here
 
 The `journal.py` prototype uses SQLite `BEGIN IMMEDIATE` to make reservation
 atomic. Tests cover a ten-pending cap and 24-hour expiry, concurrent claims,
 crashes before and after the existing `PageStore` grant write, QR generation
-invalidation, Local Only mode change, same-grant email retry, and grant
-revocation. No network listener or production store reads this prototype.
+invalidation, Local Only mode change, same-grant email retry, deliberate
+same-grant link replacement across crashes, and grant revocation. No network
+listener or production store reads this prototype.
 
 The `edge_gate.py` model tests the disabled default, LayerV, disabled page,
 invalid/expired/regenerated identifier, deleted page, and mode change. Denied
@@ -227,12 +239,13 @@ respective live or production integration checks.
   existing-permission HA URL lookup or administrator-verified browser origin
   avoids a new setting. If no suitable URL exists, require a configured mobile
   target or an explicit owner-supplied URL for administrator email links.
-- Support explicit admin resend after SMTP acceptance for an active renewable
-  grant while its link remains saved; this addresses deleted invitations.
-  Distinguish a deliberate resend from crash recovery so the former gets a
-  new Message-ID and the latter retains its Message-ID. Confirm recipient,
-  rate limit resends, and report SMTP acceptance without promising delivery.
-  Do not relax the SMTP prerequisite.
+- Support explicit **Replace Access Link** after SMTP acceptance for an active
+  Local Only grant when a guest loses the invitation. Confirm the admin accepts
+  invalidating the old link and existing guest sessions. Keep the same grant
+  and original expiration, mint a fresh bootstrap URL, confirm the recipient,
+  and rate limit replacements. A failed/uncertain delivery retry uses the
+  current link; replacement gets a new Message-ID. Do not relax the SMTP
+  prerequisite.
 - Use 24 hours as the revised initial pending lifetime. Approval starts a new
   grant with its own duration; the visitor need not remain on the form. Check
   whether the preliminary ten-pending cap creates an unacceptable denial of

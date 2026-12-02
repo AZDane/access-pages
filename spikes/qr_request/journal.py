@@ -15,7 +15,8 @@ class RequestJournal:
                 expires_at REAL NOT NULL, status TEXT NOT NULL,
                 grant_id TEXT UNIQUE, duration_seconds INTEGER,
                 delivery TEXT NOT NULL DEFAULT 'none',
-                delivery_attempt INTEGER NOT NULL DEFAULT 0)""")
+                delivery_attempt INTEGER NOT NULL DEFAULT 0,
+                replacement_old_hash TEXT)""")
 
     @contextmanager
     def transaction(self):
@@ -84,16 +85,45 @@ class RequestJournal:
                 WHERE status IN ('pending', 'reserved')""")
 
     def start_delivery(self, request_id, *, grant_active, link_available):
-        """Admin-triggered email attempt uses only the original live grant."""
+        """Admin-triggered email attempt uses the current link for one live grant."""
         with self.transaction() as db:
             row = db.execute("SELECT * FROM requests WHERE id=?", (request_id,)).fetchone()
             if (row is None or row["status"] != "approved" or not grant_active
-                    or not link_available or row["delivery"] not in {"none", "uncertain", "accepted"}):
+                    or not link_available or row["delivery"] not in {"none", "uncertain"}):
                 raise ValueError("Invitation cannot be sent")
             attempt = row["delivery_attempt"] + (row["delivery"] != "uncertain")
             db.execute("UPDATE requests SET delivery='sending', delivery_attempt=? WHERE id=?",
                 (attempt, request_id))
             return row["grant_id"], f'<{request_id}.{attempt}@access-pages.invalid>'
+
+    def reserve_link_replacement(self, request_id, *, grant_active, current_hash):
+        """Reserve an explicit replacement; the caller rotates PageStore under its page lock."""
+        with self.transaction() as db:
+            row = db.execute("SELECT * FROM requests WHERE id=?", (request_id,)).fetchone()
+            if row is None or row["status"] != "approved" or not grant_active:
+                raise ValueError("Grant cannot be replaced")
+            if row["delivery"] == "replacement_reserved":
+                return row["grant_id"], False
+            if row["delivery"] == "sending":
+                raise ValueError("Wait for the current email attempt")
+            db.execute("""UPDATE requests SET delivery='replacement_reserved',
+                replacement_old_hash=? WHERE id=?""", (current_hash, request_id))
+            return row["grant_id"], True
+
+    def reconcile_link_replacement(self, request_id, *, grant_active,
+                                   current_hash, link_available):
+        """Reconcile a crash against the authoritative PageStore credential."""
+        with self.transaction() as db:
+            row = db.execute("SELECT * FROM requests WHERE id=?", (request_id,)).fetchone()
+            if row is None or row["delivery"] != "replacement_reserved":
+                raise ValueError("No replacement reserved")
+            if not grant_active:
+                raise ValueError("Grant ended")
+            if current_hash == row["replacement_old_hash"] or not link_available:
+                return False
+            db.execute("""UPDATE requests SET delivery='none',
+                replacement_old_hash=NULL WHERE id=?""", (request_id,))
+            return True
 
     def recover_delivery_after_restart(self, request_id):
         with self.transaction() as db:

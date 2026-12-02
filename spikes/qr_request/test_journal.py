@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from pathlib import Path
 import secrets
 import tempfile
@@ -91,12 +92,41 @@ class JournalSpikeTests(unittest.TestCase):
         self.assertEqual(restarted.start_delivery("request-1", grant_active=True,
             link_available=True), first)
         restarted.accepted_by_smtp("request-1")
-        # A deliberate resend after SMTP acceptance is a new message for the
-        # same renewable grant. An uncertain crash retry keeps its Message-ID.
-        resend = restarted.start_delivery("request-1", grant_active=True,
+        with self.assertRaises(ValueError):
+            restarted.start_delivery("request-1", grant_active=True, link_available=True)
+
+        # The guest lost the accepted invitation. Reserve a deliberate link
+        # replacement; a crash before the page write cannot create a grant.
+        old_hash = self.pages.load("guest")["access_grants"][0]["token_hash"]
+        self.assertEqual(restarted.reserve_link_replacement("request-1",
+            grant_active=True, current_hash=old_hash), (grant_id, True))
+        restarted = RequestJournal(self.journal_path)
+        self.assertFalse(restarted.reconcile_link_replacement("request-1",
+            grant_active=True, current_hash=old_hash, link_available=True))
+        self.assertEqual(restarted.reserve_link_replacement("request-1",
+            grant_active=True, current_hash=old_hash), (grant_id, False))
+
+        # The existing grant keeps its ID and expiry, but gets a new bootstrap
+        # token. Old links and sessions are bound to the old token hash.
+        new_secret = secrets.token_urlsafe(32)
+        page = self.pages.load("guest")
+        original_expiry = page["access_grants"][0]["expires_at"]
+        page["access_grants"][0]["token_hash"] = sha256(new_secret.encode()).hexdigest()
+        page["access_grants"][0]["qurl_link"] = (
+            f"https://local.example/g/guest/{grant_id}/?bootstrap={new_secret}")
+        self.pages.replace("guest", page)
+        restarted = RequestJournal(self.journal_path)
+        current = self.pages.load("guest")["access_grants"][0]
+        self.assertTrue(restarted.reconcile_link_replacement("request-1",
+            grant_active=True, current_hash=current["token_hash"],
+            link_available=bool(current["qurl_link"])))
+        self.assertEqual(current["id"], grant_id)
+        self.assertEqual(current["expires_at"], original_expiry)
+        self.assertNotEqual(current["token_hash"], old_hash)
+        replacement = restarted.start_delivery("request-1", grant_active=True,
             link_available=True)
-        self.assertEqual(resend[0], grant_id)
-        self.assertNotEqual(resend[1], first[1])
+        self.assertEqual(replacement[0], grant_id)
+        self.assertNotEqual(replacement[1], first[1])
         restarted.accepted_by_smtp("request-1")
         self.assertEqual(len(self.pages.load("guest")["access_grants"]), 1)
 
