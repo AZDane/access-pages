@@ -228,7 +228,7 @@ header p:last-child {
 }
 
 .resources.compact-cards {
-  --card-grid-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  --card-grid-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   grid-template-columns: var(--card-grid-columns);
   gap: 12px;
 }
