@@ -8,7 +8,7 @@
         },
         "CGA-2gr3-47q2-gwg3": {
           "cve": "CVE-2026-124024",
-          "sha256": "7af0adddc48eff0ba82f0fcb7a085fe760a88cec22287589d529229f8ddec0b6"
+          "sha256": "044d3cd8573156f7fbf18b067cd8ae86d3f8eca410dc26c0941e02f66ef13db6"
         },
         "CGA-2m6x-hrhm-4jqp": {
           "cve": "CVE-2026-107494",
@@ -20,7 +20,7 @@
         },
         "CGA-2r58-9g7q-mqjh": {
           "cve": "CVE-2026-121758",
-          "sha256": "3dc037e1b7679f9f0931afefecc295fa561b9ec0a5e920167aff8d782e992f5f"
+          "sha256": "309e2b0911fd0108d2fd34a867479db99a0e071aba07447ea4cc6cb98da4b9ea"
         },
         "CGA-2wp7-q6w9-xx8m": {
           "cve": "CVE-2026-121482",
@@ -64,11 +64,11 @@
         },
         "CGA-73fj-6w9m-6rgj": {
           "cve": "CVE-2026-126765",
-          "sha256": "fa1d292c6d35156fb326533f64542ed7c8e854c5e458b3ac09023414c7a9b6b1"
+          "sha256": "026b6b4d62ff7af05254a2affa59c6873385373460113b1b6f33ac72eb3dc0b2"
         },
         "CGA-7pwx-83mc-jwq3": {
           "cve": "CVE-2026-121758",
-          "sha256": "d6f96302e371d348f8de2ddb5d04acb40f007f8144d0c00bba27ecc79292a344"
+          "sha256": "69309ba13de037709c5b5be3259228fe0791e3e757127d142bf0446b04f2a4fd"
         },
         "CGA-7vx9-86m3-9mqp": {
           "cve": "CVE-2026-121481",
@@ -84,7 +84,7 @@
         },
         "CGA-98r8-jmqw-xhwr": {
           "cve": "CVE-2026-126765",
-          "sha256": "59452ef24e7d1337420db3900f0dccdd63e2b8a9ae23d474bc61d154d4f3cb0a"
+          "sha256": "88d091508b8d00ce766cd273ff4d2e875da1cf788c8dd0ceaec772bbe511fff0"
         },
         "CGA-9qj6-c49m-7922": {
           "cve": "CVE-2026-107496",
@@ -104,7 +104,7 @@
         },
         "CGA-cv5j-mxj4-3q6h": {
           "cve": "CVE-2026-121758",
-          "sha256": "445ca865c0b3e063889b6e156cdd6e87e3c869f68bf917426d31d80fc0dc90cf"
+          "sha256": "26b5134c017a2740c4e5f54cc3f64e0a4d0852c1ba9b7cd68fa256c1553e95c7"
         },
         "CGA-f37v-hh4h-jq2m": {
           "cve": "CVE-2026-107496",
@@ -140,7 +140,7 @@
         },
         "CGA-jfrj-3m38-9c33": {
           "cve": "CVE-2026-124024",
-          "sha256": "911986159219b7e6697d59d44d927a6eed38f4f962af7ff7dac8441470434f1f"
+          "sha256": "9b27df7e4dfcce86ae2c9668bbc764b9b9a43f457bc3669d6f99703cdedeb958"
         },
         "CGA-jjww-mr4f-fg9r": {
           "cve": "CVE-2026-107784",
@@ -164,7 +164,7 @@
         },
         "CGA-qf3r-vc4r-8m7w": {
           "cve": "CVE-2026-124024",
-          "sha256": "9d854863ddf463dfe5f4ecd52f04d0c81c6bc629d8be9828f519d9a75386b170"
+          "sha256": "5d770a8878a0343f0170ba7575321aeb537fe3f266d09c299c0c34009d95b52c"
         },
         "CGA-qmgf-hxcf-x2qf": {
           "cve": "CVE-2026-95690",
@@ -192,7 +192,7 @@
         },
         "CGA-w668-28cp-vx4q": {
           "cve": "CVE-2026-126765",
-          "sha256": "c769d16dae59d1dfb7ab8c4dda60a7ff5d95711c3533d7bced96d3f44a1b62dd"
+          "sha256": "f8f97ce2fd4aa81902943e6901fdfe8214080f86858d6a64e8c5be673ba286c6"
         },
         "CGA-wf6m-fhxx-47pp": {
           "cve": "CVE-2026-121482",
@@ -257,7 +257,7 @@
         },
         "CGA-5pw5-5j4p-82mx": {
           "cve": "CVE-2026-124024",
-          "sha256": "0ea6d7632918363e9c6c99990725b9a6f687f4c950127d7a16193f35412fff21"
+          "sha256": "055612f2a10bf116af7acdc2e904c3c237d418580247870e25ee112a85e0e816"
         },
         "CGA-5r47-6cpj-4899": {
           "cve": "CVE-2026-88823",
@@ -273,7 +273,7 @@
         },
         "CGA-67vw-gqcp-wqcv": {
           "cve": "CVE-2026-121758",
-          "sha256": "500502c199406236b0b8a21fdbb677ea5c9c6664167ac7ca1ddccecbcda5bf99"
+          "sha256": "d4fc1aef52ddfc5e40839370b7de1e6970a50a5a91cdfdcbf75bf221b538cae5"
         },
         "CGA-68rr-3r45-gjxp": {
           "cve": "CVE-2026-88823",
@@ -289,7 +289,7 @@
         },
         "CGA-7h77-cjfp-gqpf": {
           "cve": "CVE-2026-126765",
-          "sha256": "225b9715be7f82e12b84239cff72d93458eef81724fc2a72a38c1723d7f96823"
+          "sha256": "2eab55a6ad78302cf04900df746dd5fff5263a46f62be4d72897314a44879c62"
         },
         "CGA-7pg9-6w92-x788": {
           "cve": "CVE-2026-35190",
@@ -305,7 +305,7 @@
         },
         "CGA-8gp4-7rj2-c32x": {
           "cve": "CVE-2026-126765",
-          "sha256": "1d1b85ba41a45797178f1281bc2eee3c2807b983f496954579d0e7ed28f47b4e"
+          "sha256": "be5a9c8fac3c831b145d23d7266198874dfd257a3b99d798ae349e4fd2104b1b"
         },
         "CGA-8mxj-f8c7-wf7f": {
           "cve": "CVE-2026-95692",
@@ -321,7 +321,7 @@
         },
         "CGA-969q-vj98-3gq4": {
           "cve": "CVE-2026-121758",
-          "sha256": "ee3ce405418b6c5dd64a1fbea27444779113fca25e139079799bde6f67e7b334"
+          "sha256": "80aeb48ac37f0cda758bde6a48b94ce32bd2522ab3f148e7f1645235edecfc0b"
         },
         "CGA-9m3c-7g25-798x": {
           "cve": "CVE-2026-16052",
@@ -337,7 +337,7 @@
         },
         "CGA-h7qv-xjvc-q6wp": {
           "cve": "CVE-2026-124024",
-          "sha256": "5fedea530c58f38825287a8fc0f5b4fd8cbd7fdb0c312d9baac91c92eb4f8c3b"
+          "sha256": "537bd592bf168fabe2932564441d76e6d980edd208b83737db157e69314f843c"
         },
         "CGA-hxq9-grqp-hj7r": {
           "cve": "CVE-2026-88822",
@@ -377,7 +377,7 @@
         },
         "CGA-r5rm-g5hh-q593": {
           "cve": "CVE-2026-124024",
-          "sha256": "f063bea490ffb8530428e8d8e8fd763d460fb61dcd332f250278192c0c614092"
+          "sha256": "db329256c73eeab8ab8e71c7cee3fa95eb8cc35905c36bf70363082b82be1888"
         },
         "CGA-r7q3-x8v4-9pjg": {
           "cve": "CVE-2026-95692",
@@ -401,7 +401,7 @@
         },
         "CGA-wcq5-7xm5-x7xq": {
           "cve": "CVE-2026-126765",
-          "sha256": "f0b49422dcc47ff6ed234de9880e8f3593984f59ed243f8d5976be57d939eb12"
+          "sha256": "931a0188437e5f29a423f142c1d4f99861dfa02c1e745ed46a492a39ce94f199"
         },
         "CGA-wwj3-j8r3-39m9": {
           "cve": "CVE-2026-95690",
@@ -409,7 +409,7 @@
         },
         "CGA-x2m9-83jm-8764": {
           "cve": "CVE-2026-121758",
-          "sha256": "4931477df4106befb128a3d15acafd70747836b0889cfd40b60c976c7615ca2e"
+          "sha256": "9c985907163d965c8f8160723a4dc36f454b97c4bee015c1580998c77eaf4774"
         },
         "CGA-x5h2-884f-rw67": {
           "cve": "CVE-2026-121481",

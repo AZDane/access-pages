@@ -17,6 +17,21 @@ and review dates are unchanged. CI must still collect fresh publisher and image
 evidence from each final architecture image; this refresh does not claim that
 the installed packages received the newly published fixes.
 
+Publisher follow-up — 2026-12-02 UTC
+
+The PR #130 package rerun after PR #132 merged found nine additional changed
+publisher fingerprints on each architecture. The records for
+CVE-2026-121758, CVE-2026-124024, and CVE-2026-126765 changed only from an
+unfixed component status to fixed and gained a fixed-version event. The
+published fixes are 2.44-r23, 2.44-r30, and 2.44-r26, respectively. A
+field-by-field comparison against the passing PR #132 package evidence found
+no other advisory scope changes. The installed runtime and native inventory
+hashes and all nine unfiltered scanner findings per architecture are unchanged.
+The policy now pins exactly these 18 current fingerprints. Existing bounded
+dispositions and review dates remain unchanged; this update does not claim
+that every installed package received every published fix. Both final images
+must still pass the complete policy and scanner gates.
+
 Owner-approved reassessment — 2026-11-28 UTC
 
 The maintainer approved the original 19 bounded runtime CVE dispositions and three
