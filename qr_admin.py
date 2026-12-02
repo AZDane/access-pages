@@ -229,10 +229,26 @@ def handle_post(handler, path: str, payload: dict, runtime) -> bool:
                     if not runtime.SMTP_TEST_RECEIPT_STORE.recent(config):
                         handler._send_json(409, {"error": "Send a successful SMTP test to the configured administrator address first"})
                         return True
-                admin_url = runtime.qr_admin_panel_url(
-                    payload.get("ha_origin"), payload.get("ha_panel_path"),
-                    handler.headers.get("Origin"),
-                    handler.headers.get("Sec-Fetch-Site"), runtime.QR_APP_SLUG)
+                browser_origin = handler.headers.get("Origin")
+                fetch_site = handler.headers.get("Sec-Fetch-Site")
+                try:
+                    admin_url = runtime.qr_admin_panel_url(
+                        payload.get("ha_origin"), payload.get("ha_panel_path"),
+                        browser_origin, fetch_site, runtime.QR_APP_SLUG)
+                except ValueError:
+                    runtime.audit(
+                        "qr_admin_link_validation_failed",
+                        origin_present=browser_origin is not None,
+                        origin_matches=browser_origin == payload.get("ha_origin"),
+                        fetch_site=fetch_site if fetch_site in {
+                            "same-origin", "same-site", "cross-site", "none"
+                        } else "missing_or_other",
+                        panel_path_matches=payload.get("ha_panel_path") in {
+                            f"/app/{runtime.QR_APP_SLUG}",
+                            f"/hassio/ingress/{runtime.QR_APP_SLUG}",
+                        },
+                    )
+                    raise
                 identifier = store.enable(page_id, now=time.time(), admin_url=admin_url)
             elif action == "disable":
                 store.disable(page_id, now=time.time())
