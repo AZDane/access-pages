@@ -843,7 +843,9 @@ def _prepare_local_guest_permissions() -> None:
     _repair_file(LOCAL_CERT_STATUS, 2109, 2109, 0o644)
     LOCAL_ROUTES_DIR.mkdir(parents=True, exist_ok=True)
     os.chown(LOCAL_ROUTES_DIR, 0, 2110)
-    LOCAL_ROUTES_DIR.chmod(0o750)
+    # The admin publisher needs traversal to its private qr/ child. It cannot
+    # read routes.json (0640, group 2110) or list this parent directory.
+    LOCAL_ROUTES_DIR.chmod(0o751)
     LOCAL_QR_ROUTES_DIR.mkdir(parents=True, exist_ok=True)
     os.chown(LOCAL_QR_ROUTES_DIR, 2100, 2110)
     LOCAL_QR_ROUTES_DIR.chmod(0o2750)

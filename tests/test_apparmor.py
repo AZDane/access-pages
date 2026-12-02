@@ -91,6 +91,15 @@ class AppArmorProfileTests(unittest.TestCase):
             self.profile,
         )
 
+    def test_local_qr_projection_has_narrow_runtime_paths(self):
+        for path in (
+            "/run/access-pages/local/qr/ rw,",
+            "/run/access-pages/local/qr/enabled.json rw,",
+            "/run/access-pages/local/qr/.enabled.json.* rw,",
+        ):
+            self.assertIn(path, self.profile)
+        self.assertNotIn("/run/access-pages/local/{,**}", self.profile)
+
     def test_network_is_limited_to_tcp_and_udp_families(self):
         self.assertIn("network inet stream,", self.profile)
         self.assertIn("network inet6 stream,", self.profile)

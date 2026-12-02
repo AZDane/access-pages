@@ -76,6 +76,9 @@ profile access_pages_minimal flags=(attach_disconnected,mediate_deleted) {
   /run/access-pages/local/ rw,
   /run/access-pages/local/routes.json rw,
   /run/access-pages/local/.routes.json.* rw,
+  /run/access-pages/local/qr/ rw,
+  /run/access-pages/local/qr/enabled.json rw,
+  /run/access-pages/local/qr/.enabled.json.* rw,
 
   # Python, SQLite and the Connector may create bounded temporary files.
   /tmp/{,**} rwk,
