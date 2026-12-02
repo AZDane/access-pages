@@ -7,6 +7,8 @@ import re
 import time
 import unicodedata
 
+from qr_request_store import validate_recipient_email
+
 
 QR_ADMIN_PATH = re.compile(
     r"/api/admin/pages/([a-z0-9][a-z0-9_-]{0,63})/qr-requests(?:/(enable|disable|regenerate|deny|approve|retry-email))?\Z"
@@ -66,7 +68,7 @@ def _approve(handler, runtime, page_id: str, payload: dict) -> None:
             or any(unicodedata.category(char).startswith("C") for char in label)):
         raise runtime.QRRequestError("Enter a guest name")
     label = label.strip()
-    recipient_email = runtime.validate_recipient_email(payload.get("recipient_email"))
+    recipient_email = validate_recipient_email(payload.get("recipient_email"))
     page = runtime.PAGE_STORE.load(page_id)
     identifier = store.active_identifier(page_id)
     row = store.row(request_id)

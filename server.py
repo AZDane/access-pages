@@ -30,7 +30,7 @@ from schedules import ScheduleStore, Scheduler
 from invitations import invitation_grant
 from guest_access import GuestAccessState
 from qr_registry import QRRegistry
-from qr_request_store import QRRequestError, QRRequestStore, validate_recipient_email
+from qr_request_store import QRRequestError, QRRequestStore
 from config import (
     ADMIN_TOKEN,
     SCHEDULE_DB_FILE,

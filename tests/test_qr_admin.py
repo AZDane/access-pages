@@ -15,7 +15,7 @@ from unittest.mock import Mock
 from email_delivery import EmailConfigError, guest_invitation_email_content
 from invitations import invitation_grant
 from qr_admin import _approve, _retry_email, handle_get
-from qr_request_store import QRRequestError, QRRequestStore, validate_recipient_email
+from qr_request_store import QRRequestError, QRRequestStore
 
 os.environ.setdefault("HA_BASE_URL", "http://ha.example")
 os.environ.setdefault("HA_TOKEN", "test-ha-token")
@@ -107,7 +107,6 @@ class QRApprovalTests(unittest.TestCase):
             send_email=send_email,
             secrets=secrets, sqlite3=sqlite3, time=time,
             EmailConfigError=EmailConfigError, QRRequestError=QRRequestError,
-            validate_recipient_email=validate_recipient_email,
             audit=Mock(),
         )
         self.approval = {"request_id": self.request_id, "lifetime": "8h",
