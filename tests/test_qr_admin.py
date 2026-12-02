@@ -52,6 +52,10 @@ class QRApprovalTests(unittest.TestCase):
             "https://ha.example:8123", "/hassio/ingress/d3aed051_access_pages",
             "https://ha.example:8123", "same-origin", "d3aed051_access_pages"),
             "https://ha.example:8123/hassio/ingress/d3aed051_access_pages")
+        self.assertEqual(qr_admin_panel_url(
+            "http://accesspages-qr.duckdns.org", "/app/local_access_pages_qr_trial",
+            "http://accesspages-qr.duckdns.org", None, "local_access_pages_qr_trial"),
+            "http://accesspages-qr.duckdns.org/app/local_access_pages_qr_trial")
         for origin, path, header, site, slug in (
             ("https://attacker.example", "/app/access_pages", "https://ha.example", "same-origin", "access_pages"),
             ("https://attacker.example", "/app/access_pages", "https://attacker.example", "cross-site", "access_pages"),
@@ -59,6 +63,8 @@ class QRApprovalTests(unittest.TestCase):
             ("https://ha.example\r\nHost:evil", "/app/access_pages", "https://ha.example\r\nHost:evil", "same-origin", "access_pages"),
             ("https://ha.example", "/app/access_pages", "https://ha.example", "same-origin", "../bad"),
             ("https://ha.example", "/api/hassio_ingress/token", "https://ha.example", "same-origin", "access_pages"),
+            ("https://ha.example", "/app/access_pages", None, None, "access_pages"),
+            ("https://ha.example", "/app/access_pages", "https://ha.example", "cross-site", "access_pages"),
         ):
             with self.subTest(origin=origin):
                 with self.assertRaises(ValueError):

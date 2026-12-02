@@ -359,7 +359,7 @@ def qr_admin_panel_url(origin: object, panel_path: object,
                        slug: str) -> str:
     """Bind an owner email link to the same-origin HA admin browser."""
     if (not isinstance(origin, str) or origin != header_origin
-            or fetch_site != "same-origin" or len(origin) > 300
+            or fetch_site not in {None, "same-origin"} or len(origin) > 300
             or not re.fullmatch(r"https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(?::[0-9]{1,5})?", origin)
             or not re.fullmatch(r"[a-z0-9_]{1,100}", slug)):
         raise ValueError("Open Access Pages through authenticated Home Assistant Ingress")
