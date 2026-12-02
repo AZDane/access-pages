@@ -28,13 +28,21 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
   slug, avoiding a new Supervisor permission. Confirm `data.slug` on supported
   HAOS versions before relying on it.
 - HA Core's `/api/config` returns `internal_url` and `external_url`; either may
-  be null. These are candidate origins for an administrator email link. Never
+  be null. A null setting does not mean HA has no usable address: HA Core's
+  `get_url` helper can also choose a detected network or Cloud URL. The App
+  cannot assume that the configured fields alone identify the address an
+  administrator can use from their current network. These are candidate
+  origins for an administrator email link. Never
   email a session-bearing `/api/hassio_ingress/...` URL or the internal
   `http://supervisor/core` endpoint. Validate scheme, host, port, credentials,
   and path; prefer a configured HTTPS external URL. A local internal URL is
   usable only where the administrator can reach it. If neither suitable URL is
-  available, email notification needs an explicit owner-supplied HA URL or must
-  be unavailable while mobile notification remains an option.
+  available, investigate a narrow existing-permission path to HA's resolved
+  URL or capture and verify the origin used by the authenticated administrator.
+  If neither yields a suitable URL, offer an explicit owner-supplied HA URL or
+  make email notification unavailable while mobile notification remains an
+  option. Never derive an emailed URL from a visitor-supplied Host header or
+  assume an HA IP is stable, remotely reachable, or the correct proxy origin.
 - HA's frontend handles `/app/<installed-slug>` by creating an authenticated
   Ingress session. The App's Ingress root maps to `/admin`. A deep link should
   open the admin shell and its pending-request inbox; it should grant nothing.
@@ -71,7 +79,7 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
 
 ## Proposed request lifecycle
 
-1. Store only a random QR identifier/generation and a 30-minute pending
+1. Store only a random QR identifier/generation and a 24-hour pending
    request containing validated name and email. The public form uses generic
    text and returns the same response for valid submissions and duplicates.
    It never reveals the page, Areas, resources, or actions. Syntax validation
@@ -83,6 +91,9 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
    of future delivery. If the chosen channel fails, keep the request in the
    inbox and surface an administrator-visible failure.
 3. Bound pending requests to 10 per QR generation and a separate global cap.
+   Reassess the per-QR cap against the longer pending lifetime: a full inbox
+   must not let a few bogus requests silently block legitimate visitors for a
+   day. Administrators need a safe way to dismiss requests and free capacity.
    Apply per-source, per-QR, and global rate limits before notification. Dedup
    the same normalized email within a QR generation while pending; suppress
    repeated notifications. Use a conservative message count budget even when
@@ -109,16 +120,25 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
    taken effect. A stable Message-ID reduces duplicate inbox messages if SMTP
    accepted just before a crash; it cannot guarantee exactly-once email.
    Once SMTP accepts, show “accepted by email server; inbox delivery unknown.”
-7. Remove the saved bootstrap link after accepted delivery if later resend is
-   not offered. Retain the request-to-grant association until grant end and
-   relevant audit retention; purge other personal request data promptly.
+   An administrator may deliberately resend to the same guest email address
+   after reviewing it again if the guest deleted the email, using the same
+   active renewable grant and saved link. This is a new email attempt with a
+   new Message-ID;
+   retrying an uncertain attempt reuses that attempt's Message-ID. Resending
+   cannot restore an expired, revoked, or already consumed single-use grant.
+7. Retain the saved bootstrap link only while the active grant remains eligible
+   for deliberate resend, then remove it on expiry/revocation or the existing
+   “Finished Sharing” action. An administrator who removed the saved link
+   cannot resend that same invitation. Retain the request-to-grant association
+   until grant end and relevant audit retention; purge other personal request
+   data promptly.
    Purged IDs always fail closed. Pending requests survive normal restart with
    their original expiry and no automatic repeat notification.
 
 ## Recovery and security checks exercised here
 
 The `journal.py` prototype uses SQLite `BEGIN IMMEDIATE` to make reservation
-atomic. Tests cover a ten-pending cap and 30-minute expiry, concurrent claims,
+atomic. Tests cover a ten-pending cap and 24-hour expiry, concurrent claims,
 crashes before and after the existing `PageStore` grant write, QR generation
 invalidation, Local Only mode change, same-grant email retry, and grant
 revocation. No network listener or production store reads this prototype.
@@ -202,14 +222,21 @@ respective live or production integration checks.
 
 - Tap a test notification on current iOS and Android Companion Apps, including
   both legacy `notify.mobile_app_*` services and modern notify entities.
-- Test administrator email links with external and internal HA URLs, and the
-  missing-URL case. Decide whether an owner-supplied admin URL is worth a new
-  setting; recommended initial behavior is to omit email notification when
-  HA provides no usable URL and require a configured mobile target instead.
-- Decide whether “accepted by SMTP” is final or whether admin resend after
-  acceptance is needed. Recommend retry only failed/uncertain attempts, and
-  use the existing manual copy/share controls as a last-resort owner action
-  only while a live saved link remains. Do not relax the SMTP prerequisite.
+- Test administrator email links with external, internal, detected network,
+  and Cloud HA URLs, and the genuinely missing-URL case. Determine whether an
+  existing-permission HA URL lookup or administrator-verified browser origin
+  avoids a new setting. If no suitable URL exists, require a configured mobile
+  target or an explicit owner-supplied URL for administrator email links.
+- Support explicit admin resend after SMTP acceptance for an active renewable
+  grant while its link remains saved; this addresses deleted invitations.
+  Distinguish a deliberate resend from crash recovery so the former gets a
+  new Message-ID and the latter retains its Message-ID. Confirm recipient,
+  rate limit resends, and report SMTP acceptance without promising delivery.
+  Do not relax the SMTP prerequisite.
+- Use 24 hours as the revised initial pending lifetime. Approval starts a new
+  grant with its own duration; the visitor need not remain on the form. Check
+  whether the preliminary ten-pending cap creates an unacceptable denial of
+  service over a day and add admin dismissal before production enablement.
 - Confirm the request journal's global cap, per-source rates, short retention
   periods, and audit fields during security review. The prototype implements
   only the per-QR pending cap; no public input or rate limiter exists here.
@@ -219,5 +246,6 @@ respective live or production integration checks.
 - [HA App Ingress guidance](https://contributors.home-assistant.io/apps/guides/presentation/)
 - [HA Core `/api/config` implementation](https://github.com/home-assistant/core/blob/dev/homeassistant/components/api/__init__.py)
 - [HA Core URL configuration](https://github.com/home-assistant/core/blob/dev/homeassistant/core_config.py)
+- [HA instance URL selection](https://contributors.home-assistant.io/core/integrations/instance-url/)
 - [HA App panel implementation](https://github.com/home-assistant/frontend/blob/dev/src/panels/app/ha-panel-app.ts)
 - [Companion notification tap URL guidance](https://companion.home-assistant.io/docs/notifications/notifications-basic/)

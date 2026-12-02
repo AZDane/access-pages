@@ -14,7 +14,8 @@ class RequestJournal:
                 id TEXT PRIMARY KEY, page_id TEXT NOT NULL, generation TEXT NOT NULL,
                 expires_at REAL NOT NULL, status TEXT NOT NULL,
                 grant_id TEXT UNIQUE, duration_seconds INTEGER,
-                delivery TEXT NOT NULL DEFAULT 'none')""")
+                delivery TEXT NOT NULL DEFAULT 'none',
+                delivery_attempt INTEGER NOT NULL DEFAULT 0)""")
 
     @contextmanager
     def transaction(self):
@@ -39,7 +40,7 @@ class RequestJournal:
             if count >= 10:
                 raise ValueError("Pending limit reached")
             db.execute("""INSERT INTO requests (id, page_id, generation, expires_at, status)
-                VALUES (?, ?, ?, ?, 'pending')""", (request_id, page_id, generation, now + 1800))
+                VALUES (?, ?, ?, ?, 'pending')""", (request_id, page_id, generation, now + 86400))
 
     def reserve(self, request_id, page_id, generation, now, duration_seconds):
         if not 60 <= duration_seconds <= 30 * 86400:
@@ -87,10 +88,12 @@ class RequestJournal:
         with self.transaction() as db:
             row = db.execute("SELECT * FROM requests WHERE id=?", (request_id,)).fetchone()
             if (row is None or row["status"] != "approved" or not grant_active
-                    or not link_available or row["delivery"] not in {"none", "uncertain"}):
+                    or not link_available or row["delivery"] not in {"none", "uncertain", "accepted"}):
                 raise ValueError("Invitation cannot be sent")
-            db.execute("UPDATE requests SET delivery='sending' WHERE id=?", (request_id,))
-            return row["grant_id"], f'<{request_id}@access-pages.invalid>'
+            attempt = row["delivery_attempt"] + (row["delivery"] != "uncertain")
+            db.execute("UPDATE requests SET delivery='sending', delivery_attempt=? WHERE id=?",
+                (attempt, request_id))
+            return row["grant_id"], f'<{request_id}.{attempt}@access-pages.invalid>'
 
     def recover_delivery_after_restart(self, request_id):
         with self.transaction() as db:

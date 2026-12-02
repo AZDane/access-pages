@@ -32,7 +32,9 @@ class JournalSpikeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.journal.submit_for_test("overflow", "guest", "qr-1", self.now)
         self.assertEqual(self.journal.reconcile("request-0", grant_exists=False,
-            grant_active=False, now=self.now + 1800), "expired")
+            grant_active=False, now=self.now + 86399), "pending")
+        self.assertEqual(self.journal.reconcile("request-0", grant_exists=False,
+            grant_active=False, now=self.now + 86400), "expired")
         self.assertEqual(self.journal.reconcile("request-1", grant_exists=False,
             grant_active=False, now=self.now, generation_current=False), "invalidated")
         with self.assertRaises(ValueError):
@@ -89,8 +91,14 @@ class JournalSpikeTests(unittest.TestCase):
         self.assertEqual(restarted.start_delivery("request-1", grant_active=True,
             link_available=True), first)
         restarted.accepted_by_smtp("request-1")
-        with self.assertRaises(ValueError):
-            restarted.start_delivery("request-1", grant_active=True, link_available=True)
+        # A deliberate resend after SMTP acceptance is a new message for the
+        # same renewable grant. An uncertain crash retry keeps its Message-ID.
+        resend = restarted.start_delivery("request-1", grant_active=True,
+            link_available=True)
+        self.assertEqual(resend[0], grant_id)
+        self.assertNotEqual(resend[1], first[1])
+        restarted.accepted_by_smtp("request-1")
+        self.assertEqual(len(self.pages.load("guest")["access_grants"]), 1)
 
         self.pages.remove_access_grant("guest", grant_id)
         self.assertEqual(restarted.reconcile("request-1", grant_exists=False,
