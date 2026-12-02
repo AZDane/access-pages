@@ -24,7 +24,6 @@ class EmailConfigError(ValueError):
     permanent = False
 
 
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 MOBILE_NOTIFY_TARGET_RE = re.compile(r"^notify\.mobile_app_[a-z0-9_]+$")
 
 
@@ -295,7 +294,18 @@ class VerificationRecipientStore:
 
 def validate_email(value: object, field: str = "Email address") -> str:
     email = str(value or "").strip()
-    if len(email) > 254 or not EMAIL_RE.fullmatch(email):
+    local, separator, domain = email.partition("@")
+    domain_start, dot, domain_end = domain.partition(".")
+    if (
+        len(email) > 254
+        or not local
+        or not separator
+        or not domain_start
+        or not dot
+        or not domain_end
+        or "@" in domain
+        or any(character.isspace() for character in email)
+    ):
         raise EmailConfigError(f"{field} is invalid")
     return email
 

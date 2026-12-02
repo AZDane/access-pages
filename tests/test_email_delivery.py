@@ -24,6 +24,19 @@ from email_delivery import (
 
 
 class EmailDeliveryTests(unittest.TestCase):
+    def test_email_validation_rejects_ambiguous_and_oversized_addresses(self):
+        self.assertEqual(validate_email(" guest@example.test "), "guest@example.test")
+        for value in (
+            "guest@@example.test",
+            "guest@example",
+            "guest@.test",
+            "guest@example.",
+            "guest @example.test",
+            "!@!." * 1000,
+        ):
+            with self.subTest(value=value[:40]), self.assertRaises(EmailConfigError):
+                validate_email(value)
+
     def payload(self, **overrides):
         value = {
             "host": "smtp.example.test",
