@@ -340,6 +340,7 @@ test('App-wide QR setting off explains setup and hides page QR controls', async 
   const app = page.frameLocator('iframe[title="Access Pages"]');
   await app.locator('.page-card').filter({hasText: 'Page A'}).getByRole('button', {name: 'Guests', exact: true}).click();
   await expect(app.locator('#qr-app-setup')).toBeVisible();
+  await expect(app.locator('#qr-app-setup')).toContainText('qr_guest_requests_enabled');
   await expect(app.locator('#qr-enable')).toBeHidden();
   await expect(app.locator('#qr-pending-list')).toBeHidden();
 });

@@ -74,6 +74,14 @@ dispositions are unchanged. Security run `46827804408` subsequently collected
 and validated fresh amd64 and arm64 evidence from the exact candidate images;
 the required checks, including container image validation, passed.
 
+The later owner-review and App-wide opt-in changes require a new exact-image
+review. Run `46935888590` retained both architecture images' observations;
+their native inventories and non-application runtime fields match the prior
+passing PR #131 evidence. The only runtime changes are in five reviewed Python
+application files. The policy pins the newly calculated runtime hashes after
+the final lint correction, and the next CI image run must validate them before
+the PR can be considered ready.
+
 ## Private Demo validation
 
 The trial App is installed separately on the disposable HAOS Demo VM. Its

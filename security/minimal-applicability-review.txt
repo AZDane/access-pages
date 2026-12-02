@@ -567,3 +567,28 @@ and arm64 hashes matched the current CI collector output. Both native inventory
 hashes match the previous passing run. The controls and runtime hashes in the
 policy were updated, without changing review dates or dispositions. Fresh
 exact-image evidence and publisher checks remain required in CI.
+
+Owner-review and App opt-in refresh — 2026-12-02 UTC
+
+The candidate PR #131 image evidence from run 46935888590 was compared with
+the last passing PR #131 evidence from run 46832916702 on both architectures.
+Only the application section of runtime.json changed. Source hashes changed
+for qr_admin.py, qr_request_store.py, server.py, app_runner.py and
+local_listener.py; imported/called-symbol observations changed only within
+those application files. The changes add an App-wide default-off QR admission
+gate, persist the administrator-selected invitation recipient with the stable
+grant reservation, and add an owner notification navigation hint. The listener
+does not receive a QR token while the App option is off. No new native module,
+external package or security permission is introduced. Both native.json files
+are byte-for-byte unchanged; the unfiltered scanner still reports nine
+findings per architecture. All 43 remaining publisher advisory fingerprints
+per architecture match the current policy after main retired the 18 fixed
+glibc IDs. The exact AppArmor, Dockerfile and probe control hashes also match.
+
+Run 46935888590 failed at the expected runtime hash pin because these five
+reviewed source files changed. Its observed runtime data were updated for the
+final qr_admin.py and server.py lint correction using the same AST source
+collector logic; the method was verified to reproduce the prior image's files,
+imports and calls exactly before calculating the new hashes. The policy now
+pins these candidate runtime hashes. CI must collect fresh image evidence from
+the final commit and match both hashes before this assessment is accepted.
