@@ -3105,6 +3105,10 @@ loadApplication();
 previewLink.addEventListener("click", (event) => {
   event.preventDefault();
   if (!currentPage?.id || !editingExisting) return;
+  if (editorHasChanges()) {
+    setStatus("Save page, then preview your changes.", "warning");
+    return;
+  }
   openAdminPreview(currentPage.id).catch((error) => {
     setStatus(`Error: ${error.message}`, "error");
   });

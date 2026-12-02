@@ -1,5 +1,48 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+Publisher record refresh — 2026-12-02 UTC
+
+PR #123, PR #130, and PR #132 package runs collected the same complete
+publisher records as the passing PR #131 package run on both architectures.
+Compared with the last passing main package evidence (run 46737760080), 39 of
+the 52 then-reviewed publisher fingerprints changed because fixed-version
+events and matching
+component statuses were added. Nine other raw records changed modification
+timestamps only. The affected package identities, scanner targets, installed
+versions, severities, and nine unfiltered findings per architecture remain the
+same. The QR review at PR #131 also checked these exact current records. This
+policy refresh pins only those 39 current fingerprints on each architecture.
+The image runtime and native inventory hashes, source controls, dispositions,
+and review dates are unchanged. CI must still collect fresh publisher and image
+evidence from each final architecture image; this refresh does not claim that
+the installed packages received the newly published fixes.
+
+Publisher follow-up — 2026-12-02 UTC
+
+The PR #130 package rerun after PR #132 merged found nine additional changed
+publisher records on each architecture. The records for CVE-2026-121758,
+CVE-2026-124024, and CVE-2026-126765 changed only from an unfixed component
+status to fixed and gained fixed-version events at 2.44-r23, 2.44-r30, and
+2.44-r26, respectively. A field-by-field comparison against the passing PR
+#132 package evidence found no other advisory scope changes. The exact native
+image inventories contain official glibc-2.44, glibc-2.44-locale-posix, and
+ld-linux-2.44 packages at 2.44-r30 on both architectures, meeting each
+published fix version. The installed runtime and native inventory hashes and
+all nine unfiltered scanner findings per architecture are unchanged.
+
+Fresh matching OSV queries no longer return the nine now-fixed glibc records
+per architecture. The watch gate correctly rejected their disappearance until
+this review. Retire only those 18 IDs from the watch and applicability policy
+and the three corresponding bounded dispositions. The remaining 43
+applicability IDs and the separate IMAP backport ID stay watched on each
+architecture; all unreviewed or unexplained disappearances still fail closed.
+The three decisions are retired because the exact installed vendor packages
+meet the official fixed versions, not because the old application-path
+exclusions were relaxed. This conclusion supersedes the three glibc
+application-path assessments from November 28 below. The review expiry
+remains February 26, 2027 00:00 UTC. Both final images must still pass the
+complete policy and scanner gates.
+
 Owner-approved reassessment — 2026-11-28 UTC
 
 The maintainer approved the original 19 bounded runtime CVE dispositions and three
