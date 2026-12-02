@@ -1360,6 +1360,8 @@ input:disabled {
 
 .grant-heading { margin-bottom: 12px; }
 
+#qr-requests-panel .grant-heading { margin-top: 20px; }
+
 .grant-heading span {
   min-width: 28px;
   padding: 4px 8px;
