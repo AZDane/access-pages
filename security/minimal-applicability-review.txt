@@ -592,3 +592,12 @@ collector logic; the method was verified to reproduce the prior image's files,
 imports and calls exactly before calculating the new hashes. The policy now
 pins these candidate runtime hashes. CI must collect fresh image evidence from
 the final commit and match both hashes before this assessment is accepted.
+
+The subsequent owner-review retry guard changes only qr_admin.py: an already
+created grant now rejects a second approval whose confirmed recipient, duration,
+or guest label differs. This prevents a lost response from appearing to accept
+new details while silently reusing the older grant. The exact runtime.json from
+the passing 535d92e image artifacts was updated for this one source file using
+the same verified AST collector logic. Native inventories and all publisher
+observations are unchanged. Both architecture policy hashes were advanced;
+fresh candidate-image CI must match them before merge.

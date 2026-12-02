@@ -123,6 +123,17 @@ class QRApprovalTests(unittest.TestCase):
         self.assertEqual(len(self.sent), 1)
         self.assertEqual(self.pages.page["access_grants"][0]["id"], first["id"])
 
+    def test_repeat_approval_with_changed_details_reports_existing_grant(self):
+        _approve(self.handler, self.runtime, "demo", self.approval)
+        for field, changed in (("recipient_email", "other@example.test"),
+                               ("lifetime", "6h"), ("label", "Another guest")):
+            with self.subTest(field=field):
+                payload = {**self.approval, field: changed}
+                with self.assertRaisesRegex(QRRequestError, "already created a guest"):
+                    _approve(self.handler, self.runtime, "demo", payload)
+        self.assertEqual(self.pages.replace_count, 1)
+        self.assertEqual(len(self.sent), 1)
+
     def test_crash_after_grant_write_recovers_same_grant_without_autosend(self):
         self.pages.crash_after_replace = True
         with self.assertRaises(SystemExit):

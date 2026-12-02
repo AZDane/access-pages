@@ -76,6 +76,11 @@ def _approve(handler, runtime, page_id: str, payload: dict) -> None:
         raise runtime.QRRequestError("Request is no longer approvable")
     existing = _grant(page, row["grant_id"])
     if existing:
+        if (row["recipient_email"] != recipient_email
+                or row["duration_seconds"] != int(duration.total_seconds())
+                or existing.get("label") != label):
+            raise runtime.QRRequestError(
+                "This request already created a guest with different details; review the saved guest")
         status = store.reconcile(request_id, grant_exists=True,
                                  grant_active=runtime.parse_time(existing["expires_at"]) > runtime.utc_now(),
                                  current_identifier=identifier, local_mode=True,
