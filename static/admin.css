@@ -1362,6 +1362,18 @@ input:disabled {
 
 #qr-requests-panel .grant-heading { margin-top: 20px; }
 
+.qr-setup {
+  max-width: 760px;
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-low, rgba(5, 17, 34, .72));
+}
+
+.qr-setup h3 { margin: 0 0 8px; }
+.qr-setup p { margin: 0 0 16px; color: var(--muted); }
+
 .grant-heading span {
   min-width: 28px;
   padding: 4px 8px;

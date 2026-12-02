@@ -2741,18 +2741,27 @@ async function loadQrRequests() {
     const data = await responseJson(response, "Could not load guest requests");
     if (!response.ok) throw new Error(data.error || "Could not load guest requests");
     const enabled = Boolean(data.enabled);
-    document.getElementById("qr-enable").classList.toggle("hidden", enabled);
+    const pending = data.pending || [];
+    const deliveryIssues = data.delivery_issues || [];
+    document.getElementById("qr-local-setup").classList.toggle("hidden", Boolean(data.local_ready));
+    document.getElementById("qr-email-setup").classList.toggle("hidden",
+      data.smtp_ready && (enabled || !data.local_ready || data.enablement_ready));
+    document.getElementById("qr-enable").classList.toggle("hidden", enabled || !data.enablement_ready);
     document.getElementById("qr-disable").classList.toggle("hidden", !enabled);
     document.getElementById("qr-regenerate").classList.toggle("hidden", !enabled);
     document.getElementById("qr-enable").disabled = !data.enablement_ready;
+    document.getElementById("qr-refresh").classList.toggle("hidden", !enabled && !pending.length && !deliveryIssues.length);
+    document.getElementById("qr-pending-heading").classList.toggle("hidden", !enabled && !pending.length);
+    qrPendingList.classList.toggle("hidden", !enabled && !pending.length);
+    document.getElementById("qr-delivery-heading").classList.toggle("hidden", !deliveryIssues.length);
+    qrDeliveryList.classList.toggle("hidden", !deliveryIssues.length);
     qrStatus.textContent = enabled && !data.qr_url
       ? "Local Only HTTPS configuration is unavailable. Review its settings before using this QR code."
-      : !data.local_ready
-      ? "Configure Local Only HTTPS before enabling QR requests."
-      : !data.smtp_ready || (!enabled && !data.enablement_ready)
-      ? "Configure SMTP and send a successful test to the administrator email before using QR requests. Existing requests remain visible."
-      : enabled ? "Requests are enabled. Each guest still requires your explicit approval."
-        : "Requests are off. No visitor can use a QR code for this page.";
+      : enabled && !data.smtp_ready
+      ? "Requests are on, but email settings need attention. Notifications and invitations may fail."
+      : enabled ? "Requests are on. Every new guest still needs your approval."
+        : data.enablement_ready ? "Ready to enable. Visitors cannot request access until you turn this on."
+          : "Requests are off.";
     const details = document.getElementById("qr-code-details");
     details.classList.toggle("hidden", !enabled || !data.qr_url);
     if (enabled && data.qr_url) {
@@ -2763,7 +2772,6 @@ async function loadQrRequests() {
       caption.textContent = "Request access · approval required";
       figure.append(caption);
     }
-    const pending = data.pending || [];
     document.getElementById("qr-pending-count").textContent = String(pending.length);
     qrPendingList.replaceChildren();
     for (const request of pending) {
@@ -2789,7 +2797,7 @@ async function loadQrRequests() {
     }
     if (!pending.length) qrPendingList.textContent = "No pending requests.";
     qrDeliveryList.replaceChildren();
-    for (const issue of data.delivery_issues || []) {
+    for (const issue of deliveryIssues) {
       const card = document.createElement("article"); card.className = "grant-card";
       const detail = document.createElement("p");
       detail.textContent = `${issue.visitor_name} · ${issue.visitor_email} · ${issue.delivery} invitation`;
@@ -2807,7 +2815,7 @@ async function loadQrRequests() {
       });
       card.append(detail, retry); qrDeliveryList.append(card);
     }
-    if (!(data.delivery_issues || []).length) qrDeliveryList.textContent = "No delivery issues.";
+    if (!deliveryIssues.length) qrDeliveryList.textContent = "No delivery issues.";
   } catch (error) {
     qrStatus.textContent = `QR request status unavailable: ${error.message}`;
   }
@@ -3157,6 +3165,17 @@ editorUsersBottomButton.addEventListener("click", () => {
 });
 addUserButton.addEventListener("click", openGuestChoice);
 document.getElementById("qr-refresh").addEventListener("click", loadQrRequests);
+document.getElementById("qr-open-local-setup").addEventListener("click", () => {
+  showDashboard();
+  const settings = document.getElementById("local-guest-settings");
+  settings.open = true;
+  const summary = settings.querySelector("summary");
+  summary.focus();
+  settings.scrollIntoView({block: "start", behavior: "smooth"});
+});
+document.getElementById("qr-open-email-setup").addEventListener("click", () => {
+  openEmailSettings().catch((error) => setStatus(`Error: ${error.message}`, "error"));
+});
 document.getElementById("qr-download").addEventListener("click", () => {
   const svg = document.querySelector("#qr-code-image svg");
   if (!svg) return;

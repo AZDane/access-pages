@@ -240,8 +240,8 @@ test('owner sees that wall QR only requests access and reviews a prefilled guest
   const app = page.frameLocator('iframe[title="Access Pages"]');
   await app.locator('.page-card').filter({hasText: 'Page A'}).getByRole('button', {name: 'Guests', exact: true}).click();
   const panel = app.locator('#qr-requests-panel');
-  await expect(panel.getByRole('heading', {name: 'Wall QR code for requesting access'})).toBeVisible();
-  await expect(panel).toContainText('Scanning never opens controls');
+  await expect(panel.getByRole('heading', {name: 'Guest request QR code'})).toBeVisible();
+  await expect(panel).toContainText('The code never opens controls');
   await expect(panel.getByRole('img', {name: 'QR code to request guest access'})).toBeVisible();
   const downloadPromise = page.waitForEvent('download');
   await panel.getByRole('button', {name: 'Download request QR image'}).click();
@@ -269,6 +269,11 @@ test('owner cannot enable wall QR before Local Only HTTPS is configured', async 
   const app = page.frameLocator('iframe[title="Access Pages"]');
   await app.locator('.page-card').filter({hasText: 'Page A'}).getByRole('button', {name: 'Guests', exact: true}).click();
   const panel = app.locator('#qr-requests-panel');
-  await expect(panel.getByRole('button', {name: 'Enable request QR code'})).toBeDisabled();
-  await expect(panel).toContainText('Configure Local Only HTTPS before enabling QR requests.');
+  await expect(panel.getByRole('heading', {name: 'Set up the guest HTTPS address'})).toBeVisible();
+  await expect(panel.getByRole('button', {name: 'Enable request QR code'})).toBeHidden();
+  await expect(panel.getByRole('heading', {name: 'Pending requests'})).toBeHidden();
+  await expect(panel.getByRole('heading', {name: 'Invitation delivery needs attention'})).toBeHidden();
+  await panel.getByRole('button', {name: 'Open Local Only HTTPS setup'}).click();
+  await expect(app.locator('#guest-access-panel')).toBeVisible();
+  await expect(app.locator('#local-guest-settings')).toHaveAttribute('open', '');
 });

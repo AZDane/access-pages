@@ -241,8 +241,18 @@
 
       <section id="qr-requests-panel" class="panel hidden" aria-labelledby="qr-requests-title">
         <p class="eyebrow">Local Only · guest requests</p>
-        <h2 id="qr-requests-title">Wall QR code for requesting access</h2>
-        <p>Visitors scan this permanent code to ask for access. Scanning never opens controls. Review each request, choose a duration, and explicitly create a new guest. Access Pages emails that guest a separate private invitation.</p>
+        <h2 id="qr-requests-title">Guest request QR code</h2>
+        <p>Visitors can scan a wall QR code to ask for access. The code never opens controls. You review each request, create a guest, and email that guest a separate private link.</p>
+        <div id="qr-local-setup" class="qr-setup hidden">
+          <h3>Set up the guest HTTPS address</h3>
+          <p>Local Only mode is selected, but it needs a separate private HTTPS address before visitors can use a QR code.</p>
+          <button id="qr-open-local-setup" class="secondary" type="button">Open Local Only HTTPS setup</button>
+        </div>
+        <div id="qr-email-setup" class="qr-setup hidden">
+          <h3>Test invitation email</h3>
+          <p>Configure SMTP and send a successful test to the administrator email so request notifications and guest invitations can be delivered.</p>
+          <button id="qr-open-email-setup" class="secondary" type="button">Open email settings</button>
+        </div>
         <p id="qr-requests-status" class="status" role="status" aria-live="polite"></p>
         <div class="editor-actions">
           <button id="qr-enable" class="primary" type="button">Enable request QR code</button>
@@ -256,9 +266,9 @@
           <label>Request URL <input id="qr-request-url" class="copy-value" readonly></label>
           <button id="qr-download" class="secondary" type="button">Download request QR image</button>
         </div>
-        <div class="grant-heading"><h3>Pending requests</h3><span id="qr-pending-count">0</span></div>
+        <div id="qr-pending-heading" class="grant-heading"><h3>Pending requests</h3><span id="qr-pending-count">0</span></div>
         <div id="qr-pending-list" class="grant-list"></div>
-        <div class="grant-heading"><h3>Invitation delivery needs attention</h3></div>
+        <div id="qr-delivery-heading" class="grant-heading"><h3>Invitation delivery needs attention</h3></div>
         <div id="qr-delivery-list" class="grant-list"></div>
       </section>
 
