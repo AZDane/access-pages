@@ -79,13 +79,34 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
 
 ## Proposed request lifecycle
 
-The App already offers an approved guest's access-link QR labeled “Access
-Pages qURL” in the sharing panel. The permanent QR must be presented as a
-different object: **Request Access QR**, located in Local Only page settings,
-with a visible explanation that scanning submits a request and never grants
-access. Do not place it in the existing invitation-sharing panel or label both
-as generic “QR code” controls. “Temporary access” alone is too vague. A
-printable card should say, for example:
+The App currently offers an approved guest's access-link QR labeled “Access
+Pages qURL” in the sharing panel. That label does not explain what access it
+provides. The permanent request QR must have its own **Guest access requests**
+section in Local Only page settings, outside the invitation-sharing panel.
+Label it **Reusable request QR** and lead with this owner-facing explanation:
+
+> Put this QR where visitors can scan it to ask for access to this page. A scan
+> does not give anyone control. Each request appears in your pending requests;
+> you review it, choose how long access lasts, and create a guest. The guest
+> receives a separate, time-limited access link by email after you approve.
+> This QR stays available for future requests until you disable or regenerate it.
+
+The owner UI must identify the two QR types where they appear:
+
+| Owner sees | Purpose | Where to use it |
+| --- | --- | --- |
+| **Reusable request QR** | Opens a request form; each new grant requires owner approval. | Post for visitors to scan. |
+| **Guest access link QR** | Opens one approved guest's access link; its access is limited by that grant. | Share only with that guest. |
+
+In the production UI, replace the existing generic “Show QR codes” and
+“Access Pages qURL” labels with **Show guest access link QR** and **Guest access
+link QR**. The request QR section should show whether requests are enabled,
+link to the pending-request inbox, and offer printing, regeneration, and
+disable controls. Explain there that disabling or regenerating the QR stops old
+request links and clears their pending requests, while existing approved guests
+retain access until their own expiry or revocation. Preview the printable sign
+before enabling or printing. “Temporary access” alone is too vague. The sign
+should say, for example:
 
 > **Want to use the smart-home controls here?**
 >
@@ -97,8 +118,8 @@ reviews the request before any invitation is sent. Its receipt should say
 “Request received. If the owner approves, an access link will be emailed to
 you.” These are generic descriptions of the workflow; neither the form nor
 receipt may disclose the page name, entities, Areas, or specific available
-actions. The admin UI should preview the printable wording before enabling or
-printing the QR.
+actions. The admin preview should make clear that the printed QR opens the
+request form, not an approved guest link.
 
 1. Store only a random QR identifier/generation and a 24-hour pending
    request containing validated name and email. The public form uses generic
@@ -286,11 +307,14 @@ is enabled in the App.
 - Confirm the request journal's global cap, per-source rates, short retention
   periods, and audit fields during security review. The prototype implements
   only the per-QR pending cap; no public input or rate limiter exists here.
-- Verify with a novice reviewer that the permanent Request Access QR is not
-  mistaken for an approved guest's access-link QR. The printed card, admin
-  settings, request form, and receipt must identify smart-home guest controls
-  as the purpose and state when owner approval and email delivery occur; none
-  may promise immediate access or reveal a specific authorized resource.
+- Verify with a novice owner that they can identify which QR can be posted,
+  explain that scanning it does not grant control, locate the pending-request
+  inbox, and describe how approval, duration, and invitation email work. They
+  should recognize that disabling or regenerating the request QR leaves
+  previously approved guests active, and that an approved guest's access-link
+  QR must be shared only with that guest. The printed card, admin settings,
+  request form, and receipt must state when approval and email delivery occur;
+  none may promise immediate access or reveal a specific authorized resource.
 
 ## Upstream sources
 
