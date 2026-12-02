@@ -2,19 +2,20 @@ Hardened runtime applicability review — 2026-11-19 UTC
 
 Publisher record refresh — 2026-12-02 UTC
 
-The PR #130 package runs collected the same complete publisher records as the
-passing PR #131 package run on both architectures. Compared with the last
-passing main package evidence (run 46737760080), 39 of the 52 reviewed
+PR #123, PR #130, and PR #132 package runs collected the same complete
+publisher records as the passing PR #131 package run on both architectures.
+Compared with the last passing main package evidence (run 46737760080), 39 of
+the 52 reviewed
 publisher fingerprints changed because fixed-version events and matching
 component statuses were added. Nine other raw records changed modification
 timestamps only. The affected package identities, scanner targets, installed
-versions, severities, and nine unfiltered findings per architecture remain
-the same. This policy refresh pins only those 39 current fingerprints on each
-architecture. Runtime and native inventory hashes match the existing policy;
-source controls, dispositions, and review dates are unchanged. CI must still
-collect fresh publisher and image evidence from each final architecture image.
-This refresh does not claim that installed packages received the newly
-published fixes.
+versions, severities, and nine unfiltered findings per architecture remain the
+same. The QR review at PR #131 also checked these exact current records. This
+policy refresh pins only those 39 current fingerprints on each architecture.
+The image runtime and native inventory hashes, source controls, dispositions,
+and review dates are unchanged. CI must still collect fresh publisher and image
+evidence from each final architecture image; this refresh does not claim that
+the installed packages received the newly published fixes.
 
 Owner-approved reassessment — 2026-11-28 UTC
 

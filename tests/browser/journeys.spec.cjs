@@ -104,6 +104,38 @@ test('compact cards work with Areas on desktop and reduce mobile scrolling', asy
   await expect.poll(async () => (await (await request.get('/__calls')).json()).length).toBe(count + 1);
 });
 
+test('preview requires saved settings and a lone compact card stays narrow', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.getByRole('button', {name: '+ New page', exact: true}).click();
+  await app.getByLabel('Page name', {exact: true}).fill('One compact light');
+  await app.locator('#open-picker').click();
+  await app.locator('#picker-search').fill('Garden light');
+  await app.getByRole('checkbox', {name: /Garden light/}).check();
+  await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+
+  await app.locator('#compact-cards').check();
+  await app.locator('#preview').click();
+  await expect(app.locator('#status')).toHaveText('Save page, then preview your changes.');
+  await expect(app.locator('#status')).toHaveAttribute('role', 'status');
+  await expect(app.locator('#compact-cards')).toBeVisible();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('#preview').click();
+  await expect(app.locator('#resources')).toHaveClass(/compact-cards/);
+  const card = await app.locator('.resource-card').boundingBox();
+  expect(card).not.toBeNull();
+  expect(card.width).toBeLessThan(500);
+
+  await page.setViewportSize({width: 390, height: 844});
+  const mobileCard = await app.locator('.resource-card').boundingBox();
+  expect(mobileCard.width).toBeGreaterThan(280);
+  expect(await app.locator('.resource-card').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
 test('optional Home Assistant appearance keeps guest controls legible in both color modes', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(invitation);
