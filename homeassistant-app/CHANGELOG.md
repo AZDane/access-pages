@@ -1,26 +1,46 @@
 # Changelog
 
-## 0.1.169 — Scheduled invitations for local-only HTTPS
+## 0.1.170
+
+**Guest page options and media controls**
+
+- Add optional grouping of guest controls by Home Assistant Area and an optional compact card layout. Compact cards stay in place when a live control appears and a single compact card stays narrow on desktop. Preview prompts you to save changed page settings first. Existing page layouts remain unchanged unless selected.
+- Add an optional Home Assistant-inspired appearance that follows the guest device's light or dark preference. Midnight remains the default theme.
+- Add individually approved media player power and Mute/Unmute controls when the device reports support. Existing media title, artist, and source visibility for approved media players is unchanged.
+- Clarify that local-only HTTPS is supported for private-network guests, while LayerV is the supported path for remote guests. Show the matching guest footer for the active access mode.
+- Preserve existing pages, links, schedules, and settings. No migration or connection reset is required.
+
+**Security review:** The image-bound applicability review includes the Windows-only Python `tarfile` advisory CVE-2026-107784 as unreachable in the exact Linux images. This does not classify Python as patched. Verified official glibc 2.44-r30 packages retire three previously bounded CVE assessments. The current applicability and standalone reviews expire at **February 26, 2027 00:00 UTC**; both architecture images and all required checks must pass before publication.
+
+## 0.1.169
+
+**Scheduled invitations for local-only HTTPS**
 
 - Enable scheduled guest invitations in local-only HTTPS mode when SMTP and the private-network guest listener are ready. Each occurrence gets its own expiring local guest link and uses the existing delivery, retry, history, and revocation controls.
 - Keep schedules visible when switching guest modes. Future local invitations wait for local HTTPS readiness; LayerV cleanup can finish independently after a switch.
 - Preserve existing pages, schedules, and settings. No migration or connection reset is required. Local guest links are reachable only from networks allowed by the local HTTPS configuration.
 
-## 0.1.168 — Reliable guest-mode switching
+## 0.1.168
+
+**Reliable guest-mode switching**
 
 - Wait for the newly selected guest mode to become healthy before reopening the Home Assistant Ingress page, tolerating the brief 401, 404, or 503 responses that can occur while Supervisor swaps the App upstream.
 - Warn before both transitions that the Supervisor `8443/tcp` mapping must be enabled for local-only HTTPS and disabled for LayerV mode; Access Pages cannot change that App setting automatically.
 - Keep the manual local HTTPS configuration collapsed until Configure local-only HTTPS is opened.
 - Preserve existing pages and settings. Switching modes still revokes guest grants and sessions as documented; no migration or connection reset is required.
 
-## 0.1.167 — Optional local-only HTTPS guest access
+## 0.1.167
+
+**Optional local-only HTTPS guest access**
 
 - Keep LayerV as the Recommended default and strongest guest access model; its local guest port remains closed.
 - Add optional private-network guest HTTPS with dedicated DuckDNS DNS-01 certificates, source-network restrictions, and separate listener and provisioner identities.
 - Preserve invitation sharing and grant behavior; switching access modes revokes guest grants and sessions. Native cold-backup rollback detection denies restored grants.
 - Retain the production Chainguard runtime, required backports, and 90-day security review policy. Validate local-only setup, guest access and revocation, App restart, and persisted page state on HAOS 18.4 with Supervisor and Core 2026.11.0. Cold restore, automatic certificate renewal, and a clean repository-origin upgrade remain unperformed.
 
-## 0.1.166 — Refresh the production security runtime
+## 0.1.166
+
+**Refresh the production security runtime**
 
 - Update the pinned official Chainguard runtime to its reviewed, vendor-maintained security build.
 - Remove the HTTP backport after verifying the vendor fix on both supported architectures. Retain the IMAP backport and the standalone Alpine backports that remain necessary.
@@ -29,13 +49,17 @@
 
 **Security review:** The approved applicability and standalone assessments expire at **December 5, 2026 00:00 UTC**. They apply only to the reviewed runtime, application paths, native binaries, and confinement, and must be rechecked if those assumptions change.
 
-## 0.1.165 — Close the popup after sharing a guest link
+## 0.1.165
+
+**Close the popup after sharing a guest link**
 
 - Close the guest creation popup after confirming Finished Sharing, instead of leaving a blank form that can incorrectly warn about unsaved changes.
 - Keep the popup open if removing the saved link fails, so you can retry. Cancelling the confirmation also leaves sharing open.
 - Guest invitations continue to work after finishing sharing. Existing settings, pages and connections are preserved; no reset or migration is required.
 
-## 0.1.164 — Smaller runtime and stronger security checks
+## 0.1.164
+
+**Smaller runtime and stronger security checks**
 
 - Move to a smaller, hardened runtime image with verified sources.
 - Fix Python HTTP response parsing and IMAP STARTTLS handling using official upstream patches.
