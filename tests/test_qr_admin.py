@@ -15,7 +15,7 @@ from unittest.mock import Mock
 from email_delivery import EmailConfigError, guest_invitation_email_content
 from invitations import invitation_grant
 from qr_admin import _approve, _retry_email, handle_get
-from qr_request_store import QRRequestError, QRRequestStore
+from qr_request_store import QRRequestError, QRRequestStore, validate_recipient_email
 
 os.environ.setdefault("HA_BASE_URL", "http://ha.example")
 os.environ.setdefault("HA_TOKEN", "test-ha-token")
@@ -107,18 +107,19 @@ class QRApprovalTests(unittest.TestCase):
             send_email=send_email,
             secrets=secrets, sqlite3=sqlite3, time=time,
             EmailConfigError=EmailConfigError, QRRequestError=QRRequestError,
+            validate_recipient_email=validate_recipient_email,
             audit=Mock(),
         )
+        self.approval = {"request_id": self.request_id, "lifetime": "8h",
+                         "label": "Visitor", "recipient_email": "guest@example.test"}
 
     def test_repeat_approval_never_creates_or_sends_a_second_grant(self):
-        _approve(self.handler, self.runtime, "demo",
-                 {"request_id": self.request_id, "lifetime": "8h", "label": "Visitor"})
+        _approve(self.handler, self.runtime, "demo", self.approval)
         first = self.pages.page["access_grants"][0]
         self.assertEqual(self.pages.replace_count, 1)
         self.assertEqual(len(self.sent), 1)
         self.assertEqual(self.store.row(self.request_id)["delivery"], "accepted")
-        _approve(self.handler, self.runtime, "demo",
-                 {"request_id": self.request_id, "lifetime": "8h", "label": "Visitor"})
+        _approve(self.handler, self.runtime, "demo", self.approval)
         self.assertEqual(self.pages.replace_count, 1)
         self.assertEqual(len(self.sent), 1)
         self.assertEqual(self.pages.page["access_grants"][0]["id"], first["id"])
@@ -126,12 +127,10 @@ class QRApprovalTests(unittest.TestCase):
     def test_crash_after_grant_write_recovers_same_grant_without_autosend(self):
         self.pages.crash_after_replace = True
         with self.assertRaises(SystemExit):
-            _approve(self.handler, self.runtime, "demo",
-                     {"request_id": self.request_id, "lifetime": "8h", "label": "Visitor"})
+            _approve(self.handler, self.runtime, "demo", self.approval)
         grant_id = self.pages.page["access_grants"][0]["id"]
         self.assertEqual(self.store.row(self.request_id)["status"], "reserved")
-        _approve(self.handler, self.runtime, "demo",
-                 {"request_id": self.request_id, "lifetime": "8h", "label": "Visitor"})
+        _approve(self.handler, self.runtime, "demo", self.approval)
         self.assertEqual(self.store.row(self.request_id)["status"], "approved")
         self.assertEqual(self.pages.replace_count, 1)
         self.assertEqual(self.sent, [])
@@ -141,8 +140,7 @@ class QRApprovalTests(unittest.TestCase):
 
     def test_failed_email_retry_uses_same_active_grant(self):
         self.fail_next = True
-        _approve(self.handler, self.runtime, "demo",
-                 {"request_id": self.request_id, "lifetime": "8h", "label": "Visitor"})
+        _approve(self.handler, self.runtime, "demo", self.approval)
         grant_id = self.pages.page["access_grants"][0]["id"]
         self.assertEqual(self.store.row(self.request_id)["delivery"], "failed")
         _retry_email(self.handler, self.runtime, "demo", {"request_id": self.request_id})
@@ -154,13 +152,33 @@ class QRApprovalTests(unittest.TestCase):
             _retry_email(self.handler, self.runtime, "demo", {"request_id": self.request_id})
 
     def test_revoked_or_expired_grant_cannot_be_resent(self):
-        _approve(self.handler, self.runtime, "demo",
-                 {"request_id": self.request_id, "lifetime": "8h", "label": "Visitor"})
+        _approve(self.handler, self.runtime, "demo", self.approval)
         self.pages.page["access_grants"] = []
         with self.assertRaises(QRRequestError):
             _retry_email(self.handler, self.runtime, "demo", {"request_id": self.request_id})
         self.assertEqual(self.store.row(self.request_id)["status"], "ended")
         self.assertEqual(len(self.sent), 1)
+
+    def test_owner_corrected_email_is_persisted_for_failed_delivery_retry(self):
+        self.approval["recipient_email"] = "corrected@example.test"
+        self.fail_next = True
+        _approve(self.handler, self.runtime, "demo", self.approval)
+        self.assertEqual(self.store.row(self.request_id)["visitor_email"], "guest@example.test")
+        self.assertEqual(self.store.row(self.request_id)["recipient_email"], "corrected@example.test")
+        self.assertEqual(self.sent[0][0], "corrected@example.test")
+        _retry_email(self.handler, self.runtime, "demo", {"request_id": self.request_id})
+        self.assertEqual(self.sent[1][0], "corrected@example.test")
+        self.assertEqual(self.pages.replace_count, 1)
+
+    def test_invalid_owner_recipient_cannot_reserve_or_create_a_grant(self):
+        for recipient in (None, "not-an-email", "guest@example.test\r\nBcc: attacker@example.test"):
+            with self.subTest(recipient=recipient):
+                self.approval["recipient_email"] = recipient
+                with self.assertRaises(QRRequestError):
+                    _approve(self.handler, self.runtime, "demo", self.approval)
+                self.assertEqual(self.store.row(self.request_id)["status"], "pending")
+                self.assertEqual(self.pages.replace_count, 0)
+                self.assertEqual(self.sent, [])
 
     def test_qr_enablement_waits_for_local_https_configuration(self):
         self.store.disable("demo", now=time.time())
@@ -179,6 +197,15 @@ class QRApprovalTests(unittest.TestCase):
         self.assertTrue(payload["smtp_ready"])
         self.assertFalse(payload["local_ready"])
         self.assertFalse(payload["enablement_ready"])
+
+    def test_app_option_off_explains_why_qr_cannot_be_enabled(self):
+        self.runtime.GUEST_MODE = "local"
+        self.runtime.GUEST_ACCESS.mode = lambda: "local"
+        self.runtime.QR_REQUEST_STORE = None
+        self.handler._require_admin.return_value = True
+        self.assertTrue(handle_get(self.handler, "/api/admin/pages/demo/qr-requests", self.runtime))
+        self.handler._send_json.assert_called_once_with(200, {"available": False})
+        self.handler._load_page.assert_not_called()
 
 
 if __name__ == "__main__":

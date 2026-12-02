@@ -116,17 +116,24 @@ class QRRequestStoreTests(unittest.TestCase):
 
         def reserve():
             return self.store.reserve(request_id, page_id="demo", identifier=identifier,
-                                      duration_seconds=3600, now=self.now + 1)
+                                      duration_seconds=3600, recipient_email="owner-confirmed@example.test",
+                                      now=self.now + 1)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _index: reserve(), range(2)))
         self.assertEqual(results[0][0], results[1][0])
         self.assertEqual(sorted(result[1] for result in results), [False, True])
         self.assertEqual(self.store.row(request_id)["grant_id"], results[0][0])
+        self.assertEqual(self.store.row(request_id)["recipient_email"], "owner-confirmed@example.test")
         self.assertEqual(self.store.unsettled_associations()[0]["grant_id"], results[0][0])
-        with self.assertRaisesRegex(QRRequestError, "duration"):
+        with self.assertRaisesRegex(QRRequestError, "details"):
             self.store.reserve(request_id, page_id="demo", identifier=identifier,
-                               duration_seconds=7200, now=self.now + 1)
+                               duration_seconds=7200, recipient_email="owner-confirmed@example.test",
+                               now=self.now + 1)
+        with self.assertRaisesRegex(QRRequestError, "details"):
+            self.store.reserve(request_id, page_id="demo", identifier=identifier,
+                               duration_seconds=3600, recipient_email="changed@example.test",
+                               now=self.now + 1)
         self.assertEqual(self.store.reconcile(
             request_id, grant_exists=False, grant_active=False,
             current_identifier=identifier, local_mode=True, now=self.now + 2,
@@ -148,7 +155,8 @@ class QRRequestStoreTests(unittest.TestCase):
         request_id, _ = self.store.submit(identifier, "Guest", "guest@example.test",
                                           now=self.now)
         self.store.reserve(request_id, page_id="demo", identifier=identifier,
-                           duration_seconds=3600, now=self.now + 1)
+                           duration_seconds=3600, recipient_email="guest@example.test",
+                           now=self.now + 1)
         self.store.reconcile(request_id, grant_exists=True, grant_active=True,
                              current_identifier=identifier, local_mode=True,
                              now=self.now + 2)
@@ -170,7 +178,8 @@ class QRRequestStoreTests(unittest.TestCase):
                                           now=self.now)
         grant_id, _ = self.store.reserve(request_id, page_id="demo",
                                           identifier=identifier,
-                                          duration_seconds=3600, now=self.now + 1)
+                                          duration_seconds=3600,
+                                          recipient_email="guest@example.test", now=self.now + 1)
         with self.assertRaises(QRRequestError):
             self.store.start_delivery(request_id, grant_active=True,
                                       link_available=True)

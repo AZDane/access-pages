@@ -243,6 +243,9 @@
         <p class="eyebrow">Local Only · guest requests</p>
         <h2 id="qr-requests-title">Guest request QR code</h2>
         <p>Visitors can scan a wall QR code to ask for access. The code never opens controls. You review each request, create a guest, and email that guest a separate private link.</p>
+        <div id="qr-app-setup" class="hidden" role="status">
+          <p>Guest request QR is off for this App. To make it available, turn on <strong>Guest request QR</strong> in the Home Assistant App configuration and restart the App. Then enable requests for this page.</p>
+        </div>
         <div id="qr-local-setup" class="qr-setup hidden">
           <h3>Set up the guest HTTPS address</h3>
           <p>Local Only mode is selected, but its guest HTTPS listener is not set up yet. In the Home Assistant App Configuration, map 8443/tcp to a private host port. Then save your dedicated DuckDNS hostname, private IP, and token in the setup form.</p>
@@ -392,7 +395,7 @@
       <header class="picker-header">
         <div>
           <p class="eyebrow">Secure access</p>
-          <h2>Add guest · Access now</h2>
+          <h2 id="user-dialog-title">Add guest · Access now</h2>
         </div>
         <button id="close-user-dialog" class="icon-button" type="button"
                 aria-label="Close add guest">×</button>
@@ -400,7 +403,15 @@
 
       <div class="user-dialog-content">
         <p id="qr-request-context" class="user-dialog-intro hidden" role="status"></p>
-        <p class="user-dialog-intro">
+        <section id="qr-request-review" class="qr-request-review hidden" aria-labelledby="qr-review-title">
+          <h3 id="qr-review-title">Review visitor request</h3>
+          <p>The visitor supplied these details. Their identity and email address have not been verified.</p>
+          <dl>
+            <div><dt>Claimed name</dt><dd id="qr-claimed-name"></dd></div>
+            <div><dt>Claimed email</dt><dd id="qr-claimed-email"></dd></div>
+          </dl>
+        </section>
+        <p id="user-dialog-generic-intro" class="user-dialog-intro">
           Create a named qURL for someone who should use this page.
         </p>
 
@@ -455,7 +466,7 @@
             <input id="send-invitation" type="checkbox">
           </label>
           <label id="verification-email-field" class="wide hidden">
-            <span>Guest email</span>
+            <span id="verification-email-label">Guest email</span>
             <input id="verification-email" type="email" maxlength="254"
                    autocomplete="email" placeholder="guest@example.com">
           </label>
@@ -491,6 +502,7 @@
           </div>
 
 
+          <label id="qr-owner-confirm-field" class="qr-owner-confirm hidden"><input id="qr-owner-confirm" type="checkbox"><span>I have reviewed the guest name, invitation email, and access duration above.</span></label>
           <button id="generate-qurl" class="primary" type="button">
             Create guest link
           </button>

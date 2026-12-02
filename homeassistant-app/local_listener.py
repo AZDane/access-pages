@@ -261,7 +261,7 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
         parsed_qr = urlsplit(self.path)
         qr_path = QR_PATH.fullmatch(parsed_qr.path)
         if qr_path:
-            if not QR_ROUTES.allows(qr_path.group(1)):
+            if not QR_REQUEST_TOKEN or not QR_ROUTES.allows(qr_path.group(1)):
                 self._deny(HTTPStatus.NOT_FOUND)
                 return
             self._qr_request(method, parsed_qr, qr_path.group(1))

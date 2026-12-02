@@ -30,7 +30,7 @@ from schedules import ScheduleStore, Scheduler
 from invitations import invitation_grant
 from guest_access import GuestAccessState
 from qr_registry import QRRegistry
-from qr_request_store import QRRequestError, QRRequestStore
+from qr_request_store import QRRequestError, QRRequestStore, validate_recipient_email
 from config import (
     ADMIN_TOKEN,
     SCHEDULE_DB_FILE,
@@ -1657,13 +1657,18 @@ class Handler(BaseHTTPRequestHandler):
                     accepted = False
                     try:
                         row = QR_REQUEST_STORE.row(request_id)
+                        review_url = (f"{admin_url}?" + urlencode({
+                            "qr_page": page_id, "qr_request": request_id,
+                        }))
                         send_email(config, config.administrator_email,
                                    "New Access Pages guest access request",
                                    "A visitor requested temporary guest access.\n\n"
                                    f"Name (unverified): {row['visitor_name']}\n"
                                    f"Email (unverified): {row['visitor_email']}\n\n"
                                    "Open authenticated Access Pages in Home Assistant to review this request:\n"
-                                   f"{admin_url}\n")
+                                   f"{review_url}\n\n"
+                                   "If the request does not open automatically, select it under Guests > Pending requests. "
+                                   "Opening this link never grants access.\n")
                         accepted = True
                     except (EmailConfigError, OSError):
                         audit("qr_request_notification_failed", page_id=page_id)

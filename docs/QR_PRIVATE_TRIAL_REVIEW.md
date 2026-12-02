@@ -1,14 +1,22 @@
 # Private Local Only request QR trial
 
-This branch is for a disposable Home Assistant Demo instance. It is not a release. The owner enables a permanent request QR on one Local Only page. Scanning opens a generic form that collects an unverified name and email address. It never opens guest controls. The owner reviews the request in the existing Guests view, chooses a lifetime in the guest form, and explicitly creates one new PageStore grant. The existing invitation email template carries that grant's private link.
+This branch is for a disposable Home Assistant Demo instance. It is not a release. The owner first turns on the off-by-default **Guest request QR codes** Home Assistant App option, then enables a permanent request QR on one Local Only page. Scanning opens a generic form that collects an unverified name and email address. It never opens guest controls. The owner reviews the request in the existing Guests view, chooses a lifetime in the guest form, and explicitly creates one new PageStore grant. The existing invitation email template carries that grant's private link.
+
+## Owner review
+
+1. The administrator receives an email containing the visitor's claimed name and email, marked unverified. Its link opens the authenticated Home Assistant Access Pages panel at that pending request when Ingress preserves the navigation query. If it does not, the owner selects the request under **Guests > Pending requests**. The link contains only the page and opaque request IDs; it cannot approve or grant access.
+2. The review dialog displays the original claimed details separately from the editable **Guest name** and **Invitation email** fields. The claimed values are starting suggestions, not trusted identity or proof of email ownership. The owner can correct either field, chooses the access duration, and confirms the reviewed details before pressing **Create guest and email invitation**.
+3. The server validates the owner-selected recipient and saves it with the reserved grant ID before grant creation. If the invitation fails or delivery is uncertain, an explicit retry sends to that same saved recipient for the same active grant. It never creates a new grant. Changing the recipient after reservation requires a new request; it cannot silently retarget an existing grant.
+
+The App-wide option is an additional admission gate, separate from each page's QR switch. With it off, the Local Only listener returns 404 for `/request/<identifier>` before QR registry lookup, request body parsing, rate-limit accounting, request storage, or notification. Restarting with the option off retires all QR identifiers and pending requests, while retaining approved guests. Turning it on again does not restore old codes; the owner must enable a new code on a Local Only page. LayerV never starts this listener.
 
 ## Isolation and authority
 
-- The Local Only TLS listener checks its enabled-only opaque-ID registry before reading a QR request body, allocating a request slot, or contacting a backend. With no enabled IDs, every request path is rejected there. Guest `/g/` routes keep their existing header allowlist and admission checks.
+- The Local Only TLS listener checks the App-wide option and its enabled-only opaque-ID registry before reading a QR request body, allocating a request slot, or contacting a backend. With no enabled IDs, every request path is rejected there. Guest `/g/` routes keep their existing header allowlist and admission checks.
 - The only forwarded QR path is `POST /api/qr/requests/<opaque-id>` to the loopback admin process. It carries a separate randomly generated listener token, the exact Local Only Origin, and only two bounded form fields. Neither cookies nor guest action headers are forwarded. The admin process repeats the token, mode, identifier, page, and Origin checks before storing a request.
 - LayerV starts no Local Only listener and has no QR request store or listener token. The new backend route rejects before body parsing in LayerV.
 - The request SQLite database records owner intent and request-to-grant association only. PageStore remains the sole grant authority. QR approval reserves a stable grant ID before writing PageStore; concurrent or repeated approval cannot insert a second grant. Startup and periodic recovery only reconcile records with PageStore. They never create access or send email.
-- The administrator link in a notice is the same-origin HA panel route the owner was viewing when they enabled the QR. The path is limited to this App's installed Supervisor slug and the current or legacy HA panel route. It is a navigation link, with no approval credential or action.
+- The administrator link in a notice is the same-origin HA panel route the owner was viewing when they enabled the QR, with page and request IDs as navigation hints. The path is limited to this App's installed Supervisor slug and the current or legacy HA panel route. It is a navigation link, with no approval credential or action.
 
 ## Limits and lifecycle
 

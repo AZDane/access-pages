@@ -93,6 +93,12 @@ class QRPublicRouteTests(unittest.TestCase):
         self.assert_no_side_effects()
         self.handler._send_json.assert_called_once_with(404, {"error": "not found"})
 
+    def test_app_option_off_rejects_before_lookup_or_body_read(self):
+        with patch.object(server, "QR_REQUEST_STORE", None), patch.object(server, "QR_REQUEST_TOKEN", ""):
+            self.call()
+        self.assert_no_side_effects()
+        self.handler._send_json.assert_called_once_with(404, {"error": "not found"})
+
     def test_mode_switch_rejects_existing_identifier_before_body_read(self):
         identifier = self.store.enable("demo", now=time.time())
         with patch.object(server.GUEST_ACCESS, "mode", return_value="layerv"):
@@ -149,6 +155,8 @@ class QRPublicRouteTests(unittest.TestCase):
         self.email.assert_called_once()
         self.assertIn("http://ha.local/hassio/ingress/access_pages",
                       self.email.call_args.args[3])
+        self.assertIn("qr_page=demo", self.email.call_args.args[3])
+        self.assertIn("qr_request=req_", self.email.call_args.args[3])
         self.pages.replace.assert_not_called()
         self.handler._send_json.assert_called_once_with(
             server.HTTPStatus.ACCEPTED, {"received": True})

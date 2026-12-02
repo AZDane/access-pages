@@ -197,6 +197,20 @@ def _read_json(path: Path) -> dict:
     return value
 
 
+def _qr_requests_enabled(options: dict) -> bool:
+    enabled = options.get("qr_guest_requests_enabled", False)
+    if type(enabled) is not bool:
+        raise SetupError("Invalid guest request QR option")
+    return enabled
+
+
+def _disable_qr_requests() -> None:
+    """Retire old codes when the App-wide admission option is off."""
+    if QR_REQUEST_DB.exists() or QR_REQUEST_DB.is_symlink():
+        QRRequestStore(QR_REQUEST_DB).disable_all(now=time.time())
+    LOCAL_QR_ROUTES.unlink(missing_ok=True)
+
+
 def _installation_id() -> str:
     if INSTALLATION_ID_FILE.exists():
         value = INSTALLATION_ID_FILE.read_text(encoding="utf-8").strip()
@@ -482,7 +496,8 @@ def _admin_gateway_environment(options: dict, config: dict, mode: str = "layerv"
         ),
         "QR_REQUEST_DB": str(QR_REQUEST_DB),
         "QR_REGISTRY_PATH": str(LOCAL_QR_ROUTES),
-        "QR_REQUEST_TOKEN": config["qr_request_token"] if mode == "local" else "",
+        "QR_REQUEST_TOKEN": (config["qr_request_token"]
+                             if mode == "local" and _qr_requests_enabled(options) else ""),
         "ACCESS_PAGES_APP_SLUG": _supervisor_app_slug() if mode == "local" else "",
     }
 
@@ -1291,12 +1306,15 @@ def main() -> int:
     retained_admin_token = ""  # nosec B105
     try:
         options = _read_json(OPTIONS_FILE)
+        qr_requests_enabled = _qr_requests_enabled(options)
         # /data is a Home Assistant-managed mount, so image-build ownership is
         # hidden on a fresh installation. Prepare it before the unprivileged
         # onboarding registration process attempts its first write.
         _prepare_runtime_permissions()
         _check_native_backup_generation()
         _prepare_runtime_permissions()
+        if not qr_requests_enabled:
+            _disable_qr_requests()
         DIAGNOSTIC_ENVIRONMENT = _diagnostic_environment(options)
         print("Access Pages diagnostic logging: " + (
             "temporary capture enabled" if DIAGNOSTIC_ENVIRONMENT else "off"
@@ -1481,7 +1499,7 @@ def main() -> int:
                              "LOCAL_GUEST_DIR": str(LOCAL_GUEST_DIR),
                              "LOCAL_GUEST_ROUTES": str(LOCAL_ROUTES),
                              "LOCAL_QR_ROUTES": str(LOCAL_QR_ROUTES),
-                             "QR_REQUEST_TOKEN": config["qr_request_token"],
+                             "QR_REQUEST_TOKEN": config["qr_request_token"] if qr_requests_enabled else "",
                              "LOCAL_GUEST_CONFIG_JSON": json.dumps(local_config)},
                             "local_listener",
                         )

@@ -154,13 +154,30 @@ class GuestAccessSecurityTests(unittest.TestCase):
         listener = self._local_listener()
         handler = self._handler(listener)
         handler.path = '/request/' + 'A' * 43
-        with (patch.object(listener.QR_ROUTES, 'allows', return_value=False) as registry,
+        with (patch.object(listener, 'QR_REQUEST_TOKEN', 'private-test-token'),
+              patch.object(listener.QR_ROUTES, 'allows', return_value=False) as registry,
               patch.object(listener, '_routes') as guest_routes,
               patch.object(listener, 'HTTPConnection') as backend,
               patch.object(listener.REQUEST_SLOTS, 'acquire') as slots):
             handler._proxy('POST')
         registry.assert_called_once_with('A' * 43)
         handler._deny.assert_called_once_with(listener.HTTPStatus.NOT_FOUND)
+        guest_routes.assert_not_called()
+        backend.assert_not_called()
+        slots.assert_not_called()
+
+    def test_app_option_off_stops_qr_before_identifier_lookup_or_body(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        handler.path = '/request/' + 'A' * 43
+        with (patch.object(listener, 'QR_REQUEST_TOKEN', ''),
+              patch.object(listener.QR_ROUTES, 'allows') as registry,
+              patch.object(listener, '_routes') as guest_routes,
+              patch.object(listener, 'HTTPConnection') as backend,
+              patch.object(listener.REQUEST_SLOTS, 'acquire') as slots):
+            handler._proxy('POST')
+        handler._deny.assert_called_once_with(listener.HTTPStatus.NOT_FOUND)
+        registry.assert_not_called()
         guest_routes.assert_not_called()
         backend.assert_not_called()
         slots.assert_not_called()

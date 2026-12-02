@@ -66,6 +66,7 @@ def _approve(handler, runtime, page_id: str, payload: dict) -> None:
             or any(unicodedata.category(char).startswith("C") for char in label)):
         raise runtime.QRRequestError("Enter a guest name")
     label = label.strip()
+    recipient_email = runtime.validate_recipient_email(payload.get("recipient_email"))
     page = runtime.PAGE_STORE.load(page_id)
     identifier = store.active_identifier(page_id)
     row = store.row(request_id)
@@ -86,7 +87,9 @@ def _approve(handler, runtime, page_id: str, payload: dict) -> None:
         raise runtime.QRRequestError("Request is no longer approvable")
     grant_id, _ = store.reserve(
         request_id, page_id=page_id, identifier=identifier,
-        duration_seconds=int(duration.total_seconds()), now=time.time())
+        duration_seconds=int(duration.total_seconds()), recipient_email=recipient_email,
+        now=time.time())
+    row = store.row(request_id)
     local = runtime.GUEST_ACCESS.local_config()
     token = runtime.secrets.token_urlsafe(32)
     port = "" if local["host_port"] == 443 else f":{local['host_port']}"
@@ -115,7 +118,7 @@ def _approve(handler, runtime, page_id: str, payload: dict) -> None:
     store.reconcile(request_id, grant_exists=True, grant_active=True,
                     current_identifier=identifier, local_mode=True,
                     now=time.time())
-    sent = _send_invitation(runtime, request_id, grant, row["visitor_email"])
+    sent = _send_invitation(runtime, request_id, grant, row["recipient_email"])
     runtime.audit("qr_request_approved", page_id=page_id, grant_id=grant_id,
                   invitation_sent=sent)
     handler._send_json(201, {"grant_id": grant_id,
@@ -135,7 +138,7 @@ def _retry_email(handler, runtime, page_id: str, payload: dict) -> None:
                         current_identifier=store.active_identifier(page_id),
                         local_mode=True, now=time.time())
         raise runtime.QRRequestError("Invitation cannot be sent")
-    sent = _send_invitation(runtime, request_id, grant, row["visitor_email"])
+    sent = _send_invitation(runtime, request_id, grant, row["recipient_email"])
     handler._send_json(200, {"grant_id": grant["id"],
                              "email_delivery": "accepted" if sent else "failed"})
 
@@ -144,11 +147,16 @@ def handle_get(handler, path: str, runtime) -> bool:
     match = QR_ADMIN_PATH.fullmatch(path)
     if not match:
         return False
-    if not handler._require_admin() or not _local_ready(handler, runtime):
+    if not handler._require_admin():
         return True
     page_id, action = match.groups()
     if action is not None:
         handler._send_json(404, {"error": "not found"})
+        return True
+    if runtime.GUEST_MODE == "local" and runtime.GUEST_ACCESS.mode() == "local" and runtime.QR_REQUEST_STORE is None:
+        handler._send_json(200, {"available": False})
+        return True
+    if not _local_ready(handler, runtime):
         return True
     with runtime.page_action_lock(page_id):
         page = handler._load_page(page_id)
@@ -187,6 +195,7 @@ def handle_get(handler, path: str, runtime) -> bool:
         except (OSError, ValueError, TypeError):
             qr_url = ""
         handler._send_json(200, {
+            "available": True,
             "enabled": identifier is not None,
             "qr_url": qr_url,
             "pending": pending,

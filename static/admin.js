@@ -73,6 +73,7 @@ const notificationTargets = document.getElementById("notification-targets");
 const configureNotificationsButton = document.getElementById("configure-notifications");
 const verificationEmailField = document.getElementById("verification-email-field");
 const verificationEmailInput = document.getElementById("verification-email");
+const qrOwnerConfirm = document.getElementById("qr-owner-confirm");
 const sendInvitationInput = document.getElementById("send-invitation");
 
 function configureInvitationEmail() {
@@ -2301,6 +2302,12 @@ function openUserDialog() {
   selectedQrRequest = null;
   userDialog.classList.remove("qr-request-flow");
   document.getElementById("qr-request-context").classList.add("hidden");
+  document.getElementById("qr-request-review").classList.add("hidden");
+  document.getElementById("qr-owner-confirm-field").classList.add("hidden");
+  document.getElementById("user-dialog-generic-intro").classList.remove("hidden");
+  document.getElementById("user-dialog-title").textContent = "Add guest · Access now";
+  document.getElementById("verification-email-label").textContent = "Guest email";
+  qrOwnerConfirm.checked = false;
   verificationEmailInput.readOnly = false;
   generateQurlButton.textContent = "Create guest link";
   clearGuestErrors(userDialog);
@@ -2673,6 +2680,27 @@ function qrRequestApiPath(action = "") {
   return `api/admin/pages/${encodeURIComponent(currentPage.id)}/qr-requests${action ? `/${action}` : ""}`;
 }
 
+function qrReviewLinkTarget() {
+  let locationUrl;
+  try {
+    locationUrl = window.top.location.origin === window.location.origin
+      ? new URL(window.top.location.href) : new URL(window.location.href);
+  } catch {
+    try {
+      locationUrl = new URL(window.location.href);
+    } catch {
+      return null;
+    }
+  }
+  const pageId = locationUrl.searchParams.get("qr_page");
+  const requestId = locationUrl.searchParams.get("qr_request");
+  return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(pageId || "")
+    && /^req_[A-Za-z0-9_-]{16}$/.test(requestId || "")
+    ? {pageId, requestId} : null;
+}
+
+let qrReviewTarget = qrReviewLinkTarget();
+
 async function mutateQrRequests(action, body = {}) {
   const response = await adminApi.fetch(qrRequestApiPath(action), {
     method: "POST", headers: {"Content-Type": "application/json"},
@@ -2688,14 +2716,20 @@ function openQrRequest(request) {
   openUserDialog();
   selectedQrRequest = request;
   userDialog.classList.add("qr-request-flow");
+  document.getElementById("user-dialog-title").textContent = "Review request · Create guest";
+  document.getElementById("user-dialog-generic-intro").classList.add("hidden");
   const context = document.getElementById("qr-request-context");
-  context.textContent = "Review this unverified visitor request. Choose how long access should last, then explicitly create and email a new guest link.";
+  context.textContent = "Review and correct the details below. Creating a guest sends a private invitation to the email you confirm.";
   context.classList.remove("hidden");
+  document.getElementById("qr-claimed-name").textContent = request.visitor_name;
+  document.getElementById("qr-claimed-email").textContent = request.visitor_email;
+  document.getElementById("qr-request-review").classList.remove("hidden");
+  document.getElementById("qr-owner-confirm-field").classList.remove("hidden");
   qurlLabelInput.value = request.visitor_name;
   verificationEmailInput.value = request.visitor_email;
-  verificationEmailInput.readOnly = true;
+  document.getElementById("verification-email-label").textContent = "Invitation email · verify or correct";
   verificationEmailField.classList.remove("hidden");
-  generateQurlButton.textContent = "Approve and email guest link";
+  generateQurlButton.textContent = "Create guest and email invitation";
   guestSaved(userDialog);
   qurlLabelInput.focus();
 }
@@ -2708,13 +2742,23 @@ async function approveQrRequest() {
     setUserDialogStatus("Enter a guest name before approving.", "error", ["qurl-label"]);
     return;
   }
+  const recipientEmail = verificationEmailInput.value.trim();
+  if (!recipientEmail || !verificationEmailInput.checkValidity()) {
+    setUserDialogStatus("Confirm a valid invitation email address.", "error", ["verification-email"]);
+    return;
+  }
+  if (!qrOwnerConfirm.checked) {
+    setUserDialogStatus("Review the request and confirm the guest details and duration before creating access.", "error", ["qr-owner-confirm"]);
+    return;
+  }
   setGuestBusy(userDialog, true);
   generateQurlButton.disabled = true;
   setUserDialogStatus("Creating and emailing this guest link…");
   try {
     const response = await adminApi.fetch(qrRequestApiPath("approve"), {
       method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({request_id: request.id, label, lifetime: selectedLifetime()}),
+      body: JSON.stringify({request_id: request.id, label,
+        recipient_email: recipientEmail, lifetime: selectedLifetime()}),
     });
     const data = await responseJson(response, "Could not approve request");
     if (!response.ok) throw new Error(data.error || "Could not approve request");
@@ -2740,6 +2784,17 @@ async function loadQrRequests() {
     const response = await adminApi.fetch(qrRequestApiPath(), {cache: "no-store"});
     const data = await responseJson(response, "Could not load guest requests");
     if (!response.ok) throw new Error(data.error || "Could not load guest requests");
+    const available = data.available !== false;
+    document.getElementById("qr-app-setup").classList.toggle("hidden", available);
+    if (!available) {
+      for (const id of ["qr-local-setup", "qr-email-setup", "qr-enable", "qr-disable",
+        "qr-regenerate", "qr-refresh", "qr-code-details", "qr-pending-heading",
+        "qr-pending-list", "qr-delivery-heading", "qr-delivery-list"]) {
+        document.getElementById(id).classList.add("hidden");
+      }
+      qrStatus.textContent = "Guest request QR is off in the Home Assistant App configuration.";
+      return;
+    }
     const enabled = Boolean(data.enabled);
     const pending = data.pending || [];
     const deliveryIssues = data.delivery_issues || [];
@@ -2796,11 +2851,17 @@ async function loadQrRequests() {
       qrPendingList.append(card);
     }
     if (!pending.length) qrPendingList.textContent = "No pending requests.";
+    if (qrReviewTarget?.pageId === currentPage.id) {
+      const request = pending.find(item => item.id === qrReviewTarget.requestId);
+      qrReviewTarget = null;
+      if (request) openQrRequest(request);
+      else qrStatus.textContent = "This request is no longer pending. Review the inbox for other requests.";
+    }
     qrDeliveryList.replaceChildren();
     for (const issue of deliveryIssues) {
       const card = document.createElement("article"); card.className = "grant-card";
       const detail = document.createElement("p");
-      detail.textContent = `${issue.visitor_name} · ${issue.visitor_email} · ${issue.delivery} invitation`;
+      detail.textContent = `${issue.visitor_name} · ${issue.recipient_email} · ${issue.delivery} invitation`;
       const retry = document.createElement("button"); retry.type = "button";
       retry.className = "secondary"; retry.textContent = "Retry invitation email";
       retry.addEventListener("click", async () => {
@@ -3129,6 +3190,10 @@ async function loadApplication() {
       `${discovery.entity_count} controllable Home Assistant entities available.`,
       "success",
     );
+    if (qrReviewTarget && pages.some(item => item.id === qrReviewTarget.pageId)
+        && activeGuestMode === "local") {
+      await manageUsers(qrReviewTarget.pageId);
+    }
   } catch (error) {
     setStatus(`Error: ${error.message}`, "error");
   }
@@ -3228,6 +3293,12 @@ saveButton.addEventListener("click", savePage);
 saveBottomButton.addEventListener("click", savePage);
 deleteButton.addEventListener("click", deletePage);
 generateQurlButton.addEventListener("click", generateQurl);
+for (const field of [qurlLabelInput, verificationEmailInput,
+  document.getElementById("lifetime-fieldset")]) {
+  field.addEventListener(field.id === "lifetime-fieldset" ? "change" : "input", () => {
+    if (selectedQrRequest) qrOwnerConfirm.checked = false;
+  });
+}
 revokeQurlsButton.addEventListener("click", revokeAllQurls);
 openPickerButton.addEventListener("click", openPicker);
 closePickerButton.addEventListener("click", requestPickerClose);
