@@ -505,3 +505,22 @@ None of these dispositions depends on a new qURL release. The live tunnel failur
 remains an end-to-end acceptance problem, not a reason to defer our remediation.
 The Python HTTP/IMAP backports are actual tested fixes and remain governed by
 their separate exact-source manifest and behavioral gate.
+
+Private QR trial source refresh — 2026-12-02 UTC
+
+Following the prior exact-image review at PR #131 commit 41d149d, four packaged
+Python files changed: qr_admin.py, server.py, app_runner.py and
+local_listener.py. The changes handle QR setup readiness, strict HA panel link
+validation, redacted and rate-limited listener diagnostics, directory traversal
+for the separate QR registry, and the Safari same-origin form flow. The only
+new imports are standard-library base64, hashlib and sys. No new native bridge,
+archive extraction, OpenSSL CMS/QUIC consumer, wide scanf, glibc regex/glob
+consumer, or dynamic-loader input was introduced. Both AppArmor profiles add
+only the QR registry directory, its enabled.json file and its atomic-write
+pattern; the packaged identity probe tests admin write, listener read and guest
+worker denial. The previous exact-image runtime observations were recomputed
+with just these four new application source records, and the resulting amd64
+and arm64 hashes matched the current CI collector output. Both native inventory
+hashes match the previous passing run. The controls and runtime hashes in the
+policy were updated, without changing review dates or dispositions. Fresh
+exact-image evidence and publisher checks remain required in CI.

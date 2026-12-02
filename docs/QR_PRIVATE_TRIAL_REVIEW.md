@@ -42,6 +42,29 @@ candidate image still contains its previously reviewed package versions; this
 private test is not a claim that those packages have been patched. Upgrade to
 the newly fixed base should be considered separately before a public release.
 
+The later Demo fixes through `3595d6a` changed four packaged Python files:
+`qr_admin.py`, `server.py`, `app_runner.py`, and `local_listener.py`. Their
+changes are limited to QR setup readiness, same-origin Ingress link validation,
+bounded and redacted rejection logging, service-directory traversal, the
+visitor form, and a same-origin Referer fallback for Safari form submissions.
+The only new Python imports are the standard-library `base64`, `hashlib`, and
+`sys` modules in the listener. The two AppArmor profiles add only the QR
+registry directory and its exact file and atomic-write pattern; the packaged
+identity probe checks that the admin can publish, the listener can read, and
+the guest worker cannot read this registry.
+
+The last passing image evidence is Security run `46802348680` at `41d149d`.
+Recomputing its application source observations with precisely those four
+changed files yields the `runtime.json` SHA-256 values printed by the current
+candidate Security run `46824863693`: `b38974f2e678fba3b5106c3413957d2730bd1cf24a5c8d2b71211d78650a71ac`
+for amd64 and `2627fbf0a1b6db0ea8c4818929cb75c51666fa6f51faf26a2246696796ca7741976`
+for arm64. All other runtime fields in that comparison remain the last passing
+observations. The candidate's native inventory hashes also match the last
+passing evidence on both architectures. The policy now pins the new runtime
+and reviewed AppArmor/probe hashes; its review dates and vulnerability
+dispositions are unchanged. CI must still collect and validate fresh evidence
+from each exact rebuilt image before this PR is reviewable.
+
 ## Review gates before a Demo scan
 
 1. Required PR checks and security conversations must pass. No merge or release is part of this trial.
