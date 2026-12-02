@@ -1,6 +1,6 @@
 # Private Local Only request QR trial
 
-This draft branch is for a disposable Home Assistant Demo instance. It is not a release. The owner enables a permanent request QR on one Local Only page. Scanning opens a generic form that collects an unverified name and email address. It never opens guest controls. The owner reviews the request in the existing Guests view, chooses a lifetime in the guest form, and explicitly creates one new PageStore grant. The existing invitation email template carries that grant's private link.
+This branch is for a disposable Home Assistant Demo instance. It is not a release. The owner enables a permanent request QR on one Local Only page. Scanning opens a generic form that collects an unverified name and email address. It never opens guest controls. The owner reviews the request in the existing Guests view, chooses a lifetime in the guest form, and explicitly creates one new PageStore grant. The existing invitation email template carries that grant's private link.
 
 ## Isolation and authority
 
@@ -53,7 +53,7 @@ registry directory and its exact file and atomic-write pattern; the packaged
 identity probe checks that the admin can publish, the listener can read, and
 the guest worker cannot read this registry.
 
-The last passing image evidence is Security run `46802348680` at `41d149d`.
+The earlier passing image evidence is Security run `46802348680` at `41d149d`.
 Recomputing its application source observations with precisely those four
 changed files yields the `runtime.json` SHA-256 values printed by the current
 candidate Security run `46824863693`: `b38974f2e678fba3b5106c3413957d2730bd1cf24a5c8d2b71211d78650a71ac`
@@ -62,14 +62,39 @@ for arm64. All other runtime fields in that comparison remain the last passing
 observations. The candidate's native inventory hashes also match the last
 passing evidence on both architectures. The policy now pins the new runtime
 and reviewed AppArmor/probe hashes; its review dates and vulnerability
-dispositions are unchanged. CI must still collect and validate fresh evidence
-from each exact rebuilt image before this PR is reviewable.
+dispositions are unchanged. Security run `46827804408` subsequently collected
+and validated fresh amd64 and arm64 evidence from the exact candidate images;
+the required checks, including container image validation, passed.
 
-## Review gates before a Demo scan
+## Private Demo validation
 
-1. Required PR checks and security conversations must pass. No merge or release is part of this trial.
-2. Confirm the installed HAOS Supervisor slug and authenticated panel navigation link on the disposable Demo instance.
-3. Configure its dedicated DuckDNS hostname, Local Only HTTPS port and certificate, and SMTP test account through the App UI. Do not send credentials through chat or store them in the repository.
-4. Verify TLS, DNS, source-network admission, QR disabled and regenerated rejection, pending inbox, explicit approval, real email delivery, failed delivery, retry, revocation, and restart on that instance. Keep the App isolated from the user's main Home Assistant and Companion App.
+The trial App is installed separately on the disposable HAOS Demo VM. Its
+installed Supervisor slug and authenticated panel navigation link were checked
+there. Its dedicated hostname, Local Only HTTPS listener, certificate, and
+SMTP test account were configured through the App UI. No credentials or visitor
+contact details are stored in this repository.
 
-Open product decision: replacing a successfully delivered link after the guest deletes the email remains a separate owner action. This trial supports manual sharing of the active saved link and retries of failed or uncertain delivery; it does not create a second grant from the same request.
+An iPhone Camera/Safari scan reached the generic request form. The owner
+confirmed that submission worked after the same-origin Safari fallback fix.
+The private listener returned 404 for both GET and POST with a random invalid
+QR identifier from an admitted LAN source. Request and grant counts were
+unchanged. The installed trial database recorded accepted SMTP invitation
+attempts and ended grants; SMTP acceptance does not prove inbox delivery.
+Automated tests cover disabled or regenerated codes, no enabled codes, LayerV,
+deleted pages, origin rejection, rate limits, concurrent approval, interrupted
+delivery, revocation, and recovery. The user's primary Home Assistant and
+Companion App were not connected to the Demo.
+
+The Demo evidence does not establish that every failure and recovery path was
+exercised manually on HAOS. The automated negative and crash tests are the
+security evidence for those paths. Reviewers should inspect those tests and
+the listener, request store, and grant association before approving a merge.
+No release is part of this trial.
+
+Product follow-up: replacing a successfully delivered link after the guest
+deletes the email remains a separate owner action. This trial supports manual
+sharing of the active saved link and retries of failed or uncertain delivery;
+it does not create a second grant from the same request. The design spike in
+#123 specifies rotation of the Local Only bootstrap credential for the same
+grant. That action needs its own implementation and security review before a
+general release.
