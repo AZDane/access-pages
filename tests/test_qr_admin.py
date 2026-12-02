@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 import time
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from threading import Lock
 from types import SimpleNamespace
@@ -13,7 +14,7 @@ from unittest.mock import Mock
 
 from email_delivery import EmailConfigError, guest_invitation_email_content
 from invitations import invitation_grant
-from qr_admin import _approve, _retry_email
+from qr_admin import _approve, _retry_email, handle_get
 from qr_request_store import QRRequestError, QRRequestStore
 
 os.environ.setdefault("HA_BASE_URL", "http://ha.example")
@@ -154,6 +155,24 @@ class QRApprovalTests(unittest.TestCase):
             _retry_email(self.handler, self.runtime, "demo", {"request_id": self.request_id})
         self.assertEqual(self.store.row(self.request_id)["status"], "ended")
         self.assertEqual(len(self.sent), 1)
+
+    def test_qr_enablement_waits_for_local_https_configuration(self):
+        self.store.disable("demo", now=time.time())
+        self.handler._require_admin.return_value = True
+        self.handler._load_page.return_value = self.pages.load("demo")
+        self.runtime.GUEST_MODE = "local"
+        self.runtime.GUEST_ACCESS = SimpleNamespace(
+            mode=lambda: "local",
+            local_config=lambda: (_ for _ in ()).throw(FileNotFoundError()))
+        self.runtime.page_action_lock = lambda _page_id: nullcontext()
+
+        self.assertTrue(handle_get(self.handler, "/api/admin/pages/demo/qr-requests", self.runtime))
+        status, payload = self.handler._send_json.call_args.args
+        self.assertEqual(status, 200)
+        self.assertFalse(payload["enabled"])
+        self.assertTrue(payload["smtp_ready"])
+        self.assertFalse(payload["local_ready"])
+        self.assertFalse(payload["enablement_ready"])
 
 
 if __name__ == "__main__":

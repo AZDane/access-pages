@@ -228,7 +228,7 @@ test('owner sees that wall QR only requests access and reviews a prefilled guest
   }));
   await page.route('**/api/admin/pages/page-a/qr-requests', route => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({
-      enabled: true, smtp_ready: true, enablement_ready: true,
+      enabled: true, smtp_ready: true, local_ready: true, enablement_ready: true,
       qr_url: 'https://demo.duckdns.org:8443/request/' + 'A'.repeat(43),
       pending: [{id: 'req_' + 'A'.repeat(16), visitor_name: 'Test Visitor',
         visitor_email: 'visitor@example.test', expires_at: Date.now() / 1000 + 3600,
@@ -251,4 +251,24 @@ test('owner sees that wall QR only requests access and reviews a prefilled guest
   await expect(app.locator('#verification-email')).toHaveValue('visitor@example.test');
   await expect(app.locator('#verification-email')).toHaveAttribute('readonly', '');
   await expect(app.getByRole('button', {name: 'Approve and email guest link'})).toBeVisible();
+});
+
+test('owner cannot enable wall QR before Local Only HTTPS is configured', async ({page}) => {
+  await page.route('**/api/admin/guest-access', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      mode: 'local', local_mode_supported: true, local_config: null, local_status: {},
+    }),
+  }));
+  await page.route('**/api/admin/pages/page-a/qr-requests', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      enabled: false, smtp_ready: true, local_ready: false, enablement_ready: false,
+      qr_url: '', pending: [], delivery_issues: [],
+    }),
+  }));
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.locator('.page-card').filter({hasText: 'Page A'}).getByRole('button', {name: 'Guests', exact: true}).click();
+  const panel = app.locator('#qr-requests-panel');
+  await expect(panel.getByRole('button', {name: 'Enable request QR code'})).toBeDisabled();
+  await expect(panel).toContainText('Configure Local Only HTTPS before enabling QR requests.');
 });

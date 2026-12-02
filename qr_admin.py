@@ -178,6 +178,11 @@ def handle_get(handler, path: str, runtime) -> bool:
             smtp_ready = False
             enablement_ready = False
         try:
+            runtime.GUEST_ACCESS.local_config()
+            local_ready = True
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            local_ready = False
+        try:
             qr_url = _qr_url(runtime, identifier) if identifier else ""
         except (OSError, ValueError, TypeError):
             qr_url = ""
@@ -187,7 +192,8 @@ def handle_get(handler, path: str, runtime) -> bool:
             "pending": pending,
             "delivery_issues": delivery_issues,
             "smtp_ready": smtp_ready,
-            "enablement_ready": enablement_ready,
+            "local_ready": local_ready,
+            "enablement_ready": enablement_ready and local_ready,
         })
     return True
 

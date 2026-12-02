@@ -2747,6 +2747,8 @@ async function loadQrRequests() {
     document.getElementById("qr-enable").disabled = !data.enablement_ready;
     qrStatus.textContent = enabled && !data.qr_url
       ? "Local Only HTTPS configuration is unavailable. Review its settings before using this QR code."
+      : !data.local_ready
+      ? "Configure Local Only HTTPS before enabling QR requests."
       : !data.smtp_ready || (!enabled && !data.enablement_ready)
       ? "Configure SMTP and send a successful test to the administrator email before using QR requests. Existing requests remain visible."
       : enabled ? "Requests are enabled. Each guest still requires your explicit approval."
