@@ -35,6 +35,7 @@ options:
   qurl_max_lifetime_days: 30
   diagnostic_logging: "off"
   resource_isolation: guest
+  qr_guest_requests_enabled: false
 schema:
   theme: "list(midnight|aurora|ember|amethyst|daylight|home_assistant)"
   connector_id: "str?"
@@ -45,3 +46,4 @@ schema:
   qurl_max_lifetime_days: "int(1,30)"
   diagnostic_logging: "list(off|30 minutes|1 hour|4 hours)"
   resource_isolation: "list(guest|page)"
+  qr_guest_requests_enabled: "bool"

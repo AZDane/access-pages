@@ -12,6 +12,7 @@ COPY server.py .
 COPY schedules.py schedule_routes.py invitations.py ./
 COPY actions.py .
 COPY admin.py .
+COPY qr_admin.py .
 COPY access.py .
 COPY upstream_cleanup.py .
 COPY guest_resources.py .
@@ -32,6 +33,7 @@ COPY audit.py .
 COPY activity.py .
 COPY rate_limit.py .
 COPY email_delivery.py .
+COPY qr_registry.py qr_request_store.py ./
 COPY verification.py .
 COPY static ./static
 

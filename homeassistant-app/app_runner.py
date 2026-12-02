@@ -28,6 +28,7 @@ from themes import DEFAULT_THEME, THEMES
 from schedules import ScheduleStore
 from guest_access import BackupGeneration, GuestAccessState
 from guest_access import certificate_expiry, durable_write, local_dns_allowed
+from qr_request_store import QRRequestStore
 
 
 DATA_DIR = Path(os.getenv("APP_DATA_DIR", "/data"))
@@ -67,6 +68,9 @@ LOCAL_STATUS = ADMIN_RUNTIME_DIR / "local-guest-status.json"
 GUEST_SERVICE_PARENT = Path("/run/access-pages")
 LOCAL_ROUTES_DIR = GUEST_SERVICE_PARENT / "local"
 LOCAL_ROUTES = LOCAL_ROUTES_DIR / "routes.json"
+LOCAL_QR_ROUTES_DIR = LOCAL_ROUTES_DIR / "qr"
+LOCAL_QR_ROUTES = LOCAL_QR_ROUTES_DIR / "enabled.json"
+QR_REQUEST_DB = ADMIN_RUNTIME_DIR / "qr-requests.sqlite3"
 GUEST_SERVICE_DIR = GUEST_SERVICE_PARENT / "guest"
 GUEST_SERVICE_SOCKET = GUEST_SERVICE_DIR / "http.sock"
 GUEST_TRANSPORT_GID = 2004
@@ -191,6 +195,20 @@ def _read_json(path: Path) -> dict:
     if not isinstance(value, dict):
         raise SetupError(f"{path.name} must contain a JSON object")
     return value
+
+
+def _qr_requests_enabled(options: dict) -> bool:
+    enabled = options.get("qr_guest_requests_enabled", False)
+    if type(enabled) is not bool:
+        raise SetupError("Invalid guest request QR option")
+    return enabled
+
+
+def _disable_qr_requests() -> None:
+    """Retire old codes when the App-wide admission option is off."""
+    if QR_REQUEST_DB.exists() or QR_REQUEST_DB.is_symlink():
+        QRRequestStore(QR_REQUEST_DB).disable_all(now=time.time())
+    LOCAL_QR_ROUTES.unlink(missing_ok=True)
 
 
 def _installation_id() -> str:
@@ -369,6 +387,7 @@ def _load_or_register(
             "ha_broker_admin_token",
             "access_pages_broker_token",
             "policy_store_token",
+            "qr_request_token",
         ):
             if not str(saved.get(name, "")).strip():
                 saved[name] = secrets.token_urlsafe(48)
@@ -396,6 +415,7 @@ def _load_or_register(
         "ha_broker_admin_token": secrets.token_urlsafe(48),
         "access_pages_broker_token": secrets.token_urlsafe(48),
         "policy_store_token": secrets.token_urlsafe(48),
+        "qr_request_token": secrets.token_urlsafe(48),
         "backup_generation_initialized": True,
     }
     _atomic_write(APP_CONFIG_FILE, json.dumps(saved, indent=2) + "\n")
@@ -474,6 +494,11 @@ def _admin_gateway_environment(options: dict, config: dict, mode: str = "layerv"
         "VERIFICATION_RECIPIENT_FILE": str(
             ADMIN_RUNTIME_DIR / "verification-recipients.json"
         ),
+        "QR_REQUEST_DB": str(QR_REQUEST_DB),
+        "QR_REGISTRY_PATH": str(LOCAL_QR_ROUTES),
+        "QR_REQUEST_TOKEN": (config["qr_request_token"]
+                             if mode == "local" and _qr_requests_enabled(options) else ""),
+        "ACCESS_PAGES_APP_SLUG": _supervisor_app_slug() if mode == "local" else "",
     }
 
 
@@ -833,7 +858,12 @@ def _prepare_local_guest_permissions() -> None:
     _repair_file(LOCAL_CERT_STATUS, 2109, 2109, 0o644)
     LOCAL_ROUTES_DIR.mkdir(parents=True, exist_ok=True)
     os.chown(LOCAL_ROUTES_DIR, 0, 2110)
-    LOCAL_ROUTES_DIR.chmod(0o750)
+    # The admin publisher needs traversal to its private qr/ child. It cannot
+    # read routes.json (0640, group 2110) or list this parent directory.
+    LOCAL_ROUTES_DIR.chmod(0o751)
+    LOCAL_QR_ROUTES_DIR.mkdir(parents=True, exist_ok=True)
+    os.chown(LOCAL_QR_ROUTES_DIR, 2100, 2110)
+    LOCAL_QR_ROUTES_DIR.chmod(0o2750)
 
 
 def _sync_local_guest_configuration(config: dict) -> None:
@@ -881,6 +911,25 @@ def _supervisor_guest_host_port() -> int | None:
         connection.close()
 
 
+def _supervisor_app_slug() -> str:
+    """Use Supervisor's installed slug for a stable authenticated UI route."""
+    token = os.getenv("SUPERVISOR_TOKEN", "").strip()
+    if not token:
+        return ""
+    connection = http.client.HTTPConnection("supervisor", timeout=5)
+    try:
+        connection.request("GET", "/addons/self/info", headers={"Authorization": f"Bearer {token}"})
+        response = connection.getresponse()
+        if response.status != 200:
+            return ""
+        slug = json.loads(response.read(65_536)).get("data", {}).get("slug", "")
+        return slug if isinstance(slug, str) and re.fullmatch(r"[a-z0-9_]{1,100}", slug) else ""
+    except (OSError, ValueError, TypeError, AttributeError):
+        return ""
+    finally:
+        connection.close()
+
+
 def _write_local_status(config: dict | None, *, mapped_port: int | None,
                         listener_running: bool, provisioner_running: bool,
                         certificate_expiration: float | None) -> None:
@@ -908,6 +957,8 @@ def _check_native_backup_generation() -> None:
         initialized=saved.get("backup_generation_initialized") is True,
     )
     if state == "rollback":
+        QRRequestStore(QR_REQUEST_DB).invalidate_all_after_rollback(now=time.time())
+        LOCAL_QR_ROUTES.unlink(missing_ok=True)
         page_store = PageStore(DATA_DIR / "pages")
         page_store.revoke_all_access_grants()
         schedule_store = ScheduleStore(ADMIN_RUNTIME_DIR / "schedules.sqlite3")
@@ -1255,12 +1306,15 @@ def main() -> int:
     retained_admin_token = ""  # nosec B105
     try:
         options = _read_json(OPTIONS_FILE)
+        qr_requests_enabled = _qr_requests_enabled(options)
         # /data is a Home Assistant-managed mount, so image-build ownership is
         # hidden on a fresh installation. Prepare it before the unprivileged
         # onboarding registration process attempts its first write.
         _prepare_runtime_permissions()
         _check_native_backup_generation()
         _prepare_runtime_permissions()
+        if not qr_requests_enabled:
+            _disable_qr_requests()
         DIAGNOSTIC_ENVIRONMENT = _diagnostic_environment(options)
         print("Access Pages diagnostic logging: " + (
             "temporary capture enabled" if DIAGNOSTIC_ENVIRONMENT else "off"
@@ -1311,6 +1365,8 @@ def main() -> int:
 
             _prepare_guest_service_socket()
             _prepare_ha_guest_socket()
+            if mode == "local":
+                _prepare_local_guest_permissions()
             policy_store = _spawn(
                 [sys.executable, "/app/policy_store.py"],
                 _policy_store_environment(config),
@@ -1442,6 +1498,8 @@ def main() -> int:
                             {**RUNTIME_ENVIRONMENT,
                              "LOCAL_GUEST_DIR": str(LOCAL_GUEST_DIR),
                              "LOCAL_GUEST_ROUTES": str(LOCAL_ROUTES),
+                             "LOCAL_QR_ROUTES": str(LOCAL_QR_ROUTES),
+                             "QR_REQUEST_TOKEN": config["qr_request_token"] if qr_requests_enabled else "",
                              "LOCAL_GUEST_CONFIG_JSON": json.dumps(local_config)},
                             "local_listener",
                         )

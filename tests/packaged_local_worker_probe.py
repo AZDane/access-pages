@@ -20,6 +20,29 @@ def load_runner():
 runner = load_runner()
 assert runner.RUNTIME_ENVIRONMENT["PYTHONPATH"] == "/app"
 
+# Exercise the real service identities under both ordinary DAC and the
+# packaged AppArmor profile. The admin must publish the QR projection while
+# the listener can only read it; unrelated guest processes cannot read it.
+runner._prepare_guest_service_socket()
+runner._prepare_local_guest_permissions()
+registry_path = str(runner.LOCAL_QR_ROUTES)
+identifier = "A" * 32
+subprocess.run(
+    [sys.executable, "-c", "from qr_registry import QRRegistry; import sys; "
+     "QRRegistry(sys.argv[1]).publish([sys.argv[2]])", registry_path, identifier],
+    user=2100, group=2000, extra_groups=[], check=True,
+)
+subprocess.run(
+    [sys.executable, "-c", "from qr_registry import QRRegistry; import sys; "
+     "assert QRRegistry(sys.argv[1]).allows(sys.argv[2])", registry_path, identifier],
+    user=2110, group=2110, extra_groups=[], check=True,
+)
+subprocess.run(
+    [sys.executable, "-c", "from qr_registry import QRRegistry; import sys; "
+     "assert not QRRegistry(sys.argv[1]).read()", registry_path],
+    user=2101, group=2101, extra_groups=[], check=True,
+)
+
 loader = r"""
 import importlib.util
 import pathlib

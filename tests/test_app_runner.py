@@ -25,6 +25,40 @@ SPEC.loader.exec_module(app_runner)
 
 
 class AppRunnerTests(unittest.TestCase):
+    def test_guest_request_qr_option_defaults_off_and_requires_a_boolean(self):
+        self.assertFalse(app_runner._qr_requests_enabled({}))
+        self.assertTrue(app_runner._qr_requests_enabled({"qr_guest_requests_enabled": True}))
+        for invalid in ("true", 1, None):
+            with self.subTest(invalid=invalid), self.assertRaises(app_runner.SetupError):
+                app_runner._qr_requests_enabled({"qr_guest_requests_enabled": invalid})
+        config = {"ha_broker_admin_token": "broker", "admin_token": "admin",
+                  "resource_id": "resource", "access_pages_broker_token": "layer",
+                  "policy_store_token": "policy", "qr_request_token": "private-token"}
+        with patch.object(app_runner, "_supervisor_app_slug", return_value="access_pages"):
+            self.assertEqual(app_runner._admin_gateway_environment({}, config, "local")["QR_REQUEST_TOKEN"], "")
+            self.assertEqual(app_runner._admin_gateway_environment(
+                {"qr_guest_requests_enabled": True}, config, "local")["QR_REQUEST_TOKEN"], "private-token")
+            self.assertEqual(app_runner._admin_gateway_environment(
+                {"qr_guest_requests_enabled": True}, config, "layerv")["QR_REQUEST_TOKEN"], "")
+
+    def test_turning_off_app_option_retires_codes_without_creating_new_store(self):
+        from qr_request_store import QRRequestStore
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            db = root / "qr.sqlite3"
+            registry = root / "enabled.json"
+            with patch.object(app_runner, "QR_REQUEST_DB", db), patch.object(app_runner, "LOCAL_QR_ROUTES", registry):
+                app_runner._disable_qr_requests()
+                self.assertFalse(db.exists())
+                store = QRRequestStore(db)
+                identifier = store.enable("demo", now=1000.0)
+                request_id, _ = store.submit(identifier, "Visitor", "visitor@example.test", now=1000.0)
+                registry.write_text("stale projection")
+                app_runner._disable_qr_requests()
+                self.assertIsNone(store.lookup(identifier))
+                self.assertEqual(store.row(request_id)["status"], "invalidated")
+                self.assertFalse(registry.exists())
+
     def test_runtime_environment_preserves_only_packaged_python_import_root(self):
         self.assertEqual(app_runner.RUNTIME_ENVIRONMENT["PYTHONPATH"], "/app")
         with patch.dict(os.environ, {"PYTHONPATH": "/tmp/untrusted"}):
@@ -50,6 +84,25 @@ class AppRunnerTests(unittest.TestCase):
             headers={"Authorization": "Bearer synthetic"},
         )
         connection.close.assert_called_once()
+
+    def test_supervisor_installed_slug_builds_authenticated_admin_link(self):
+        response = Mock(status=200)
+        response.read.return_value = json.dumps({
+            "data": {"slug": "d3aed051_access_pages"},
+        }).encode()
+        connection = Mock()
+        connection.getresponse.return_value = response
+        with (
+            patch.dict(os.environ, {"SUPERVISOR_TOKEN": "synthetic"}, clear=True),
+            patch.object(app_runner.http.client, "HTTPConnection", return_value=connection),
+        ):
+            self.assertEqual(app_runner._supervisor_app_slug(), "d3aed051_access_pages")
+        response.read.return_value = json.dumps({"data": {"slug": "../unsafe"}}).encode()
+        with (
+            patch.dict(os.environ, {"SUPERVISOR_TOKEN": "synthetic"}, clear=True),
+            patch.object(app_runner.http.client, "HTTPConnection", return_value=connection),
+        ):
+            self.assertEqual(app_runner._supervisor_app_slug(), "")
 
     def test_supervisor_guest_port_fails_closed_for_invalid_mapping(self):
         for port in (None, True, 0, 65536, "8443"):
@@ -85,11 +138,18 @@ class AppRunnerTests(unittest.TestCase):
             credential = data / 'local-guest' / 'provisioner' / 'production' / 'key'
             credential.parent.mkdir(parents=True)
             credential.write_bytes(b'restored key')
+            qr_db = data / 'admin-runtime' / 'qr-requests.sqlite3'
+            qr_db.parent.mkdir(parents=True)
+            from qr_request_store import QRRequestStore
+            qr_requests = QRRequestStore(qr_db)
+            previous_identifier = qr_requests.enable('guest', now=1000.0)
             with (
                 patch.object(app_runner, 'DATA_DIR', data),
                 patch.object(app_runner, 'APP_CONFIG_FILE', config),
                 patch.object(app_runner, 'BACKUP_GENERATION', generation),
                 patch.object(app_runner, 'ADMIN_RUNTIME_DIR', data / 'admin-runtime'),
+                patch.object(app_runner, 'QR_REQUEST_DB', qr_db),
+                patch.object(app_runner, 'LOCAL_QR_ROUTES', data / 'local-qr-routes.json'),
                 patch.object(app_runner, 'HA_GUEST_SESSION_DIR', session_dir),
                 patch.object(app_runner, 'HA_GUEST_SESSION_DB', session_db),
                 patch.object(app_runner, 'PageStore') as pages,
@@ -101,6 +161,7 @@ class AppRunnerTests(unittest.TestCase):
                 schedules.return_value.pause_page.assert_called_once()
             self.assertFalse(session_db.exists())
             self.assertFalse(credential.exists())
+            self.assertIsNone(qr_requests.lookup(previous_identifier))
             self.assertEqual(generation.check(initialized=True), 'current')
 
     def test_theme_reaches_both_services_and_defaults_for_existing_installs(self):

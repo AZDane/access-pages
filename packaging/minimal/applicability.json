@@ -182,7 +182,7 @@
       },
       "inputs_sha256": {
         "native.json": "2b182938e38d6285ab0b135ea6e123561d91b482c7ac5fb9af35d580be71ee30",
-        "runtime.json": "051002a58488501c292fd0e1cf41cc4f439d04187008c912d26c48e5ae824659"
+        "runtime.json": "18703f4d8692baba60df0ea4c390ccf5fa686597e0ba29c9f7b2c8c997a23d79"
       }
     },
     "arm64": {
@@ -367,21 +367,21 @@
       },
       "inputs_sha256": {
         "native.json": "cf1303ba7b5093a0c517d8785382ca3544ad5abfac26a2246696796ca7741976",
-        "runtime.json": "f3681f607c072af82d013539f4028e695752abe8521728abe1c255a1640e29ab"
+        "runtime.json": "57240ec134cc5bd95d16b83e227bfbbc1b34e0d7d9cf8f397cc7894458f8aa09"
       }
     }
   },
   "controls_sha256": {
     ".dockerignore": "0d263ae8a9e03d59745c88a6713e0aea3925955235102b2283cdd38a0b8bbc6d",
-    "Dockerfile.ha-app": "d20295a91688cdd998e242bd946e39ea3754de6c795adc087e5b7c2356630726",
-    "homeassistant-app/apparmor.txt": "87f566591f49c734bfce0ece0ba160fa79a8f706980b8f8afdea6a9bb78a0a99",
-    "packaging/minimal/apparmor.txt": "70043b6d8355a9f40c9ec48e2076457ee08352ceafd98cf0b6bf01936702be5c",
+    "Dockerfile.ha-app": "7d2c1d00052f0e846aae7823d9d81ff215180bafae7f2a6e2d6740de50eb92ed",
+    "homeassistant-app/apparmor.txt": "e462cbb6a34aed3a87685a205518c9f9c42c181afeb6a5cc217ac37491b66635",
+    "packaging/minimal/apparmor.txt": "d86533a902d26ddd054d27478b5f06175fcea699698c86891ca4562b4e607734",
     "packaging/minimal/patches/CVE-2026-115559.patch": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
     "packaging/minimal/patches/manifest.json": "bf17165c09da9b05056d2d59917311949bdc57426d35119f3c101378d91e1de3",
     "packaging/minimal/prepare.py": "0b11b8a3b6a4e1f7305a45a090febf0f155fbd440f8427ec508cb5e7083e5aec",
     "security/runtime_backports.py": "84a8a5a029c0ca404655b4cac503dc9cd28fee4dda4c0f0871cc0ab4eb3dbd84",
     "tests/check_packaged_image.sh": "919c90e5394bb85759d872cc036faf78ea2eb04fd2e69d88ca98ab1f26bde4ee",
-    "tests/packaged_local_worker_probe.py": "f394888234fcaf88ead31b480b9a5d55a7c3a6de9a8a07d126c6c37b3c82b9b7"
+    "tests/packaged_local_worker_probe.py": "464a045e17ba92fda33839dd3d9c00fd52c4482ab4c1479929ffd3eef41e8120"
   },
   "decisions": {
     "CVE-2026-107493": {

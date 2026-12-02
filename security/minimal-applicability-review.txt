@@ -548,3 +548,56 @@ None of these dispositions depends on a new qURL release. The live tunnel failur
 remains an end-to-end acceptance problem, not a reason to defer our remediation.
 The Python HTTP/IMAP backports are actual tested fixes and remain governed by
 their separate exact-source manifest and behavioral gate.
+
+Private QR trial source refresh — 2026-12-02 UTC
+
+Following the prior exact-image review at PR #131 commit 41d149d, four packaged
+Python files changed: qr_admin.py, server.py, app_runner.py and
+local_listener.py. The changes handle QR setup readiness, strict HA panel link
+validation, redacted and rate-limited listener diagnostics, directory traversal
+for the separate QR registry, and the Safari same-origin form flow. The only
+new imports are standard-library base64, hashlib and sys. No new native bridge,
+archive extraction, OpenSSL CMS/QUIC consumer, wide scanf, glibc regex/glob
+consumer, or dynamic-loader input was introduced. Both AppArmor profiles add
+only the QR registry directory, its enabled.json file and its atomic-write
+pattern; the packaged identity probe tests admin write, listener read and guest
+worker denial. The previous exact-image runtime observations were recomputed
+with just these four new application source records, and the resulting amd64
+and arm64 hashes matched the current CI collector output. Both native inventory
+hashes match the previous passing run. The controls and runtime hashes in the
+policy were updated, without changing review dates or dispositions. Fresh
+exact-image evidence and publisher checks remain required in CI.
+
+Owner-review and App opt-in refresh — 2026-12-02 UTC
+
+The candidate PR #131 image evidence from run 46935888590 was compared with
+the last passing PR #131 evidence from run 46832916702 on both architectures.
+Only the application section of runtime.json changed. Source hashes changed
+for qr_admin.py, qr_request_store.py, server.py, app_runner.py and
+local_listener.py; imported/called-symbol observations changed only within
+those application files. The changes add an App-wide default-off QR admission
+gate, persist the administrator-selected invitation recipient with the stable
+grant reservation, and add an owner notification navigation hint. The listener
+does not receive a QR token while the App option is off. No new native module,
+external package or security permission is introduced. Both native.json files
+are byte-for-byte unchanged; the unfiltered scanner still reports nine
+findings per architecture. All 43 remaining publisher advisory fingerprints
+per architecture match the current policy after main retired the 18 fixed
+glibc IDs. The exact AppArmor, Dockerfile and probe control hashes also match.
+
+Run 46935888590 failed at the expected runtime hash pin because these five
+reviewed source files changed. Its observed runtime data were updated for the
+final qr_admin.py and server.py lint correction using the same AST source
+collector logic; the method was verified to reproduce the prior image's files,
+imports and calls exactly before calculating the new hashes. The policy now
+pins these candidate runtime hashes. CI must collect fresh image evidence from
+the final commit and match both hashes before this assessment is accepted.
+
+The subsequent owner-review retry guard changes only qr_admin.py: an already
+created grant now rejects a second approval whose confirmed recipient, duration,
+or guest label differs. This prevents a lost response from appearing to accept
+new details while silently reusing the older grant. The exact runtime.json from
+the passing 535d92e image artifacts was updated for this one source file using
+the same verified AST collector logic. Native inventories and all publisher
+observations are unchanged. Both architecture policy hashes were advanced;
+fresh candidate-image CI must match them before merge.

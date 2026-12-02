@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from email.message import EmailMessage
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 import json
+import math
 import os
 import re
 import smtplib
 import ssl
 import tempfile
+import time
 from threading import Lock
 
 
@@ -21,7 +24,6 @@ class EmailConfigError(ValueError):
     permanent = False
 
 
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 MOBILE_NOTIFY_TARGET_RE = re.compile(r"^notify\.mobile_app_[a-z0-9_]+$")
 
 
@@ -162,6 +164,81 @@ class SMTPConfigStore:
         self.path.unlink(missing_ok=True)
 
 
+class SMTPTestReceiptStore:
+    """Proof of a recent SMTP acceptance to the configured administrator.
+
+    This receipt only gates future QR enablement. It is never evidence that a
+    guest invitation reached an inbox or authority to create a grant.
+    """
+
+    MAX_AGE_SECONDS = 24 * 60 * 60
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+
+    @staticmethod
+    def _fingerprint(config: SMTPConfig) -> str:
+        content = json.dumps(asdict(config), sort_keys=True, separators=(",", ":"))
+        return sha256(content.encode("utf-8")).hexdigest()
+
+    def clear(self) -> None:
+        self.path.unlink(missing_ok=True)
+
+    def record(self, config: SMTPConfig, recipient: str, *, now: float | None = None) -> bool:
+        """Record only a test accepted for the configured administrator address."""
+        if validate_email(recipient, "Test recipient") != config.administrator_email:
+            return False
+        tested_at = time.time() if now is None else now
+        if not math.isfinite(tested_at) or tested_at < 0:
+            raise ValueError("Invalid test time")
+        value = {"version": 1, "fingerprint": self._fingerprint(config),
+                 "tested_at": tested_at}
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(prefix=f".{self.path.name}.", dir=self.path.parent)
+        temporary = Path(name)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(value, handle, separators=(",", ":"))
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            temporary.replace(self.path)
+            directory = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return True
+
+    def recent(self, config: SMTPConfig, *, now: float | None = None) -> bool:
+        if not self.verified_configuration(config):
+            return False
+        current = time.time() if now is None else now
+        try:
+            value = json.loads(self.path.read_text(encoding="utf-8"))
+            tested_at = value["tested_at"]
+            return (
+                0 <= current - tested_at <= self.MAX_AGE_SECONDS
+            )
+        except (OSError, ValueError, TypeError, KeyError):
+            return False
+
+    def verified_configuration(self, config: SMTPConfig) -> bool:
+        """Keep an enabled QR working until its tested SMTP settings change."""
+        try:
+            value = json.loads(self.path.read_text(encoding="utf-8"))
+            tested_at = value["tested_at"]
+            return (isinstance(value, dict) and value.get("version") == 1
+                    and value.get("fingerprint") == self._fingerprint(config)
+                    and isinstance(tested_at, (int, float)) and not isinstance(tested_at, bool)
+                    and math.isfinite(tested_at) and 0 <= tested_at <= time.time())
+        except (OSError, ValueError, TypeError, KeyError):
+            return False
+
+
 class VerificationRecipientStore:
     """Administrator-only mapping; public page files contain no addresses."""
 
@@ -217,7 +294,18 @@ class VerificationRecipientStore:
 
 def validate_email(value: object, field: str = "Email address") -> str:
     email = str(value or "").strip()
-    if len(email) > 254 or not EMAIL_RE.fullmatch(email):
+    local, separator, domain = email.partition("@")
+    domain_start, dot, domain_end = domain.partition(".")
+    if (
+        len(email) > 254
+        or not local
+        or not separator
+        or not domain_start
+        or not dot
+        or not domain_end
+        or "@" in domain
+        or any(character.isspace() for character in email)
+    ):
         raise EmailConfigError(f"{field} is invalid")
     return email
 

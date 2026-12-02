@@ -2,22 +2,41 @@ import json
 import stat
 import tempfile
 import unittest
+from http import HTTPStatus
 from pathlib import Path
+from threading import Lock
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import admin
 from email_delivery import (
     EmailConfigError,
     NotificationTargetStore,
     SMTPConfigStore,
+    SMTPTestReceiptStore,
     VerificationRecipientStore,
     guest_invitation_email_content,
     send_email,
     validate_smtp_config,
+    validate_email,
     verification_email_content,
 )
 
 
 class EmailDeliveryTests(unittest.TestCase):
+    def test_email_validation_rejects_ambiguous_and_oversized_addresses(self):
+        self.assertEqual(validate_email(" guest@example.test "), "guest@example.test")
+        for value in (
+            "guest@@example.test",
+            "guest@example",
+            "guest@.test",
+            "guest@example.",
+            "guest @example.test",
+            "!@!." * 1000,
+        ):
+            with self.subTest(value=value[:40]), self.assertRaises(EmailConfigError):
+                validate_email(value)
+
     def payload(self, **overrides):
         value = {
             "host": "smtp.example.test",
@@ -74,6 +93,97 @@ class EmailDeliveryTests(unittest.TestCase):
             store.save(self.payload(password="", sender_name="New name"))
             self.assertEqual(store.load().password, "synthetic-app-password")
             self.assertEqual(store.load().sender_name, "New name")
+
+    def test_qr_smtp_receipt_requires_current_admin_address_and_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "smtp-test-receipt.json"
+            receipt = SMTPTestReceiptStore(path)
+            config = validate_smtp_config(
+                self.payload(administrator_email="owner@example.test"),
+                require_password=True,
+            )
+            self.assertFalse(receipt.recent(config, now=1000))
+            self.assertFalse(receipt.record(config, "other@example.test", now=1000))
+            self.assertFalse(path.exists())
+            self.assertTrue(receipt.record(config, "owner@example.test", now=1000))
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+            self.assertTrue(receipt.recent(config, now=1000 + 86400))
+            self.assertFalse(receipt.recent(config, now=1000 + 86401))
+            self.assertTrue(receipt.verified_configuration(config))
+            self.assertFalse(receipt.recent(config, now=999))
+            changed = validate_smtp_config(
+                self.payload(administrator_email="owner@example.test", password="different"),
+                require_password=True,
+            )
+            self.assertFalse(receipt.recent(changed, now=1000))
+            self.assertFalse(receipt.verified_configuration(changed))
+            receipt.clear()
+            self.assertFalse(receipt.recent(config, now=1000))
+            self.assertFalse(receipt.verified_configuration(config))
+
+    def test_admin_email_test_records_only_a_successful_send_to_owner(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_store = SMTPConfigStore(Path(directory) / "smtp.json")
+            config_store.save(self.payload(administrator_email="owner@example.test"))
+            receipt = SMTPTestReceiptStore(Path(directory) / "receipt.json")
+            responses = []
+            sent = MagicMock()
+            runtime = SimpleNamespace(
+                SMTP_CONFIG_STORE=config_store,
+                SMTP_TEST_RECEIPT_STORE=receipt,
+                SMTP_SETTINGS_LOCK=Lock(),
+                send_email=sent,
+                validate_email=validate_email,
+                EmailConfigError=EmailConfigError,
+                HTTPStatus=HTTPStatus,
+                audit=MagicMock(),
+            )
+            handler = SimpleNamespace(
+                _require_admin=lambda: True,
+                _send_json=lambda status, value: responses.append((status, value)),
+            )
+            with patch.object(admin.schedule_routes, "handle", return_value=False):
+                admin.handle_post(handler, "/api/admin/email/test",
+                                  {"recipient": "other@example.test"}, runtime)
+                self.assertEqual(responses[-1], (200, {"success": True, "qr_enablement_ready": False}))
+                self.assertFalse(receipt.recent(config_store.load()))
+
+                admin.handle_post(handler, "/api/admin/email/test",
+                                  {"recipient": "owner@example.test"}, runtime)
+                self.assertEqual(responses[-1], (200, {"success": True, "qr_enablement_ready": True}))
+                self.assertTrue(receipt.recent(config_store.load()))
+
+                admin.handle_post(handler, "/api/admin/email/config",
+                                  self.payload(administrator_email="new@example.test"), runtime)
+                self.assertEqual(responses[-1][0], 200)
+                self.assertFalse(receipt.recent(config_store.load()))
+            self.assertEqual(sent.call_count, 2)
+
+    def test_failed_admin_test_send_never_records_qr_readiness(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_store = SMTPConfigStore(Path(directory) / "smtp.json")
+            config_store.save(self.payload(administrator_email="owner@example.test"))
+            receipt = SMTPTestReceiptStore(Path(directory) / "receipt.json")
+            responses = []
+            runtime = SimpleNamespace(
+                SMTP_CONFIG_STORE=config_store,
+                SMTP_TEST_RECEIPT_STORE=receipt,
+                SMTP_SETTINGS_LOCK=Lock(),
+                send_email=MagicMock(side_effect=EmailConfigError("SMTP unavailable")),
+                validate_email=validate_email,
+                EmailConfigError=EmailConfigError,
+                HTTPStatus=HTTPStatus,
+                audit=MagicMock(),
+            )
+            handler = SimpleNamespace(
+                _require_admin=lambda: True,
+                _send_json=lambda status, value: responses.append((status, value)),
+            )
+            with patch.object(admin.schedule_routes, "handle", return_value=False):
+                admin.handle_post(handler, "/api/admin/email/test",
+                                  {"recipient": "owner@example.test"}, runtime)
+            self.assertEqual(responses[-1][0], HTTPStatus.BAD_GATEWAY)
+            self.assertFalse(receipt.recent(config_store.load()))
 
     def test_recipient_mapping_is_owner_only_and_separate_from_grant(self):
         with tempfile.TemporaryDirectory() as directory:

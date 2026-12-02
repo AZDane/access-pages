@@ -239,6 +239,42 @@
         </p>
       </section>
 
+      <section id="qr-requests-panel" class="panel hidden" aria-labelledby="qr-requests-title">
+        <p class="eyebrow">Local Only · guest requests</p>
+        <h2 id="qr-requests-title">Guest request QR code</h2>
+        <p>Visitors can scan a wall QR code to ask for access. The code never opens controls. You review each request, create a guest, and email that guest a separate private link.</p>
+        <div id="qr-app-setup" class="hidden" role="status">
+          <p>Guest request QR is off for this App. To make it available, turn on <strong>qr_guest_requests_enabled</strong> in Home Assistant App Configuration and restart the App. Then enable requests for this page.</p>
+        </div>
+        <div id="qr-local-setup" class="qr-setup hidden">
+          <h3>Set up the guest HTTPS address</h3>
+          <p>Local Only mode is selected, but its guest HTTPS listener is not set up yet. In the Home Assistant App Configuration, map 8443/tcp to a private host port. Then save your dedicated DuckDNS hostname, private IP, and token in the setup form.</p>
+          <button id="qr-open-local-setup" class="secondary" type="button">Open Local Only HTTPS setup</button>
+        </div>
+        <div id="qr-email-setup" class="qr-setup hidden">
+          <h3>Test invitation email</h3>
+          <p>Configure SMTP and send a successful test to the administrator email so request notifications and guest invitations can be delivered.</p>
+          <button id="qr-open-email-setup" class="secondary" type="button">Open email settings</button>
+        </div>
+        <p id="qr-requests-status" class="status" role="status" aria-live="polite"></p>
+        <div class="editor-actions">
+          <button id="qr-enable" class="primary" type="button">Enable request QR code</button>
+          <button id="qr-regenerate" class="secondary hidden" type="button">Regenerate QR code</button>
+          <button id="qr-disable" class="danger hidden" type="button">Disable requests</button>
+          <button id="qr-refresh" class="secondary" type="button">Refresh requests</button>
+        </div>
+        <div id="qr-code-details" class="hidden">
+          <p>This QR code can be copied. Anyone on the allowed Local Only network can submit a request; every grant still needs your approval.</p>
+          <figure id="qr-code-image" class="share-qr-card"></figure>
+          <label>Request URL <input id="qr-request-url" class="copy-value" readonly></label>
+          <button id="qr-download" class="secondary" type="button">Download request QR image</button>
+        </div>
+        <div id="qr-pending-heading" class="grant-heading"><h3>Pending requests</h3><span id="qr-pending-count">0</span></div>
+        <div id="qr-pending-list" class="grant-list"></div>
+        <div id="qr-delivery-heading" class="grant-heading"><h3>Invitation delivery needs attention</h3></div>
+        <div id="qr-delivery-list" class="grant-list"></div>
+      </section>
+
       <section class="secure-access panel">
         <div class="secure-access-heading">
           <div>
@@ -359,14 +395,23 @@
       <header class="picker-header">
         <div>
           <p class="eyebrow">Secure access</p>
-          <h2>Add guest · Access now</h2>
+          <h2 id="user-dialog-title">Add guest · Access now</h2>
         </div>
         <button id="close-user-dialog" class="icon-button" type="button"
                 aria-label="Close add guest">×</button>
       </header>
 
       <div class="user-dialog-content">
-        <p class="user-dialog-intro">
+        <p id="qr-request-context" class="user-dialog-intro hidden" role="status"></p>
+        <section id="qr-request-review" class="qr-request-review hidden" aria-labelledby="qr-review-title">
+          <h3 id="qr-review-title">Review visitor request</h3>
+          <p>The visitor supplied these details. Their identity and email address have not been verified.</p>
+          <dl>
+            <div><dt>Claimed name</dt><dd id="qr-claimed-name"></dd></div>
+            <div><dt>Claimed email</dt><dd id="qr-claimed-email"></dd></div>
+          </dl>
+        </section>
+        <p id="user-dialog-generic-intro" class="user-dialog-intro">
           Create a named qURL for someone who should use this page.
         </p>
 
@@ -421,7 +466,7 @@
             <input id="send-invitation" type="checkbox">
           </label>
           <label id="verification-email-field" class="wide hidden">
-            <span>Guest email</span>
+            <span id="verification-email-label">Guest email</span>
             <input id="verification-email" type="email" maxlength="254"
                    autocomplete="email" placeholder="guest@example.com">
           </label>
@@ -457,6 +502,7 @@
           </div>
 
 
+          <label id="qr-owner-confirm-field" class="qr-owner-confirm hidden"><input id="qr-owner-confirm" type="checkbox"><span>I have reviewed the guest name, invitation email, and access duration above.</span></label>
           <button id="generate-qurl" class="primary" type="button">
             Create guest link
           </button>

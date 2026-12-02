@@ -29,6 +29,8 @@ from rate_limit import MinimumIntervalRateLimiter, SlidingWindowRateLimiter
 from schedules import ScheduleStore, Scheduler
 from invitations import invitation_grant
 from guest_access import GuestAccessState
+from qr_registry import QRRegistry
+from qr_request_store import QRRequestError, QRRequestStore
 from config import (
     ADMIN_TOKEN,
     SCHEDULE_DB_FILE,
@@ -67,6 +69,7 @@ from config import (
 from email_delivery import (
     EmailConfigError,
     SMTPConfigStore,
+    SMTPTestReceiptStore,
     NotificationTargetStore,
     VerificationRecipientStore,
     guest_invitation_email_content,
@@ -164,6 +167,13 @@ PAGE_STORE = PageStore(
 GUEST_ACCESS = GuestAccessState(PAGES_DIR)
 GUEST_MODE = os.getenv("ACCESS_PAGES_GUEST_MODE", "layerv")
 MANAGED_GUEST_MODE = "ACCESS_PAGES_GUEST_MODE" in os.environ
+QR_REQUEST_TOKEN = os.getenv("QR_REQUEST_TOKEN", "")
+QR_APP_SLUG = os.getenv("ACCESS_PAGES_APP_SLUG", "")
+QR_REQUEST_STORE = (QRRequestStore(Path(os.getenv(
+    "QR_REQUEST_DB", str(PAGES_DIR.parent / "admin-runtime" / "qr-requests.sqlite3"))))
+    if GUEST_MODE == "local" and QR_REQUEST_TOKEN else None)
+QR_REGISTRY = QRRegistry(Path(os.getenv(
+    "QR_REGISTRY_PATH", "/run/access-pages/local/qr/enabled.json")))
 POLICY_PUBLISHER = PolicyPublisher(
     POLICY_PUBLISH_URL,
     POLICY_PUBLISH_TOKEN,
@@ -171,6 +181,10 @@ POLICY_PUBLISHER = PolicyPublisher(
 )
 ACTIVITY_STORE = GuestActivityStore(ACTIVITY_DB_FILE)
 SMTP_CONFIG_STORE = SMTPConfigStore(SMTP_CONFIG_FILE)
+SMTP_TEST_RECEIPT_STORE = SMTPTestReceiptStore(
+    SMTP_CONFIG_FILE.with_name("smtp-test-receipt.json"),
+)
+SMTP_SETTINGS_LOCK = Lock()
 NOTIFICATION_TARGET_STORE = NotificationTargetStore(ALERT_CONFIG_FILE)
 VERIFICATION_RECIPIENTS = VerificationRecipientStore(
     VERIFICATION_RECIPIENT_FILE,
@@ -298,6 +312,68 @@ def token_hash(token: str) -> str:
     return sha256(token.encode("utf-8")).hexdigest()
 
 
+def recover_qr_requests() -> None:
+    """Reconcile intent with PageStore; recovery never grants or sends mail."""
+    if QR_REQUEST_STORE is None:
+        return
+    QR_REQUEST_STORE.recover_interrupted_notifications()
+    QR_REQUEST_STORE.recover_interrupted_delivery()
+    now = time.time()
+    local_mode = GUEST_MODE == "local" and GUEST_ACCESS.mode() == "local"
+    for page_id, _identifier in QR_REQUEST_STORE.enabled_codes():
+        with page_action_lock(page_id):
+            try:
+                PAGE_STORE.load(page_id)
+            except (PageNotFoundError, PageConfigError):
+                QR_REQUEST_STORE.disable(page_id, now=now)
+    QR_REQUEST_STORE.housekeeping(now=now)
+    reconcile_qr_associations()
+    QR_REGISTRY.publish(QR_REQUEST_STORE.enabled_identifiers() if local_mode else ())
+
+
+def reconcile_qr_associations() -> None:
+    """Close orphaned reservations and ended grants without creating access."""
+    if QR_REQUEST_STORE is None:
+        return
+    now = time.time()
+    local_mode = GUEST_MODE == "local" and GUEST_ACCESS.mode() == "local"
+    for association in QR_REQUEST_STORE.unsettled_associations():
+        page_id = association["page_id"]
+        with page_action_lock(page_id):
+            try:
+                page = PAGE_STORE.load(page_id)
+            except (PageNotFoundError, PageConfigError):
+                page = None
+            grant = next((item for item in page["access_grants"]
+                          if item["id"] == association["grant_id"]), None) if page else None
+            active = bool(grant and parse_time(grant["expires_at"]) > utc_now())
+            QR_REQUEST_STORE.reconcile(
+                association["id"], grant_exists=bool(grant), grant_active=active,
+                current_identifier=QR_REQUEST_STORE.active_identifier(page_id),
+                local_mode=local_mode and page is not None, now=now,
+            )
+
+
+def qr_admin_panel_url(origin: object, panel_path: object,
+                       header_origin: object, fetch_site: object,
+                       slug: str) -> str:
+    """Bind an owner email link to the same-origin HA admin browser."""
+    if (not isinstance(origin, str) or origin != header_origin
+            or fetch_site not in {None, "same-origin"} or len(origin) > 300
+            or not re.fullmatch(r"https?://(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\])(?::[0-9]{1,5})?", origin)
+            or not re.fullmatch(r"[a-z0-9_]{1,100}", slug)):
+        raise ValueError("Open Access Pages through authenticated Home Assistant Ingress")
+    parsed = urlparse(origin)
+    if (parsed.scheme not in {"http", "https"} or not parsed.netloc
+            or parsed.username or parsed.password or parsed.path
+            or parsed.params or parsed.query or parsed.fragment
+            or not parsed.hostname):
+        raise ValueError("Invalid Home Assistant origin")
+    if panel_path not in {f"/app/{slug}", f"/hassio/ingress/{slug}"}:
+        raise ValueError("Open this App from its authenticated Home Assistant panel")
+    return f"{origin}{panel_path}"
+
+
 class Handler(BaseHTTPRequestHandler):
     max_header_count = 64
     max_header_bytes = 32 * 1024
@@ -364,13 +440,17 @@ class Handler(BaseHTTPRequestHandler):
             super().log_request(code, size)
 
     def log_message(self, format, *args):
-        # Avoid writing query-string bearer tokens into normal request logs.
+        # Avoid writing query-string bearer tokens or QR identifiers into logs.
         safe_path = urlparse(self.path).path
+        if safe_path.startswith("/api/qr/requests/"):
+            safe_path = "/api/qr/requests/[redacted]"
         message = "%s - - [%s] %s\n" % (
             self.address_string(),
             self.log_date_time_string(),
             format % ((safe_path,) + args[1:])
-            if args and isinstance(args[0], str) and "?" in args[0]
+            if args and isinstance(args[0], str) and (
+                "?" in args[0] or safe_path == "/api/qr/requests/[redacted]"
+            )
             else format % args,
         )
         self.stderr_write(message)
@@ -1345,6 +1425,9 @@ class Handler(BaseHTTPRequestHandler):
                 locks.enter_context(page_action_lock(page_id))
             with GUEST_ACCESS.locked(exclusive=True):
                 GUEST_ACCESS.set_mode("transition")
+            if QR_REQUEST_STORE is not None:
+                QR_REQUEST_STORE.invalidate_all_after_rollback(now=time.time())
+                QR_REGISTRY.publish(())
             for page_id in page_ids:
                 SCHEDULE_STORE.pause_page(page_id, time.time(), revoke=True)
             pages_updated, grants = PAGE_STORE.revoke_all_access_grants()
@@ -1503,6 +1586,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self._valid_request_envelope():
             return
         path = urlparse(self.path).path
+        if path.startswith("/api/qr/"):
+            self._receive_qr_request(path)
+            return
         try:
             payload = self._read_json()
         except ValueError as error:
@@ -1522,6 +1608,76 @@ class Handler(BaseHTTPRequestHandler):
             admin_routes.handle_post(self, path, payload, RUNTIME)
             return
         self._send_json(404, {"error": "not found"})
+
+    def _receive_qr_request(self, path: str) -> None:
+        """A single token-authenticated path from the Local Only TLS listener."""
+        if (GUEST_MODE != "local" or QR_REQUEST_STORE is None or not QR_REQUEST_TOKEN
+                or GUEST_ACCESS.mode() != "local"
+                or len(self.headers.get_all("X-QR-Request-Token", [])) != 1
+                or not hmac.compare_digest(self.headers["X-QR-Request-Token"], QR_REQUEST_TOKEN)):
+            self._send_json(404, {"error": "not found"})
+            return
+        match = re.fullmatch(r"/api/qr/requests/([A-Za-z0-9_-]{32,64})", path)
+        if not match:
+            self._send_json(404, {"error": "not found"})
+            return
+        identifier = match.group(1)
+        try:
+            page_id = QR_REQUEST_STORE.lookup(identifier)
+            if page_id is None:
+                self._send_json(404, {"error": "not found"})
+                return
+            local = GUEST_ACCESS.local_config()
+            host = local["hostname"] if local["host_port"] == 443 else f"{local['hostname']}:{local['host_port']}"
+            if self.headers.get_all("Origin", []) != [f"https://{host}"]:
+                self._send_json(403, {"error": "Invalid request origin"})
+                return
+            payload = self._read_json(max_bytes=1024)
+            if set(payload) != {"name", "email"}:
+                self._send_json(400, {"error": "Invalid request"})
+                return
+            with page_action_lock(page_id), GUEST_ACCESS.locked(), SMTP_SETTINGS_LOCK:
+                if GUEST_ACCESS.mode() != "local" or QR_REQUEST_STORE.lookup(identifier) != page_id:
+                    self._send_json(404, {"error": "not found"})
+                    return
+                try:
+                    PAGE_STORE.load(page_id)
+                except (PageNotFoundError, PageConfigError):
+                    self._send_json(404, {"error": "not found"})
+                    return
+                config = SMTP_CONFIG_STORE.load()
+                admin_url = QR_REQUEST_STORE.admin_url(identifier)
+                if not SMTP_TEST_RECEIPT_STORE.verified_configuration(config) or not admin_url:
+                    self._send_json(HTTPStatus.SERVICE_UNAVAILABLE,
+                                    {"error": "Request unavailable"})
+                    return
+                request_id, created = QR_REQUEST_STORE.submit(
+                    identifier, payload["name"], payload["email"], now=time.time())
+                if created and QR_REQUEST_STORE.claim_notification(request_id, now=time.time()):
+                    accepted = False
+                    try:
+                        row = QR_REQUEST_STORE.row(request_id)
+                        review_url = (f"{admin_url}?" + urlencode({
+                            "qr_page": page_id, "qr_request": request_id,
+                        }))
+                        send_email(config, config.administrator_email,
+                                   "New Access Pages guest access request",
+                                   "A visitor requested temporary guest access.\n\n"
+                                   f"Name (unverified): {row['visitor_name']}\n"
+                                   f"Email (unverified): {row['visitor_email']}\n\n"
+                                   "Open authenticated Access Pages in Home Assistant to review this request:\n"
+                                   f"{review_url}\n\n"
+                                   "If the request does not open automatically, select it under Guests > Pending requests. "
+                                   "Opening this link never grants access.\n")
+                        accepted = True
+                    except (EmailConfigError, OSError):
+                        audit("qr_request_notification_failed", page_id=page_id)
+                    QR_REQUEST_STORE.notification_result(request_id, accepted=accepted)
+            self._send_json(HTTPStatus.ACCEPTED, {"received": True})
+        except QRRequestError:
+            self._send_json(400, {"error": "Invalid request"})
+        except (EmailConfigError, OSError, sqlite3.Error, ValueError):
+            self._send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Request unavailable"})
 
     def do_PUT(self):
         if not self._valid_request_envelope():
@@ -1553,11 +1709,15 @@ def retry_pending_policies():
 def run():
     PAGES_DIR.mkdir(parents=True, exist_ok=True)
     PAGE_STORE.recover_pending_revocations()
+    recover_qr_requests()
     def retain_recent_history():
         while True:
             try:
                 ACTIVITY_STORE.purge()
                 SCHEDULE_STORE.housekeeping(time.time())
+                if QR_REQUEST_STORE is not None:
+                    QR_REQUEST_STORE.housekeeping(now=time.time())
+                    reconcile_qr_associations()
             except (OSError, sqlite3.Error, ValueError):
                 audit("history_retention_unavailable")
             time.sleep(60)

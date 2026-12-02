@@ -251,3 +251,121 @@ test('mobile guest can use only saved controls and loses access after owner revo
   expect(revoked).toBe(401);
   expect((await (await request.get('/__calls')).json()).length).toBe(count + 1);
 });
+
+test('owner reviews unverified QR details and confirms the invitation recipient', async ({page}) => {
+  await page.route('**/api/admin/guest-access', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      mode: 'local', local_mode_supported: true, local_config: null, local_status: {},
+    }),
+  }));
+  await page.route('**/api/admin/pages/page-a/qr-requests', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      enabled: true, smtp_ready: true, local_ready: true, enablement_ready: true,
+      qr_url: 'https://demo.duckdns.org:8443/request/' + 'A'.repeat(43),
+      pending: [{id: 'req_' + 'A'.repeat(16), visitor_name: 'Test Visitor',
+        visitor_email: 'visitor@example.test', expires_at: Date.now() / 1000 + 3600,
+        notification: 'accepted'}],
+      delivery_issues: [],
+    }),
+  }));
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.locator('.page-card').filter({hasText: 'Page A'}).getByRole('button', {name: 'Guests', exact: true}).click();
+  const panel = app.locator('#qr-requests-panel');
+  await expect(panel.getByRole('heading', {name: 'Guest request QR code'})).toBeVisible();
+  await expect(panel).toContainText('The code never opens controls');
+  await expect(panel.getByRole('img', {name: 'QR code to request guest access'})).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await panel.getByRole('button', {name: 'Download request QR image'}).click();
+  expect((await downloadPromise).suggestedFilename()).toBe('access-request-qr.svg');
+  await panel.getByRole('button', {name: 'Review and create guest'}).click();
+  await expect(app.locator('#qurl-label')).toHaveValue('Test Visitor');
+  await expect(app.locator('#verification-email')).toHaveValue('visitor@example.test');
+  await expect(app.locator('#verification-email')).not.toHaveAttribute('readonly', '');
+  await expect(app.locator('#qr-request-review')).toContainText('not been verified');
+  await expect(app.getByRole('button', {name: 'Create guest and email invitation'})).toBeVisible();
+  let approvalBody;
+  await page.route('**/api/admin/pages/page-a/qr-requests/approve', async route => {
+    approvalBody = route.request().postDataJSON();
+    await route.fulfill({status: 200, contentType: 'application/json',
+      body: JSON.stringify({grant_id: 'grant_test', email_delivery: 'accepted'})});
+  });
+  await app.getByRole('button', {name: 'Create guest and email invitation'}).click();
+  await expect(app.locator('#user-dialog-status')).toContainText('confirm the guest details');
+  expect(approvalBody).toBeUndefined();
+  await app.locator('#qr-owner-confirm').check();
+  await app.locator('#verification-email').fill('confirmed@example.test');
+  await expect(app.locator('#qr-owner-confirm')).not.toBeChecked();
+  await app.locator('#qr-owner-confirm').check();
+  await app.getByRole('button', {name: 'Create guest and email invitation'}).click();
+  await expect.poll(() => approvalBody).toMatchObject({
+    request_id: 'req_' + 'A'.repeat(16), label: 'Test Visitor',
+    recipient_email: 'confirmed@example.test', lifetime: '24h',
+  });
+});
+
+test('owner email link opens the specific pending request without granting access', async ({page}) => {
+  await page.route('**/api/admin/guest-access', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      mode: 'local', local_mode_supported: true, local_config: null, local_status: {},
+    }),
+  }));
+  await page.route('**/api/admin/pages/page-a/qr-requests', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      available: true, enabled: true, smtp_ready: true, local_ready: true,
+      enablement_ready: true, qr_url: '',
+      pending: [{id: 'req_' + 'A'.repeat(16), visitor_name: 'Visitor Claim',
+        visitor_email: 'claimed@example.test', expires_at: Date.now() / 1000 + 3600,
+        notification: 'accepted'}], delivery_issues: [],
+    }),
+  }));
+  await page.goto('/ha?qr_page=page-a&qr_request=req_' + 'A'.repeat(16));
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await expect(app.locator('#qr-request-review')).toBeVisible();
+  await expect(app.locator('#qr-claimed-name')).toHaveText('Visitor Claim');
+  await expect(app.locator('#qr-claimed-email')).toHaveText('claimed@example.test');
+  await expect(app.locator('#qr-owner-confirm')).not.toBeChecked();
+});
+
+test('App-wide QR setting off explains setup and hides page QR controls', async ({page}) => {
+  await page.route('**/api/admin/guest-access', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      mode: 'local', local_mode_supported: true, local_config: null, local_status: {},
+    }),
+  }));
+  await page.route('**/api/admin/pages/page-a/qr-requests', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({available: false}),
+  }));
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.locator('.page-card').filter({hasText: 'Page A'}).getByRole('button', {name: 'Guests', exact: true}).click();
+  await expect(app.locator('#qr-app-setup')).toBeVisible();
+  await expect(app.locator('#qr-app-setup')).toContainText('qr_guest_requests_enabled');
+  await expect(app.locator('#qr-enable')).toBeHidden();
+  await expect(app.locator('#qr-pending-list')).toBeHidden();
+});
+
+test('owner cannot enable wall QR before Local Only HTTPS is configured', async ({page}) => {
+  await page.route('**/api/admin/guest-access', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      mode: 'local', local_mode_supported: true, local_config: null, local_status: {},
+    }),
+  }));
+  await page.route('**/api/admin/pages/page-a/qr-requests', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      enabled: false, smtp_ready: true, local_ready: false, enablement_ready: false,
+      qr_url: '', pending: [], delivery_issues: [],
+    }),
+  }));
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.locator('.page-card').filter({hasText: 'Page A'}).getByRole('button', {name: 'Guests', exact: true}).click();
+  const panel = app.locator('#qr-requests-panel');
+  await expect(panel.getByRole('heading', {name: 'Set up the guest HTTPS address'})).toBeVisible();
+  await expect(panel.getByRole('button', {name: 'Enable request QR code'})).toBeHidden();
+  await expect(panel.getByRole('heading', {name: 'Pending requests'})).toBeHidden();
+  await expect(panel.getByRole('heading', {name: 'Invitation delivery needs attention'})).toBeHidden();
+  await panel.getByRole('button', {name: 'Open Local Only HTTPS setup'}).click();
+  await expect(app.locator('#guest-access-panel')).toBeVisible();
+  await expect(app.locator('#local-guest-settings')).toHaveAttribute('open', '');
+});

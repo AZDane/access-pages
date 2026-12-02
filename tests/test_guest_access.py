@@ -119,6 +119,7 @@ class GuestAccessSecurityTests(unittest.TestCase):
             listener = load_worker('local_listener')
         handler = object.__new__(listener.LocalGuestHandler)
         handler.server = Mock(expiry=time.time() + 3600)
+        handler.path = '/g/page-a/grant_abcdefghijklmnop/'
         handler._deny = Mock()
         with (patch.object(listener, 'local_dns_allowed', return_value=False),
               patch.object(listener, 'HTTPConnection') as upstream):
@@ -148,6 +149,167 @@ class GuestAccessSecurityTests(unittest.TestCase):
         handler.send_header = Mock()
         handler.end_headers = Mock()
         return handler
+
+    def test_disabled_qr_identifier_stops_at_listener_before_guest_infrastructure(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        handler.path = '/request/' + 'A' * 43
+        with (patch.object(listener, 'QR_REQUEST_TOKEN', 'private-test-token'),
+              patch.object(listener.QR_ROUTES, 'allows', return_value=False) as registry,
+              patch.object(listener, '_routes') as guest_routes,
+              patch.object(listener, 'HTTPConnection') as backend,
+              patch.object(listener.REQUEST_SLOTS, 'acquire') as slots):
+            handler._proxy('POST')
+        registry.assert_called_once_with('A' * 43)
+        handler._deny.assert_called_once_with(listener.HTTPStatus.NOT_FOUND)
+        guest_routes.assert_not_called()
+        backend.assert_not_called()
+        slots.assert_not_called()
+
+    def test_app_option_off_stops_qr_before_identifier_lookup_or_body(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        handler.path = '/request/' + 'A' * 43
+        with (patch.object(listener, 'QR_REQUEST_TOKEN', ''),
+              patch.object(listener.QR_ROUTES, 'allows') as registry,
+              patch.object(listener, '_routes') as guest_routes,
+              patch.object(listener, 'HTTPConnection') as backend,
+              patch.object(listener.REQUEST_SLOTS, 'acquire') as slots):
+            handler._proxy('POST')
+        handler._deny.assert_called_once_with(listener.HTTPStatus.NOT_FOUND)
+        registry.assert_not_called()
+        guest_routes.assert_not_called()
+        backend.assert_not_called()
+        slots.assert_not_called()
+
+    def test_enabled_qr_post_forwards_only_form_fields_and_origin(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        identifier = 'A' * 43
+        handler.path = '/request/' + identifier
+        handler.headers.add_header('Origin', 'https://test.duckdns.org:8443')
+        handler.headers.add_header('Content-Type', 'application/x-www-form-urlencoded')
+        body = b'name=Visitor&email=guest%40example.test'
+        handler.headers.add_header('Content-Length', str(len(body)))
+        handler.rfile = BytesIO(body)
+        response = Mock(status=listener.HTTPStatus.ACCEPTED)
+        response.read.return_value = b'{"received":true}'
+        with (patch.object(listener.QR_ROUTES, 'allows', return_value=True),
+              patch.object(listener, 'QR_REQUEST_TOKEN', 'private-test-token'),
+              patch.object(listener, 'local_dns_allowed', return_value=True),
+              patch.object(listener.QR_SOURCE_LIMIT, 'allow', return_value=True),
+              patch.object(listener.QR_IDENTIFIER_LIMIT, 'allow', return_value=True),
+              patch.object(listener.QR_GLOBAL_LIMIT, 'allow', return_value=True),
+              patch.object(listener, 'HTTPConnection') as connection,
+              patch.object(listener, '_routes') as guest_routes):
+            connection.return_value.getresponse.return_value = response
+            handler._proxy('POST')
+        guest_routes.assert_not_called()
+        request = connection.return_value.request.call_args
+        self.assertEqual(request.args[:2], ('POST', '/api/qr/requests/' + identifier))
+        self.assertEqual(json.loads(request.kwargs['body']),
+                         {'name': 'Visitor', 'email': 'guest@example.test'})
+        self.assertEqual(request.kwargs['headers'], {
+            'Content-Type': 'application/json',
+            'Origin': 'https://test.duckdns.org:8443',
+            'X-QR-Request-Token': 'private-test-token',
+        })
+        handler._deny.assert_not_called()
+
+    def test_qr_form_limits_referer_to_its_own_origin(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        handler._qr_html(listener.HTTPStatus.OK, listener.QR_FORM, form=True)
+        headers = dict(call.args for call in handler.send_header.call_args_list)
+        self.assertEqual(headers['Referrer-Policy'], 'same-origin')
+        self.assertIn("style-src 'sha256-" + listener.QR_STYLE_HASH + "'",
+                      headers['Content-Security-Policy'])
+        self.assertNotIn('unsafe-inline', headers['Content-Security-Policy'])
+        self.assertNotIn(b'test.duckdns.org', listener.QR_FORM)
+
+    def test_enabled_qr_post_accepts_exact_referer_when_safari_omits_origin(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        identifier = 'A' * 43
+        handler.path = '/request/' + identifier
+        handler.headers.add_header('Referer',
+                                   'https://test.duckdns.org:8443' + handler.path)
+        handler.headers.add_header('Content-Type', 'application/x-www-form-urlencoded')
+        body = b'name=Visitor&email=guest%40example.test'
+        handler.headers.add_header('Content-Length', str(len(body)))
+        handler.rfile = BytesIO(body)
+        handler.command = 'POST'
+        response = Mock(status=listener.HTTPStatus.ACCEPTED)
+        response.read.return_value = b'{"received":true}'
+        with (patch.object(listener.QR_ROUTES, 'allows', return_value=True),
+              patch.object(listener, 'QR_REQUEST_TOKEN', 'private-test-token'),
+              patch.object(listener, 'local_dns_allowed', return_value=True),
+              patch.object(listener.QR_SOURCE_LIMIT, 'allow', return_value=True),
+              patch.object(listener.QR_IDENTIFIER_LIMIT, 'allow', return_value=True),
+              patch.object(listener.QR_GLOBAL_LIMIT, 'allow', return_value=True),
+              patch.object(listener, 'HTTPConnection') as connection):
+            connection.return_value.getresponse.return_value = response
+            handler._proxy('POST')
+        self.assertEqual(connection.return_value.request.call_args.kwargs['headers']['Origin'],
+                         'https://test.duckdns.org:8443')
+        handler._deny.assert_not_called()
+
+    def test_qr_post_rejects_missing_origin_without_exact_referer(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        handler.path = '/request/' + 'A' * 43
+        handler.headers.add_header('Referer', 'https://attacker.example/request/' + 'A' * 43)
+        handler.headers.add_header('Content-Type', 'application/x-www-form-urlencoded')
+        handler.headers.add_header('Content-Length', '10')
+        handler.command = 'POST'
+        handler.rfile = Mock()
+        with (patch.object(listener.QR_ROUTES, 'allows', return_value=True),
+              patch.object(listener, 'QR_REQUEST_TOKEN', 'private-test-token'),
+              patch.object(listener, 'local_dns_allowed', return_value=True),
+              patch.object(listener, 'HTTPConnection') as connection,
+              patch.object(listener.sys, 'stderr')):
+            handler._proxy('POST')
+        handler._deny.assert_called_once_with(listener.HTTPStatus.FORBIDDEN)
+        handler.rfile.read.assert_not_called()
+        connection.assert_not_called()
+
+    def test_qr_post_rejects_cross_site_even_with_matching_referer(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        handler.path = '/request/' + 'A' * 43
+        handler.headers.add_header('Referer',
+                                   'https://test.duckdns.org:8443' + handler.path)
+        handler.headers.add_header('Sec-Fetch-Site', 'cross-site')
+        handler.headers.add_header('Content-Type', 'application/x-www-form-urlencoded')
+        handler.headers.add_header('Content-Length', '10')
+        handler.command = 'POST'
+        handler.rfile = Mock()
+        with (patch.object(listener.QR_ROUTES, 'allows', return_value=True),
+              patch.object(listener, 'QR_REQUEST_TOKEN', 'private-test-token'),
+              patch.object(listener, 'local_dns_allowed', return_value=True),
+              patch.object(listener, 'HTTPConnection') as connection,
+              patch.object(listener.sys, 'stderr')):
+            handler._proxy('POST')
+        handler._deny.assert_called_once_with(listener.HTTPStatus.FORBIDDEN)
+        handler.rfile.read.assert_not_called()
+        connection.assert_not_called()
+
+    def test_enabled_qr_rejects_foreign_origin_without_body_or_backend(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        handler.path = '/request/' + 'A' * 43
+        handler.headers.add_header('Origin', 'https://attacker.example')
+        handler.headers.add_header('Content-Type', 'application/x-www-form-urlencoded')
+        handler.headers.add_header('Content-Length', '10')
+        handler.rfile = Mock()
+        with (patch.object(listener.QR_ROUTES, 'allows', return_value=True),
+              patch.object(listener, 'QR_REQUEST_TOKEN', 'private-test-token'),
+              patch.object(listener, 'local_dns_allowed', return_value=True),
+              patch.object(listener, 'HTTPConnection') as connection):
+            handler._proxy('POST')
+        handler._deny.assert_called_once_with(listener.HTTPStatus.FORBIDDEN)
+        handler.rfile.read.assert_not_called()
+        connection.assert_not_called()
 
     def test_local_listener_rejects_upstream_header_splitting(self):
         listener = self._local_listener()
