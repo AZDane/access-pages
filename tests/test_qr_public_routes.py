@@ -75,6 +75,18 @@ class QRPublicRouteTests(unittest.TestCase):
         self.pages.load.assert_not_called()
         self.handler._read_json.assert_not_called()
 
+    def test_qr_identifier_is_redacted_from_gateway_log(self):
+        handler = object.__new__(server.Handler)
+        handler.path = "/api/qr/requests/" + self.identifier
+        handler.address_string = lambda: "127.0.0.1"
+        handler.log_date_time_string = lambda: "test time"
+        handler.stderr_write = Mock()
+        handler.log_message('"%s" %s %s',
+                            f"POST {handler.path} HTTP/1.1", "202", "-")
+        message = handler.stderr_write.call_args.args[0]
+        self.assertNotIn(self.identifier, message)
+        self.assertIn("/api/qr/requests/[redacted]", message)
+
     def test_layerv_rejects_before_lookup_or_body_read(self):
         with patch.object(server, "GUEST_MODE", "layerv"):
             self.call()

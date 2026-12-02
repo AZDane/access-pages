@@ -440,13 +440,17 @@ class Handler(BaseHTTPRequestHandler):
             super().log_request(code, size)
 
     def log_message(self, format, *args):
-        # Avoid writing query-string bearer tokens into normal request logs.
+        # Avoid writing query-string bearer tokens or QR identifiers into logs.
         safe_path = urlparse(self.path).path
+        if safe_path.startswith("/api/qr/requests/"):
+            safe_path = "/api/qr/requests/[redacted]"
         message = "%s - - [%s] %s\n" % (
             self.address_string(),
             self.log_date_time_string(),
             format % ((safe_path,) + args[1:])
-            if args and isinstance(args[0], str) and "?" in args[0]
+            if args and isinstance(args[0], str) and (
+                "?" in args[0] or safe_path == "/api/qr/requests/[redacted]"
+            )
             else format % args,
         )
         self.stderr_write(message)
