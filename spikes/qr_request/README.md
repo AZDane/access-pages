@@ -79,6 +79,18 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
 
 ## Proposed request lifecycle
 
+The App already offers an approved guest's access-link QR labeled “Access
+Pages qURL” in the sharing panel. The permanent QR must be presented as a
+different object: **Request Access QR**, located in Local Only page settings,
+with a visible explanation that scanning submits a request and never grants
+access. Do not place it in the existing invitation-sharing panel or label both
+as generic “QR code” controls. A printable card should carry the QR with text
+such as “Request temporary access. Scan and enter your name and email. The
+owner will review your request. If approved, your access link will arrive by
+email.” The request form and receipt use the same generic purpose statement,
+without the page name, entities, Areas, or available actions. The admin UI
+should preview this visitor wording before enabling or printing the QR.
+
 1. Store only a random QR identifier/generation and a 24-hour pending
    request containing validated name and email. The public form uses generic
    text and returns the same response for valid submissions and duplicates.
@@ -265,6 +277,10 @@ is enabled in the App.
 - Confirm the request journal's global cap, per-source rates, short retention
   periods, and audit fields during security review. The prototype implements
   only the per-QR pending cap; no public input or rate limiter exists here.
+- Verify with a novice reviewer that the permanent Request Access QR is not
+  mistaken for an approved guest's access-link QR. The printed card, admin
+  settings, request form, and receipt must each state when owner approval and
+  email delivery occur; none may promise immediate access.
 
 ## Upstream sources
 
