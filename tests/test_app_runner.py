@@ -51,6 +51,25 @@ class AppRunnerTests(unittest.TestCase):
         )
         connection.close.assert_called_once()
 
+    def test_supervisor_installed_slug_builds_authenticated_admin_link(self):
+        response = Mock(status=200)
+        response.read.return_value = json.dumps({
+            "data": {"slug": "d3aed051_access_pages"},
+        }).encode()
+        connection = Mock()
+        connection.getresponse.return_value = response
+        with (
+            patch.dict(os.environ, {"SUPERVISOR_TOKEN": "synthetic"}, clear=True),
+            patch.object(app_runner.http.client, "HTTPConnection", return_value=connection),
+        ):
+            self.assertEqual(app_runner._supervisor_app_slug(), "d3aed051_access_pages")
+        response.read.return_value = json.dumps({"data": {"slug": "../unsafe"}}).encode()
+        with (
+            patch.dict(os.environ, {"SUPERVISOR_TOKEN": "synthetic"}, clear=True),
+            patch.object(app_runner.http.client, "HTTPConnection", return_value=connection),
+        ):
+            self.assertEqual(app_runner._supervisor_app_slug(), "")
+
     def test_supervisor_guest_port_fails_closed_for_invalid_mapping(self):
         for port in (None, True, 0, 65536, "8443"):
             with self.subTest(port=port):

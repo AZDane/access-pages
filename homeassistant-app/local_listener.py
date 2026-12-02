@@ -14,7 +14,7 @@ import socket
 import ssl
 import threading
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from guest_access import certificate_expiry, local_dns_allowed, validate_local_config
 from rate_limit import SlidingWindowRateLimiter
@@ -25,6 +25,7 @@ ROOT = Path(os.environ.get("LOCAL_GUEST_DIR", "/data/local-guest"))
 ROUTES = Path(os.environ.get("LOCAL_GUEST_ROUTES", "/run/access-pages/local/routes.json"))
 QR_ROUTES = QRRegistry(Path(os.environ.get(
     "LOCAL_QR_ROUTES", "/run/access-pages/local/qr/enabled.json")))
+QR_REQUEST_TOKEN = os.environ.get("QR_REQUEST_TOKEN", "")
 CERT = ROOT / "tls" / "certificate.pem"
 KEY = ROOT / "tls" / "private-key.pem"
 DNS_STATUS = ROOT / "dns-status.json"
@@ -39,6 +40,22 @@ CONNECTION_SLOTS = threading.BoundedSemaphore(32)
 CONNECTION_LIFETIME_SECONDS = 45
 MAX_HEADER_BYTES = 16_384
 BOOTSTRAP_LIMIT = SlidingWindowRateLimiter(30, 60, max_keys=4096)
+QR_SOURCE_LIMIT = SlidingWindowRateLimiter(5, 600, max_keys=4096)
+QR_IDENTIFIER_LIMIT = SlidingWindowRateLimiter(25, 3600, max_keys=256)
+QR_GLOBAL_LIMIT = SlidingWindowRateLimiter(100, 3600, max_keys=1)
+QR_REQUEST_SLOTS = threading.BoundedSemaphore(8)
+QR_FORM = (b'<!doctype html><html lang="en"><meta charset="utf-8">'
+           b'<meta name="viewport" content="width=device-width,initial-scale=1">'
+           b'<title>Request guest access</title><h1>Request guest access</h1>'
+           b'<p>Enter your name and email address. The owner will review your request. '
+           b'Submitting does not give you access.</p>'
+           b'<form method="post"><label>Name <input name="name" required maxlength="80" '
+           b'autocomplete="name"></label><br><label>Email <input name="email" '
+           b'type="email" required maxlength="254" autocomplete="email"></label><br>'
+           b'<button type="submit">Send request</button></form></html>')
+QR_RECEIVED = (b'<!doctype html><html lang="en"><meta charset="utf-8">'
+               b'<title>Request received</title><h1>Request received</h1>'
+               b'<p>If approved, the owner will email you a separate guest invitation.</p></html>')
 
 
 def _routes() -> dict[str, str]:
@@ -202,12 +219,13 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
         # A disabled QR feature has no route into the guest service or admin
         # gateway. The small, metadata-free projection is checked before any
         # request slot, body read, or backend connection is allocated.
-        qr_path = QR_PATH.fullmatch(urlsplit(self.path).path)
+        parsed_qr = urlsplit(self.path)
+        qr_path = QR_PATH.fullmatch(parsed_qr.path)
         if qr_path:
             if not QR_ROUTES.allows(qr_path.group(1)):
                 self._deny(HTTPStatus.NOT_FOUND)
                 return
-            self._deny(HTTPStatus.SERVICE_UNAVAILABLE)
+            self._qr_request(method, parsed_qr, qr_path.group(1))
             return
         if not REQUEST_SLOTS.acquire(blocking=False):
             self._deny()
@@ -303,6 +321,102 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
             self._deny()
         finally:
             REQUEST_SLOTS.release()
+
+    def _qr_html(self, status: int, body: bytes) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _qr_request(self, method: str, parsed, identifier: str) -> None:
+        """The only public request path; never forwards guest cookies or actions."""
+        if not QR_REQUEST_TOKEN or not QR_REQUEST_SLOTS.acquire(blocking=False):
+            self._deny()
+            return
+        try:
+            allowed_host = (HOSTNAME if PORT == 443 else f"{HOSTNAME}:{PORT}")
+            hosts = self.headers.get_all("Host", [])
+            if (hosts != [allowed_host] or parsed.query or parsed.fragment
+                    or parsed.scheme or parsed.netloc):
+                self._deny(HTTPStatus.NOT_FOUND)
+                return
+            if time.time() >= self.server.expiry or not local_dns_allowed(
+                    DNS_STATUS, HOSTNAME, CONFIG["private_ip"]):
+                self._deny()
+                return
+            if method == "GET":
+                if self.headers.get("Content-Length") or self.headers.get("Transfer-Encoding"):
+                    self._deny(HTTPStatus.BAD_REQUEST)
+                    return
+                self._qr_html(HTTPStatus.OK, QR_FORM)
+                return
+            if method != "POST" or self.headers.get("Transfer-Encoding") or self.headers.get("Expect"):
+                self._deny(HTTPStatus.BAD_REQUEST)
+                return
+            origins = self.headers.get_all("Origin", [])
+            if origins != [f"https://{allowed_host}"]:
+                self._deny(HTTPStatus.FORBIDDEN)
+                return
+            if self.headers.get_all("Content-Type", []) != ["application/x-www-form-urlencoded"]:
+                self._deny(HTTPStatus.BAD_REQUEST)
+                return
+            lengths = self.headers.get_all("Content-Length", [])
+            try:
+                size = int(lengths[0]) if len(lengths) == 1 else -1
+            except ValueError:
+                size = -1
+            if not 1 <= size <= 1024:
+                self._deny(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                return
+            source = self.client_address[0]
+            if (not QR_SOURCE_LIMIT.allow(source)
+                    or not QR_IDENTIFIER_LIMIT.allow(identifier)
+                    or not QR_GLOBAL_LIMIT.allow("all")):
+                self._deny(HTTPStatus.TOO_MANY_REQUESTS)
+                return
+            try:
+                fields = parse_qs(self.rfile.read(size).decode("utf-8"),
+                                  strict_parsing=True, max_num_fields=2,
+                                  keep_blank_values=True)
+            except (UnicodeError, ValueError):
+                self._deny(HTTPStatus.BAD_REQUEST)
+                return
+            if set(fields) != {"name", "email"} or any(len(value) != 1 for value in fields.values()):
+                self._deny(HTTPStatus.BAD_REQUEST)
+                return
+            if time.time() >= self.server.expiry or not local_dns_allowed(
+                    DNS_STATUS, HOSTNAME, CONFIG["private_ip"]):
+                self._deny()
+                return
+            body = json.dumps({"name": fields["name"][0], "email": fields["email"][0]}).encode("utf-8")
+            backend = HTTPConnection("127.0.0.1", 8081, timeout=20)
+            try:
+                backend.request("POST", f"/api/qr/requests/{identifier}", body=body,
+                                headers={"Content-Type": "application/json",
+                                         "Origin": origins[0],
+                                         "X-QR-Request-Token": QR_REQUEST_TOKEN})
+                result = backend.getresponse()
+                result.read(2048)
+                if time.time() >= self.server.expiry or not local_dns_allowed(
+                        DNS_STATUS, HOSTNAME, CONFIG["private_ip"]):
+                    self._deny(HTTPStatus.SERVICE_UNAVAILABLE)
+                    return
+                if result.status == HTTPStatus.ACCEPTED:
+                    self._qr_html(HTTPStatus.ACCEPTED, QR_RECEIVED)
+                else:
+                    self._deny(HTTPStatus.SERVICE_UNAVAILABLE)
+            except OSError:
+                self._deny(HTTPStatus.SERVICE_UNAVAILABLE)
+            finally:
+                backend.close()
+        finally:
+            QR_REQUEST_SLOTS.release()
 
 
 if __name__ == "__main__":

@@ -1,10 +1,13 @@
 """Administrative HTTP routes using shared gateway runtime services."""
 
 import schedule_routes
+import qr_admin
 
 
 def handle_get(handler, parsed, path, runtime):
     if schedule_routes.handle(handler, path, runtime):
+        return
+    if qr_admin.handle_get(handler, path, runtime):
         return
     if path == "/api/admin/guest-access":
         if handler._require_admin():
@@ -139,6 +142,8 @@ def handle_get(handler, parsed, path, runtime):
 
 def handle_post(handler, path, payload, runtime):
     if schedule_routes.handle(handler, path, runtime, payload):
+        return
+    if qr_admin.handle_post(handler, path, payload, runtime):
         return
     if path == "/api/admin/guest-access/mode":
         if handler._require_admin():
@@ -487,6 +492,9 @@ def handle_delete(handler, path, runtime):
                 runtime.SCHEDULE_STORE.pause_page(page_id, runtime.time.time(), revoke=True)
                 runtime.POLICY_PUBLISHER.prepare(page_id)
                 runtime.PAGE_STORE.delete(page_id)
+                if runtime.QR_REQUEST_STORE is not None:
+                    runtime.QR_REQUEST_STORE.disable(page_id, now=runtime.time.time())
+                    runtime.QR_REGISTRY.publish(runtime.QR_REQUEST_STORE.enabled_identifiers())
                 policy_cleanup_pending = False
                 try:
                     runtime.POLICY_PUBLISHER.delete(page_id)

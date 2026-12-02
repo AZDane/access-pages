@@ -483,6 +483,7 @@ def _admin_gateway_environment(options: dict, config: dict, mode: str = "layerv"
         "QR_REQUEST_DB": str(QR_REQUEST_DB),
         "QR_REGISTRY_PATH": str(LOCAL_QR_ROUTES),
         "QR_REQUEST_TOKEN": config["qr_request_token"] if mode == "local" else "",
+        "ACCESS_PAGES_APP_SLUG": _supervisor_app_slug() if mode == "local" else "",
     }
 
 
@@ -889,6 +890,25 @@ def _supervisor_guest_host_port() -> int | None:
         return port if isinstance(port, int) and not isinstance(port, bool) and 1 <= port <= 65535 else None
     except (OSError, ValueError, TypeError, AttributeError):
         return None
+    finally:
+        connection.close()
+
+
+def _supervisor_app_slug() -> str:
+    """Use Supervisor's installed slug for a stable authenticated UI route."""
+    token = os.getenv("SUPERVISOR_TOKEN", "").strip()
+    if not token:
+        return ""
+    connection = http.client.HTTPConnection("supervisor", timeout=5)
+    try:
+        connection.request("GET", "/addons/self/info", headers={"Authorization": f"Bearer {token}"})
+        response = connection.getresponse()
+        if response.status != 200:
+            return ""
+        slug = json.loads(response.read(65_536)).get("data", {}).get("slug", "")
+        return slug if isinstance(slug, str) and re.fullmatch(r"[a-z0-9_]{1,100}", slug) else ""
+    except (OSError, ValueError, TypeError, AttributeError):
+        return ""
     finally:
         connection.close()
 

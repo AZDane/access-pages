@@ -219,3 +219,36 @@ test('mobile guest can use only saved controls and loses access after owner revo
   expect(revoked).toBe(401);
   expect((await (await request.get('/__calls')).json()).length).toBe(count + 1);
 });
+
+test('owner sees that wall QR only requests access and reviews a prefilled guest form', async ({page}) => {
+  await page.route('**/api/admin/guest-access', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      mode: 'local', local_mode_supported: true, local_config: null, local_status: {},
+    }),
+  }));
+  await page.route('**/api/admin/pages/page-a/qr-requests', route => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({
+      enabled: true, smtp_ready: true, enablement_ready: true,
+      qr_url: 'https://demo.duckdns.org:8443/request/' + 'A'.repeat(43),
+      pending: [{id: 'req_' + 'A'.repeat(16), visitor_name: 'Test Visitor',
+        visitor_email: 'visitor@example.test', expires_at: Date.now() / 1000 + 3600,
+        notification: 'accepted'}],
+      delivery_issues: [],
+    }),
+  }));
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.locator('.page-card').filter({hasText: 'Page A'}).getByRole('button', {name: 'Guests', exact: true}).click();
+  const panel = app.locator('#qr-requests-panel');
+  await expect(panel.getByRole('heading', {name: 'Wall QR code for requesting access'})).toBeVisible();
+  await expect(panel).toContainText('Scanning never opens controls');
+  await expect(panel.getByRole('img', {name: 'QR code to request guest access'})).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await panel.getByRole('button', {name: 'Download request QR image'}).click();
+  expect((await downloadPromise).suggestedFilename()).toBe('access-request-qr.svg');
+  await panel.getByRole('button', {name: 'Review and create guest'}).click();
+  await expect(app.locator('#qurl-label')).toHaveValue('Test Visitor');
+  await expect(app.locator('#verification-email')).toHaveValue('visitor@example.test');
+  await expect(app.locator('#verification-email')).toHaveAttribute('readonly', '');
+  await expect(app.getByRole('button', {name: 'Approve and email guest link'})).toBeVisible();
+});

@@ -215,17 +215,27 @@ class SMTPTestReceiptStore:
         return True
 
     def recent(self, config: SMTPConfig, *, now: float | None = None) -> bool:
+        if not self.verified_configuration(config):
+            return False
         current = time.time() if now is None else now
         try:
             value = json.loads(self.path.read_text(encoding="utf-8"))
             tested_at = value["tested_at"]
             return (
-                isinstance(value, dict) and value.get("version") == 1
-                and value.get("fingerprint") == self._fingerprint(config)
-                and isinstance(tested_at, (int, float)) and not isinstance(tested_at, bool)
-                and math.isfinite(tested_at)
-                and 0 <= current - tested_at <= self.MAX_AGE_SECONDS
+                0 <= current - tested_at <= self.MAX_AGE_SECONDS
             )
+        except (OSError, ValueError, TypeError, KeyError):
+            return False
+
+    def verified_configuration(self, config: SMTPConfig) -> bool:
+        """Keep an enabled QR working until its tested SMTP settings change."""
+        try:
+            value = json.loads(self.path.read_text(encoding="utf-8"))
+            tested_at = value["tested_at"]
+            return (isinstance(value, dict) and value.get("version") == 1
+                    and value.get("fingerprint") == self._fingerprint(config)
+                    and isinstance(tested_at, (int, float)) and not isinstance(tested_at, bool)
+                    and math.isfinite(tested_at) and 0 <= tested_at <= time.time())
         except (OSError, ValueError, TypeError, KeyError):
             return False
 

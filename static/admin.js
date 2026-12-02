@@ -57,6 +57,11 @@ const usersPreviewButton = document.getElementById("users-preview");
 const usersTitle = document.getElementById("users-title");
 const addUserButton = document.getElementById("add-user");
 const userDialog = document.getElementById("user-dialog");
+const qrPanel = document.getElementById("qr-requests-panel");
+const qrStatus = document.getElementById("qr-requests-status");
+const qrPendingList = document.getElementById("qr-pending-list");
+const qrDeliveryList = document.getElementById("qr-delivery-list");
+let selectedQrRequest = null;
 const userDialogStatus = document.getElementById("user-dialog-status");
 const closeUserDialogButton = document.getElementById("close-user-dialog");
 const qurlLabelInput = document.getElementById("qurl-label");
@@ -2293,6 +2298,11 @@ function setUserDialogStatus(message, kind = "", fields = []) {
 }
 
 function openUserDialog() {
+  selectedQrRequest = null;
+  userDialog.classList.remove("qr-request-flow");
+  document.getElementById("qr-request-context").classList.add("hidden");
+  verificationEmailInput.readOnly = false;
+  generateQurlButton.textContent = "Create guest link";
   clearGuestErrors(userDialog);
   setUserDialogStatus("");
   qurlLabelInput.value = "";
@@ -2312,6 +2322,10 @@ function openUserDialog() {
 
 async function generateQurl() {
   if (generateQurlButton.disabled) return;
+  if (selectedQrRequest) {
+    await approveQrRequest();
+    return;
+  }
   clearGuestErrors(userDialog);
   if (!currentPage || !editingExisting) {
     setUserDialogStatus("Save the page before generating a qURL.", "error");
@@ -2655,6 +2669,148 @@ function setGuestCountStatus(page) {
   );
 }
 
+function qrRequestApiPath(action = "") {
+  return `api/admin/pages/${encodeURIComponent(currentPage.id)}/qr-requests${action ? `/${action}` : ""}`;
+}
+
+async function mutateQrRequests(action, body = {}) {
+  const response = await adminApi.fetch(qrRequestApiPath(action), {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(body),
+  });
+  const data = await responseJson(response, "Could not update guest requests");
+  if (!response.ok) throw new Error(data.error || "Could not update guest requests");
+  await loadQrRequests();
+  return data;
+}
+
+function openQrRequest(request) {
+  openUserDialog();
+  selectedQrRequest = request;
+  userDialog.classList.add("qr-request-flow");
+  const context = document.getElementById("qr-request-context");
+  context.textContent = "Review this unverified visitor request. Choose how long access should last, then explicitly create and email a new guest link.";
+  context.classList.remove("hidden");
+  qurlLabelInput.value = request.visitor_name;
+  verificationEmailInput.value = request.visitor_email;
+  verificationEmailInput.readOnly = true;
+  verificationEmailField.classList.remove("hidden");
+  generateQurlButton.textContent = "Approve and email guest link";
+  guestSaved(userDialog);
+  qurlLabelInput.focus();
+}
+
+async function approveQrRequest() {
+  const request = selectedQrRequest;
+  if (!request || !currentPage) return;
+  const label = qurlLabelInput.value.trim();
+  if (!label) {
+    setUserDialogStatus("Enter a guest name before approving.", "error", ["qurl-label"]);
+    return;
+  }
+  setGuestBusy(userDialog, true);
+  generateQurlButton.disabled = true;
+  setUserDialogStatus("Creating and emailing this guest link…");
+  try {
+    const response = await adminApi.fetch(qrRequestApiPath("approve"), {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({request_id: request.id, label, lifetime: selectedLifetime()}),
+    });
+    const data = await responseJson(response, "Could not approve request");
+    if (!response.ok) throw new Error(data.error || "Could not approve request");
+    const pageId = currentPage.id;
+    userDialog.close();
+    await manageUsers(pageId);
+    setStatus(data.email_delivery === "accepted"
+      ? "Guest created and invitation accepted by SMTP."
+      : "Guest created, but invitation email failed. Use the delivery retry below or share the active link manually.",
+    data.email_delivery === "accepted" ? "success" : "error");
+  } catch (error) {
+    setUserDialogStatus(`Approval may need review: ${error.message}. Check the guest list before trying again.`, "error");
+  } finally {
+    setGuestBusy(userDialog, false);
+    generateQurlButton.disabled = false;
+  }
+}
+
+async function loadQrRequests() {
+  qrPanel.classList.toggle("hidden", activeGuestMode !== "local" || !currentPage);
+  if (activeGuestMode !== "local" || !currentPage) return;
+  try {
+    const response = await adminApi.fetch(qrRequestApiPath(), {cache: "no-store"});
+    const data = await responseJson(response, "Could not load guest requests");
+    if (!response.ok) throw new Error(data.error || "Could not load guest requests");
+    const enabled = Boolean(data.enabled);
+    document.getElementById("qr-enable").classList.toggle("hidden", enabled);
+    document.getElementById("qr-disable").classList.toggle("hidden", !enabled);
+    document.getElementById("qr-regenerate").classList.toggle("hidden", !enabled);
+    document.getElementById("qr-enable").disabled = !data.enablement_ready;
+    qrStatus.textContent = enabled && !data.qr_url
+      ? "Local Only HTTPS configuration is unavailable. Review its settings before using this QR code."
+      : !data.smtp_ready || (!enabled && !data.enablement_ready)
+      ? "Configure SMTP and send a successful test to the administrator email before using QR requests. Existing requests remain visible."
+      : enabled ? "Requests are enabled. Each guest still requires your explicit approval."
+        : "Requests are off. No visitor can use a QR code for this page.";
+    const details = document.getElementById("qr-code-details");
+    details.classList.toggle("hidden", !enabled || !data.qr_url);
+    if (enabled && data.qr_url) {
+      document.getElementById("qr-request-url").value = data.qr_url;
+      const figure = document.getElementById("qr-code-image");
+      figure.replaceChildren(qrCodeSvg(data.qr_url, "QR code to request guest access"));
+      const caption = document.createElement("figcaption");
+      caption.textContent = "Request access · approval required";
+      figure.append(caption);
+    }
+    const pending = data.pending || [];
+    document.getElementById("qr-pending-count").textContent = String(pending.length);
+    qrPendingList.replaceChildren();
+    for (const request of pending) {
+      const card = document.createElement("article"); card.className = "grant-card";
+      const name = document.createElement("strong"); name.textContent = request.visitor_name;
+      const detail = document.createElement("p");
+      const notice = ["failed", "uncertain", "budgeted"].includes(request.notification)
+        ? " · Owner email was not confirmed; this request is still visible here"
+        : "";
+      detail.textContent = `${request.visitor_email} · Unverified · Expires ${new Date(request.expires_at * 1000).toLocaleString()}${notice}`;
+      const actions = document.createElement("div"); actions.className = "editor-actions";
+      const review = document.createElement("button"); review.type = "button";
+      review.className = "primary"; review.textContent = "Review and create guest";
+      review.addEventListener("click", () => openQrRequest(request));
+      const deny = document.createElement("button"); deny.type = "button";
+      deny.className = "secondary"; deny.textContent = "Deny";
+      deny.addEventListener("click", async () => {
+        try { await mutateQrRequests("deny", {request_id: request.id}); }
+        catch (error) { qrStatus.textContent = `Could not deny request: ${error.message}`; }
+      });
+      actions.append(review, deny); card.append(name, detail, actions);
+      qrPendingList.append(card);
+    }
+    if (!pending.length) qrPendingList.textContent = "No pending requests.";
+    qrDeliveryList.replaceChildren();
+    for (const issue of data.delivery_issues || []) {
+      const card = document.createElement("article"); card.className = "grant-card";
+      const detail = document.createElement("p");
+      detail.textContent = `${issue.visitor_name} · ${issue.visitor_email} · ${issue.delivery} invitation`;
+      const retry = document.createElement("button"); retry.type = "button";
+      retry.className = "secondary"; retry.textContent = "Retry invitation email";
+      retry.addEventListener("click", async () => {
+        retry.disabled = true;
+        try {
+          const result = await mutateQrRequests("retry-email", {request_id: issue.id});
+          qrStatus.textContent = result.email_delivery === "accepted"
+            ? "Invitation accepted by SMTP for the existing guest."
+            : "Invitation email failed again. The guest grant was not recreated.";
+        } catch (error) { qrStatus.textContent = `Could not retry invitation: ${error.message}`; }
+        finally { retry.disabled = false; }
+      });
+      card.append(detail, retry); qrDeliveryList.append(card);
+    }
+    if (!(data.delivery_issues || []).length) qrDeliveryList.textContent = "No delivery issues.";
+  } catch (error) {
+    qrStatus.textContent = `QR request status unavailable: ${error.message}`;
+  }
+}
+
 async function manageUsers(pageId) {
   expandedScheduledGuests.clear();
   setStatus("Loading guests…");
@@ -2680,6 +2836,7 @@ async function manageUsers(pageId) {
     await loadGuestActivitySummaries(data.id);
     renderAccessGrants(data);
     showUsers();
+    await loadQrRequests();
     await loadSchedules();
     setGuestCountStatus(data);
   } catch (error) {
@@ -2997,6 +3154,40 @@ editorUsersBottomButton.addEventListener("click", () => {
   if (currentPage) return leaveEditor(() => manageUsers(currentPage.id));
 });
 addUserButton.addEventListener("click", openGuestChoice);
+document.getElementById("qr-refresh").addEventListener("click", loadQrRequests);
+document.getElementById("qr-download").addEventListener("click", () => {
+  const svg = document.querySelector("#qr-code-image svg");
+  if (!svg) return;
+  const blob = new Blob([new XMLSerializer().serializeToString(svg)], {type: "image/svg+xml"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "access-request-qr.svg";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+document.getElementById("qr-enable").addEventListener("click", async () => {
+  let panelPath = "";
+  try {
+    if (window.top.location.origin === window.location.origin) {
+      panelPath = window.top.location.pathname.replace(/\/$/, "");
+    }
+  } catch { /* A nonstandard cross-origin wrapper cannot supply a verified HA panel route. */ }
+  try { await mutateQrRequests("enable", {ha_origin: window.location.origin, ha_panel_path: panelPath}); }
+  catch (error) { qrStatus.textContent = `Could not enable requests: ${error.message}`; }
+});
+document.getElementById("qr-disable").addEventListener("click", async () => {
+  if (!await confirmAction("Disable this request QR code? Pending requests will be removed. Existing approved guests keep their access.",
+    {title: "Disable guest requests?", acceptLabel: "Disable requests", safeDefault: true})) return;
+  try { await mutateQrRequests("disable"); }
+  catch (error) { qrStatus.textContent = `Could not disable requests: ${error.message}`; }
+});
+document.getElementById("qr-regenerate").addEventListener("click", async () => {
+  if (!await confirmAction("Replace this wall QR code? The old code and pending requests will stop working. Existing approved guests keep their access.",
+    {title: "Replace request QR code?", acceptLabel: "Regenerate QR code", safeDefault: true})) return;
+  try { await mutateQrRequests("regenerate"); }
+  catch (error) { qrStatus.textContent = `Could not regenerate QR code: ${error.message}`; }
+});
 closeUserDialogButton.addEventListener("click", () => requestGuestClose(userDialog));
 closeActivityDialogButton.addEventListener(
   "click",

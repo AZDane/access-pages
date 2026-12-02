@@ -1322,6 +1322,14 @@ input:disabled {
   height: auto;
 }
 
+#qr-code-image { width: min(100%, 260px); margin: 16px 0; }
+#qr-request-url { width: 100%; margin-top: 8px; }
+#qr-pending-list .grant-card p,
+#qr-delivery-list .grant-card p { overflow-wrap: anywhere; }
+#user-dialog.qr-request-flow .one-time-toggle,
+#user-dialog.qr-request-flow #activity-notification-options { display: none; }
+#user-dialog.qr-request-flow #verification-email-field { display: block; }
+
 .share-qr-card figcaption {
   font-weight: 800;
 }

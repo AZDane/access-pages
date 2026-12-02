@@ -96,14 +96,17 @@ class EmailDeliveryTests(unittest.TestCase):
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
             self.assertTrue(receipt.recent(config, now=1000 + 86400))
             self.assertFalse(receipt.recent(config, now=1000 + 86401))
+            self.assertTrue(receipt.verified_configuration(config))
             self.assertFalse(receipt.recent(config, now=999))
             changed = validate_smtp_config(
                 self.payload(administrator_email="owner@example.test", password="different"),
                 require_password=True,
             )
             self.assertFalse(receipt.recent(changed, now=1000))
+            self.assertFalse(receipt.verified_configuration(changed))
             receipt.clear()
             self.assertFalse(receipt.recent(config, now=1000))
+            self.assertFalse(receipt.verified_configuration(config))
 
     def test_admin_email_test_records_only_a_successful_send_to_owner(self):
         with tempfile.TemporaryDirectory() as directory:

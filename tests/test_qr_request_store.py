@@ -85,6 +85,16 @@ class QRRequestStoreTests(unittest.TestCase):
         self.assertEqual(restarted.row(request_id)["status"], "expired")
         self.assertEqual(restarted.row(request_id)["visitor_email"], "")
 
+    def test_idle_housekeeping_expires_and_purges_visitor_claims(self):
+        identifier = self.store.enable("demo", now=self.now)
+        request_id, _ = self.store.submit(identifier, "Guest", "guest@example.test",
+                                          now=self.now)
+        self.store.housekeeping(now=self.now + 86400)
+        self.assertEqual(self.store.row(request_id)["status"], "expired")
+        self.assertEqual(self.store.row(request_id)["visitor_email"], "")
+        self.store.housekeeping(now=self.now + 8 * 86400)
+        self.assertIsNone(self.store.row(request_id))
+
     def test_closed_records_are_purged_and_missing_store_fails_closed(self):
         identifier = self.store.enable("demo", now=self.now)
         request_id, _ = self.store.submit(identifier, "Guest", "guest@example.test",

@@ -81,7 +81,8 @@ class QRRequestStore:
                 CREATE TABLE IF NOT EXISTS codes (
                     page_id TEXT PRIMARY KEY,
                     identifier TEXT NOT NULL UNIQUE,
-                    enabled_at REAL NOT NULL
+                    enabled_at REAL NOT NULL,
+                    admin_url TEXT NOT NULL DEFAULT ''
                 );
                 CREATE TABLE IF NOT EXISTS requests (
                     id TEXT PRIMARY KEY,
@@ -119,6 +120,8 @@ class QRRequestStore:
                 CREATE INDEX IF NOT EXISTS notice_identifier_time
                     ON notices(identifier, attempted_at);
             """)
+            if "admin_url" not in {row[1] for row in db.execute("PRAGMA table_info(codes)")}:
+                db.execute("ALTER TABLE codes ADD COLUMN admin_url TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def transaction(self):
@@ -172,18 +175,23 @@ class QRRequestStore:
             ('denied','expired','invalidated','ended') AND closed_at<=?""",
             (now - CLOSED_RETENTION_SECONDS,))
 
-    def enable(self, page_id: str, *, now: float) -> str:
+    def enable(self, page_id: str, *, now: float, admin_url: str = "") -> str:
         """Keep an existing identifier stable; explicit regeneration rotates it."""
         self._page(page_id)
+        if (not isinstance(admin_url, str) or len(admin_url) > 512
+                or any(unicodedata.category(char).startswith("C") for char in admin_url)):
+            raise QRRequestError("Invalid administrator URL")
         with self.transaction() as db:
             row = db.execute("SELECT identifier FROM codes WHERE page_id=?",
                              (page_id,)).fetchone()
             if row:
+                if admin_url:
+                    db.execute("UPDATE codes SET admin_url=? WHERE page_id=?", (admin_url, page_id))
                 return row["identifier"]
             if db.execute("SELECT count(*) FROM codes").fetchone()[0] >= MAX_QR_CODES:
                 raise QRRequestError("QR code limit reached")
             identifier = secrets.token_urlsafe(32)
-            db.execute("INSERT INTO codes VALUES (?,?,?)", (page_id, identifier, now))
+            db.execute("INSERT INTO codes VALUES (?,?,?,?)", (page_id, identifier, now, admin_url))
             return identifier
 
     def active_identifier(self, page_id: str) -> str | None:
@@ -211,6 +219,13 @@ class QRRequestStore:
                              (identifier,)).fetchone()
             return row[0] if row else None
 
+    def admin_url(self, identifier: str) -> str | None:
+        self._identifier(identifier)
+        with self._connect() as db:
+            row = db.execute("SELECT admin_url FROM codes WHERE identifier=?",
+                             (identifier,)).fetchone()
+            return row[0] if row else None
+
     def disable(self, page_id: str, *, now: float) -> None:
         self._page(page_id)
         with self.transaction() as db:
@@ -230,11 +245,15 @@ class QRRequestStore:
 
     @staticmethod
     def _invalidate_pending(db, now: float, page_id: str | None = None) -> None:
-        where = "AND page_id=?" if page_id is not None else ""
-        params = (page_id,) if page_id is not None else ()
-        db.execute("""UPDATE requests SET status='invalidated', visitor_name='',
-            visitor_email='', normalized_email='', closed_at=?
-            WHERE status IN ('pending','reserved') """ + where, (now, *params))
+        if page_id is None:
+            db.execute("""UPDATE requests SET status='invalidated', visitor_name='',
+                visitor_email='', normalized_email='', closed_at=?
+                WHERE status IN ('pending','reserved')""", (now,))
+        else:
+            db.execute("""UPDATE requests SET status='invalidated', visitor_name='',
+                visitor_email='', normalized_email='', closed_at=?
+                WHERE status IN ('pending','reserved') AND page_id=?""",
+                (now, page_id))
 
     def invalidate_all_after_rollback(self, *, now: float) -> None:
         """Clear identifiers and pending work before a restored App can start."""
@@ -281,9 +300,26 @@ class QRRequestStore:
         with self.transaction() as db:
             self._expire_pending(db, now)
             return [dict(row) for row in db.execute("""SELECT id, visitor_name,
-                visitor_email, created_at, expires_at FROM requests
+                visitor_email, created_at, expires_at, notification FROM requests
                 WHERE page_id=? AND status='pending' ORDER BY created_at, id""",
                 (page_id,))]
+
+    def housekeeping(self, *, now: float) -> None:
+        """Expire visitor claims even if neither owner nor visitor returns."""
+        with self.transaction() as db:
+            self._expire_pending(db, now)
+            self._purge_closed(db, now)
+            db.execute("DELETE FROM notices WHERE attempted_at<=?", (now - 86400,))
+
+    def delivery_issues(self, page_id: str) -> list[dict]:
+        self._page(page_id)
+        with self._connect() as db:
+            db.row_factory = sqlite3.Row
+            return [dict(row) for row in db.execute("""SELECT id, grant_id,
+                visitor_name, visitor_email, delivery FROM requests
+                WHERE page_id=? AND status='approved'
+                AND delivery IN ('none','failed','uncertain')
+                ORDER BY created_at, id""", (page_id,))]
 
     def unsettled_associations(self) -> list[dict]:
         """Return only records whose grant state needs PageStore reconciliation.

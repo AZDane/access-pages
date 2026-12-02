@@ -239,6 +239,29 @@
         </p>
       </section>
 
+      <section id="qr-requests-panel" class="panel hidden" aria-labelledby="qr-requests-title">
+        <p class="eyebrow">Local Only · guest requests</p>
+        <h2 id="qr-requests-title">Wall QR code for requesting access</h2>
+        <p>Visitors scan this permanent code to ask for access. Scanning never opens controls. Review each request, choose a duration, and explicitly create a new guest. Access Pages emails that guest a separate private invitation.</p>
+        <p id="qr-requests-status" class="status" role="status" aria-live="polite"></p>
+        <div class="editor-actions">
+          <button id="qr-enable" class="primary" type="button">Enable request QR code</button>
+          <button id="qr-regenerate" class="secondary hidden" type="button">Regenerate QR code</button>
+          <button id="qr-disable" class="danger hidden" type="button">Disable requests</button>
+          <button id="qr-refresh" class="secondary" type="button">Refresh requests</button>
+        </div>
+        <div id="qr-code-details" class="hidden">
+          <p>This QR code can be copied. Anyone on the allowed Local Only network can submit a request; every grant still needs your approval.</p>
+          <figure id="qr-code-image" class="share-qr-card"></figure>
+          <label>Request URL <input id="qr-request-url" class="copy-value" readonly></label>
+          <button id="qr-download" class="secondary" type="button">Download request QR image</button>
+        </div>
+        <div class="grant-heading"><h3>Pending requests</h3><span id="qr-pending-count">0</span></div>
+        <div id="qr-pending-list" class="grant-list"></div>
+        <div class="grant-heading"><h3>Invitation delivery needs attention</h3></div>
+        <div id="qr-delivery-list" class="grant-list"></div>
+      </section>
+
       <section class="secure-access panel">
         <div class="secure-access-heading">
           <div>
@@ -366,6 +389,7 @@
       </header>
 
       <div class="user-dialog-content">
+        <p id="qr-request-context" class="user-dialog-intro hidden" role="status"></p>
         <p class="user-dialog-intro">
           Create a named qURL for someone who should use this page.
         </p>
