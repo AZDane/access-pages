@@ -18,6 +18,30 @@ This draft branch is for a disposable Home Assistant Demo instance. It is not a 
 - Disabling, regenerating, deleting the page, switching to LayerV, or detecting native backup rollback invalidates the relevant QR identifiers and pending requests. Previously approved guests are not revoked by disabling or regenerating a code. The existing mode switch, page deletion, and backup rollback paths retain their own grant revocation behavior.
 - A failed owner notice leaves the pending request visible with a warning. A failed or uncertain guest invitation leaves the already created grant visible and offers an explicit retry of the same active grant. Restart never repeats mail automatically. Expired or revoked grants cannot be resent. The existing guest card can be used for administrator-controlled manual sharing of an active link.
 
+## Candidate image security evidence
+
+The first amd64 and arm64 package jobs for this PR stopped at the pinned
+applicability review because `Dockerfile.ha-app` now copies three QR modules.
+Their raw image evidence was compared with the last successful `main` package
+run (46737760080). On both architectures, only eight application source paths
+changed: `admin.py`, `email_delivery.py`, `qr_admin.py`, `qr_registry.py`,
+`qr_request_store.py`, `server.py`, `app_runner.py`, and `local_listener.py`.
+The native inventory and every non-application runtime field are byte-for-byte
+unchanged; the nine reported vulnerability findings per architecture have the
+same target, advisory ID, and severity. The source additions use existing
+standard-library facilities and introduce no new native or external package.
+`packaging/minimal/applicability.json` pins the new exact-image runtime hashes
+and Dockerfile hash for maintainer review. The advisory gate still verifies all
+publisher records and rejects changed native or vulnerability evidence.
+During this run the publisher also added fixed-version events to 39 previously
+reviewed advisory records on each architecture. Comparison with `main` found
+only those fixed-version events and matching status changes; affected package
+identities, severities, exploit conditions, and scanner findings did not change.
+Their current publisher fingerprints are pinned in the same review file. The
+candidate image still contains its previously reviewed package versions; this
+private test is not a claim that those packages have been patched. Upgrade to
+the newly fixed base should be considered separately before a public release.
+
 ## Review gates before a Demo scan
 
 1. Required PR checks and security conversations must pass. No merge or release is part of this trial.
