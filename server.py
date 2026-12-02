@@ -29,6 +29,8 @@ from rate_limit import MinimumIntervalRateLimiter, SlidingWindowRateLimiter
 from schedules import ScheduleStore, Scheduler
 from invitations import invitation_grant
 from guest_access import GuestAccessState
+from qr_registry import QRRegistry
+from qr_request_store import QRRequestStore
 from config import (
     ADMIN_TOKEN,
     SCHEDULE_DB_FILE,
@@ -67,6 +69,7 @@ from config import (
 from email_delivery import (
     EmailConfigError,
     SMTPConfigStore,
+    SMTPTestReceiptStore,
     NotificationTargetStore,
     VerificationRecipientStore,
     guest_invitation_email_content,
@@ -164,6 +167,12 @@ PAGE_STORE = PageStore(
 GUEST_ACCESS = GuestAccessState(PAGES_DIR)
 GUEST_MODE = os.getenv("ACCESS_PAGES_GUEST_MODE", "layerv")
 MANAGED_GUEST_MODE = "ACCESS_PAGES_GUEST_MODE" in os.environ
+QR_REQUEST_TOKEN = os.getenv("QR_REQUEST_TOKEN", "")
+QR_REQUEST_STORE = (QRRequestStore(Path(os.getenv(
+    "QR_REQUEST_DB", str(PAGES_DIR.parent / "admin-runtime" / "qr-requests.sqlite3"))))
+    if GUEST_MODE == "local" and QR_REQUEST_TOKEN else None)
+QR_REGISTRY = QRRegistry(Path(os.getenv(
+    "QR_REGISTRY_PATH", "/run/access-pages/local/qr/enabled.json")))
 POLICY_PUBLISHER = PolicyPublisher(
     POLICY_PUBLISH_URL,
     POLICY_PUBLISH_TOKEN,
@@ -171,6 +180,10 @@ POLICY_PUBLISHER = PolicyPublisher(
 )
 ACTIVITY_STORE = GuestActivityStore(ACTIVITY_DB_FILE)
 SMTP_CONFIG_STORE = SMTPConfigStore(SMTP_CONFIG_FILE)
+SMTP_TEST_RECEIPT_STORE = SMTPTestReceiptStore(
+    SMTP_CONFIG_FILE.with_name("smtp-test-receipt.json"),
+)
+SMTP_SETTINGS_LOCK = Lock()
 NOTIFICATION_TARGET_STORE = NotificationTargetStore(ALERT_CONFIG_FILE)
 VERIFICATION_RECIPIENTS = VerificationRecipientStore(
     VERIFICATION_RECIPIENT_FILE,
@@ -296,6 +309,38 @@ def parse_time(value: str) -> datetime:
 
 def token_hash(token: str) -> str:
     return sha256(token.encode("utf-8")).hexdigest()
+
+
+def recover_qr_requests() -> None:
+    """Reconcile intent with PageStore; recovery never grants or sends mail."""
+    if QR_REQUEST_STORE is None:
+        return
+    QR_REQUEST_STORE.recover_interrupted_notifications()
+    QR_REQUEST_STORE.recover_interrupted_delivery()
+    now = time.time()
+    local_mode = GUEST_MODE == "local" and GUEST_ACCESS.mode() == "local"
+    for page_id, _identifier in QR_REQUEST_STORE.enabled_codes():
+        with page_action_lock(page_id):
+            try:
+                PAGE_STORE.load(page_id)
+            except (PageNotFoundError, PageConfigError):
+                QR_REQUEST_STORE.disable(page_id, now=now)
+    for association in QR_REQUEST_STORE.unsettled_associations():
+        page_id = association["page_id"]
+        with page_action_lock(page_id):
+            try:
+                page = PAGE_STORE.load(page_id)
+            except (PageNotFoundError, PageConfigError):
+                page = None
+            grant = next((item for item in page["access_grants"]
+                          if item["id"] == association["grant_id"]), None) if page else None
+            active = bool(grant and parse_time(grant["expires_at"]) > utc_now())
+            QR_REQUEST_STORE.reconcile(
+                association["id"], grant_exists=bool(grant), grant_active=active,
+                current_identifier=QR_REQUEST_STORE.active_identifier(page_id),
+                local_mode=local_mode and page is not None, now=now,
+            )
+    QR_REGISTRY.publish(QR_REQUEST_STORE.enabled_identifiers() if local_mode else ())
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1553,6 +1598,7 @@ def retry_pending_policies():
 def run():
     PAGES_DIR.mkdir(parents=True, exist_ok=True)
     PAGE_STORE.recover_pending_revocations()
+    recover_qr_requests()
     def retain_recent_history():
         while True:
             try:

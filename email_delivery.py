@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from email.message import EmailMessage
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 import json
+import math
 import os
 import re
 import smtplib
 import ssl
 import tempfile
+import time
 from threading import Lock
 
 
@@ -160,6 +163,71 @@ class SMTPConfigStore:
 
     def delete(self) -> None:
         self.path.unlink(missing_ok=True)
+
+
+class SMTPTestReceiptStore:
+    """Proof of a recent SMTP acceptance to the configured administrator.
+
+    This receipt only gates future QR enablement. It is never evidence that a
+    guest invitation reached an inbox or authority to create a grant.
+    """
+
+    MAX_AGE_SECONDS = 24 * 60 * 60
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+
+    @staticmethod
+    def _fingerprint(config: SMTPConfig) -> str:
+        content = json.dumps(asdict(config), sort_keys=True, separators=(",", ":"))
+        return sha256(content.encode("utf-8")).hexdigest()
+
+    def clear(self) -> None:
+        self.path.unlink(missing_ok=True)
+
+    def record(self, config: SMTPConfig, recipient: str, *, now: float | None = None) -> bool:
+        """Record only a test accepted for the configured administrator address."""
+        if validate_email(recipient, "Test recipient") != config.administrator_email:
+            return False
+        tested_at = time.time() if now is None else now
+        if not math.isfinite(tested_at) or tested_at < 0:
+            raise ValueError("Invalid test time")
+        value = {"version": 1, "fingerprint": self._fingerprint(config),
+                 "tested_at": tested_at}
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(prefix=f".{self.path.name}.", dir=self.path.parent)
+        temporary = Path(name)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(value, handle, separators=(",", ":"))
+                handle.write("\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            temporary.replace(self.path)
+            directory = os.open(self.path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return True
+
+    def recent(self, config: SMTPConfig, *, now: float | None = None) -> bool:
+        current = time.time() if now is None else now
+        try:
+            value = json.loads(self.path.read_text(encoding="utf-8"))
+            tested_at = value["tested_at"]
+            return (
+                isinstance(value, dict) and value.get("version") == 1
+                and value.get("fingerprint") == self._fingerprint(config)
+                and isinstance(tested_at, (int, float)) and not isinstance(tested_at, bool)
+                and math.isfinite(tested_at)
+                and 0 <= current - tested_at <= self.MAX_AGE_SECONDS
+            )
+        except (OSError, ValueError, TypeError, KeyError):
+            return False
 
 
 class VerificationRecipientStore:

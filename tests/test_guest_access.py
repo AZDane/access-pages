@@ -119,6 +119,7 @@ class GuestAccessSecurityTests(unittest.TestCase):
             listener = load_worker('local_listener')
         handler = object.__new__(listener.LocalGuestHandler)
         handler.server = Mock(expiry=time.time() + 3600)
+        handler.path = '/g/page-a/grant_abcdefghijklmnop/'
         handler._deny = Mock()
         with (patch.object(listener, 'local_dns_allowed', return_value=False),
               patch.object(listener, 'HTTPConnection') as upstream):
@@ -148,6 +149,21 @@ class GuestAccessSecurityTests(unittest.TestCase):
         handler.send_header = Mock()
         handler.end_headers = Mock()
         return handler
+
+    def test_disabled_qr_identifier_stops_at_listener_before_guest_infrastructure(self):
+        listener = self._local_listener()
+        handler = self._handler(listener)
+        handler.path = '/request/' + 'A' * 43
+        with (patch.object(listener.QR_ROUTES, 'allows', return_value=False) as registry,
+              patch.object(listener, '_routes') as guest_routes,
+              patch.object(listener, 'HTTPConnection') as backend,
+              patch.object(listener.REQUEST_SLOTS, 'acquire') as slots):
+            handler._proxy('POST')
+        registry.assert_called_once_with('A' * 43)
+        handler._deny.assert_called_once_with(listener.HTTPStatus.NOT_FOUND)
+        guest_routes.assert_not_called()
+        backend.assert_not_called()
+        slots.assert_not_called()
 
     def test_local_listener_rejects_upstream_header_splitting(self):
         listener = self._local_listener()

@@ -85,11 +85,18 @@ class AppRunnerTests(unittest.TestCase):
             credential = data / 'local-guest' / 'provisioner' / 'production' / 'key'
             credential.parent.mkdir(parents=True)
             credential.write_bytes(b'restored key')
+            qr_db = data / 'admin-runtime' / 'qr-requests.sqlite3'
+            qr_db.parent.mkdir(parents=True)
+            from qr_request_store import QRRequestStore
+            qr_requests = QRRequestStore(qr_db)
+            previous_identifier = qr_requests.enable('guest', now=1000.0)
             with (
                 patch.object(app_runner, 'DATA_DIR', data),
                 patch.object(app_runner, 'APP_CONFIG_FILE', config),
                 patch.object(app_runner, 'BACKUP_GENERATION', generation),
                 patch.object(app_runner, 'ADMIN_RUNTIME_DIR', data / 'admin-runtime'),
+                patch.object(app_runner, 'QR_REQUEST_DB', qr_db),
+                patch.object(app_runner, 'LOCAL_QR_ROUTES', data / 'local-qr-routes.json'),
                 patch.object(app_runner, 'HA_GUEST_SESSION_DIR', session_dir),
                 patch.object(app_runner, 'HA_GUEST_SESSION_DB', session_db),
                 patch.object(app_runner, 'PageStore') as pages,
@@ -101,6 +108,7 @@ class AppRunnerTests(unittest.TestCase):
                 schedules.return_value.pause_page.assert_called_once()
             self.assertFalse(session_db.exists())
             self.assertFalse(credential.exists())
+            self.assertIsNone(qr_requests.lookup(previous_identifier))
             self.assertEqual(generation.check(initialized=True), 'current')
 
     def test_theme_reaches_both_services_and_defaults_for_existing_installs(self):

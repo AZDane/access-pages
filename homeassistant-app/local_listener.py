@@ -18,10 +18,13 @@ from urllib.parse import urlsplit
 
 from guest_access import certificate_expiry, local_dns_allowed, validate_local_config
 from rate_limit import SlidingWindowRateLimiter
+from qr_registry import QRRegistry
 
 
 ROOT = Path(os.environ.get("LOCAL_GUEST_DIR", "/data/local-guest"))
 ROUTES = Path(os.environ.get("LOCAL_GUEST_ROUTES", "/run/access-pages/local/routes.json"))
+QR_ROUTES = QRRegistry(Path(os.environ.get(
+    "LOCAL_QR_ROUTES", "/run/access-pages/local/qr/enabled.json")))
 CERT = ROOT / "tls" / "certificate.pem"
 KEY = ROOT / "tls" / "private-key.pem"
 DNS_STATUS = ROOT / "dns-status.json"
@@ -30,6 +33,7 @@ HOSTNAME = CONFIG["hostname"]
 PORT = CONFIG["host_port"]
 NETWORKS = tuple(ipaddress.ip_network(item) for item in CONFIG["source_networks"])
 GUEST_PATH = re.compile(r"^/g/([a-z0-9][a-z0-9_-]{0,63})/(grant_[A-Za-z0-9_-]{16})/.*$")
+QR_PATH = re.compile(r"^/request/([A-Za-z0-9_-]{32,64})$")
 REQUEST_SLOTS = threading.BoundedSemaphore(64)
 CONNECTION_SLOTS = threading.BoundedSemaphore(32)
 CONNECTION_LIFETIME_SECONDS = 45
@@ -195,6 +199,16 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
         self._proxy("POST")
 
     def _proxy(self, method: str):
+        # A disabled QR feature has no route into the guest service or admin
+        # gateway. The small, metadata-free projection is checked before any
+        # request slot, body read, or backend connection is allocated.
+        qr_path = QR_PATH.fullmatch(urlsplit(self.path).path)
+        if qr_path:
+            if not QR_ROUTES.allows(qr_path.group(1)):
+                self._deny(HTTPStatus.NOT_FOUND)
+                return
+            self._deny(HTTPStatus.SERVICE_UNAVAILABLE)
+            return
         if not REQUEST_SLOTS.acquire(blocking=False):
             self._deny()
             return

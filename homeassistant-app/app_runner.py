@@ -28,6 +28,7 @@ from themes import DEFAULT_THEME, THEMES
 from schedules import ScheduleStore
 from guest_access import BackupGeneration, GuestAccessState
 from guest_access import certificate_expiry, durable_write, local_dns_allowed
+from qr_request_store import QRRequestStore
 
 
 DATA_DIR = Path(os.getenv("APP_DATA_DIR", "/data"))
@@ -67,6 +68,9 @@ LOCAL_STATUS = ADMIN_RUNTIME_DIR / "local-guest-status.json"
 GUEST_SERVICE_PARENT = Path("/run/access-pages")
 LOCAL_ROUTES_DIR = GUEST_SERVICE_PARENT / "local"
 LOCAL_ROUTES = LOCAL_ROUTES_DIR / "routes.json"
+LOCAL_QR_ROUTES_DIR = LOCAL_ROUTES_DIR / "qr"
+LOCAL_QR_ROUTES = LOCAL_QR_ROUTES_DIR / "enabled.json"
+QR_REQUEST_DB = ADMIN_RUNTIME_DIR / "qr-requests.sqlite3"
 GUEST_SERVICE_DIR = GUEST_SERVICE_PARENT / "guest"
 GUEST_SERVICE_SOCKET = GUEST_SERVICE_DIR / "http.sock"
 GUEST_TRANSPORT_GID = 2004
@@ -369,6 +373,7 @@ def _load_or_register(
             "ha_broker_admin_token",
             "access_pages_broker_token",
             "policy_store_token",
+            "qr_request_token",
         ):
             if not str(saved.get(name, "")).strip():
                 saved[name] = secrets.token_urlsafe(48)
@@ -396,6 +401,7 @@ def _load_or_register(
         "ha_broker_admin_token": secrets.token_urlsafe(48),
         "access_pages_broker_token": secrets.token_urlsafe(48),
         "policy_store_token": secrets.token_urlsafe(48),
+        "qr_request_token": secrets.token_urlsafe(48),
         "backup_generation_initialized": True,
     }
     _atomic_write(APP_CONFIG_FILE, json.dumps(saved, indent=2) + "\n")
@@ -474,6 +480,9 @@ def _admin_gateway_environment(options: dict, config: dict, mode: str = "layerv"
         "VERIFICATION_RECIPIENT_FILE": str(
             ADMIN_RUNTIME_DIR / "verification-recipients.json"
         ),
+        "QR_REQUEST_DB": str(QR_REQUEST_DB),
+        "QR_REGISTRY_PATH": str(LOCAL_QR_ROUTES),
+        "QR_REQUEST_TOKEN": config["qr_request_token"] if mode == "local" else "",
     }
 
 
@@ -834,6 +843,9 @@ def _prepare_local_guest_permissions() -> None:
     LOCAL_ROUTES_DIR.mkdir(parents=True, exist_ok=True)
     os.chown(LOCAL_ROUTES_DIR, 0, 2110)
     LOCAL_ROUTES_DIR.chmod(0o750)
+    LOCAL_QR_ROUTES_DIR.mkdir(parents=True, exist_ok=True)
+    os.chown(LOCAL_QR_ROUTES_DIR, 2100, 2110)
+    LOCAL_QR_ROUTES_DIR.chmod(0o2750)
 
 
 def _sync_local_guest_configuration(config: dict) -> None:
@@ -908,6 +920,8 @@ def _check_native_backup_generation() -> None:
         initialized=saved.get("backup_generation_initialized") is True,
     )
     if state == "rollback":
+        QRRequestStore(QR_REQUEST_DB).invalidate_all_after_rollback(now=time.time())
+        LOCAL_QR_ROUTES.unlink(missing_ok=True)
         page_store = PageStore(DATA_DIR / "pages")
         page_store.revoke_all_access_grants()
         schedule_store = ScheduleStore(ADMIN_RUNTIME_DIR / "schedules.sqlite3")
@@ -1311,6 +1325,8 @@ def main() -> int:
 
             _prepare_guest_service_socket()
             _prepare_ha_guest_socket()
+            if mode == "local":
+                _prepare_local_guest_permissions()
             policy_store = _spawn(
                 [sys.executable, "/app/policy_store.py"],
                 _policy_store_environment(config),
@@ -1442,6 +1458,8 @@ def main() -> int:
                             {**RUNTIME_ENVIRONMENT,
                              "LOCAL_GUEST_DIR": str(LOCAL_GUEST_DIR),
                              "LOCAL_GUEST_ROUTES": str(LOCAL_ROUTES),
+                             "LOCAL_QR_ROUTES": str(LOCAL_QR_ROUTES),
+                             "QR_REQUEST_TOKEN": config["qr_request_token"],
                              "LOCAL_GUEST_CONFIG_JSON": json.dumps(local_config)},
                             "local_listener",
                         )

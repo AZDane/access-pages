@@ -179,7 +179,9 @@ def handle_post(handler, path, payload, runtime):
         if not handler._require_admin():
             return
         try:
-            runtime.SMTP_CONFIG_STORE.save(payload)
+            with runtime.SMTP_SETTINGS_LOCK:
+                runtime.SMTP_CONFIG_STORE.save(payload)
+                runtime.SMTP_TEST_RECEIPT_STORE.clear()
             handler._send_json(200, runtime.SMTP_CONFIG_STORE.public_view())
         except (runtime.EmailConfigError, OSError) as error:
             handler._send_json(runtime.HTTPStatus.BAD_REQUEST, {"error": str(error)})
@@ -228,14 +230,25 @@ def handle_post(handler, path, payload, runtime):
             recipient = runtime.validate_email(
                 payload.get("recipient"), "Test recipient",
             )
-            runtime.send_email(
-                runtime.SMTP_CONFIG_STORE.load(),
-                recipient,
-                "Access Pages email test",
-                "Email delivery from Access Pages for Home Assistant is working.\n",
-            )
+            with runtime.SMTP_SETTINGS_LOCK:
+                config = runtime.SMTP_CONFIG_STORE.load()
+                runtime.send_email(
+                    config,
+                    recipient,
+                    "Access Pages email test",
+                    "Email delivery from Access Pages for Home Assistant is working.\n",
+                )
+                try:
+                    qr_ready = runtime.SMTP_TEST_RECEIPT_STORE.record(config, recipient)
+                except OSError:
+                    runtime.audit("smtp_test_receipt_failed")
+                    handler._send_json(
+                        runtime.HTTPStatus.INTERNAL_SERVER_ERROR,
+                        {"error": "Test email accepted, but Access Pages could not record the result. Retry before enabling QR requests."},
+                    )
+                    return
             runtime.audit("smtp_test_succeeded")
-            handler._send_json(200, {"success": True})
+            handler._send_json(200, {"success": True, "qr_enablement_ready": qr_ready})
         except (runtime.EmailConfigError, OSError) as error:
             runtime.audit("smtp_test_failed")
             handler._send_json(runtime.HTTPStatus.BAD_GATEWAY, {"error": str(error)})
