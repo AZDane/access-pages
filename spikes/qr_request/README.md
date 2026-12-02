@@ -84,12 +84,21 @@ Pages qURL” in the sharing panel. The permanent QR must be presented as a
 different object: **Request Access QR**, located in Local Only page settings,
 with a visible explanation that scanning submits a request and never grants
 access. Do not place it in the existing invitation-sharing panel or label both
-as generic “QR code” controls. A printable card should carry the QR with text
-such as “Request temporary access. Scan and enter your name and email. The
-owner will review your request. If approved, your access link will arrive by
-email.” The request form and receipt use the same generic purpose statement,
-without the page name, entities, Areas, or available actions. The admin UI
-should preview this visitor wording before enabling or printing the QR.
+as generic “QR code” controls. “Temporary access” alone is too vague. A
+printable card should say, for example:
+
+> **Want to use the smart-home controls here?**
+>
+> Scan to request guest access. Homeowner approval is required. If approved,
+> your access link arrives by email.
+
+The public form should say “Request guest access” and explain that the owner
+reviews the request before any invitation is sent. Its receipt should say
+“Request received. If the owner approves, an access link will be emailed to
+you.” These are generic descriptions of the workflow; neither the form nor
+receipt may disclose the page name, entities, Areas, or specific available
+actions. The admin UI should preview the printable wording before enabling or
+printing the QR.
 
 1. Store only a random QR identifier/generation and a 24-hour pending
    request containing validated name and email. The public form uses generic
@@ -279,8 +288,9 @@ is enabled in the App.
   only the per-QR pending cap; no public input or rate limiter exists here.
 - Verify with a novice reviewer that the permanent Request Access QR is not
   mistaken for an approved guest's access-link QR. The printed card, admin
-  settings, request form, and receipt must each state when owner approval and
-  email delivery occur; none may promise immediate access.
+  settings, request form, and receipt must identify smart-home guest controls
+  as the purpose and state when owner approval and email delivery occur; none
+  may promise immediate access or reveal a specific authorized resource.
 
 ## Upstream sources
 
