@@ -98,13 +98,16 @@ class JournalSpikeTests(unittest.TestCase):
         # The guest lost the accepted invitation. Reserve a deliberate link
         # replacement; a crash before the page write cannot create a grant.
         old_hash = self.pages.load("guest")["access_grants"][0]["token_hash"]
+        with self.assertRaises(ValueError):
+            restarted.reserve_link_replacement("request-1", grant_active=True,
+                renewable=False, current_hash=old_hash)
         self.assertEqual(restarted.reserve_link_replacement("request-1",
-            grant_active=True, current_hash=old_hash), (grant_id, True))
+            grant_active=True, renewable=True, current_hash=old_hash), (grant_id, True))
         restarted = RequestJournal(self.journal_path)
         self.assertFalse(restarted.reconcile_link_replacement("request-1",
             grant_active=True, current_hash=old_hash, link_available=True))
         self.assertEqual(restarted.reserve_link_replacement("request-1",
-            grant_active=True, current_hash=old_hash), (grant_id, False))
+            grant_active=True, renewable=True, current_hash=old_hash), (grant_id, False))
 
         # The existing grant keeps its ID and expiry, but gets a new bootstrap
         # token. Old links and sessions are bound to the old token hash.

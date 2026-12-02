@@ -96,11 +96,13 @@ class RequestJournal:
                 (attempt, request_id))
             return row["grant_id"], f'<{request_id}.{attempt}@access-pages.invalid>'
 
-    def reserve_link_replacement(self, request_id, *, grant_active, current_hash):
+    def reserve_link_replacement(self, request_id, *, grant_active, renewable,
+                                 current_hash):
         """Reserve an explicit replacement; the caller rotates PageStore under its page lock."""
         with self.transaction() as db:
             row = db.execute("SELECT * FROM requests WHERE id=?", (request_id,)).fetchone()
-            if row is None or row["status"] != "approved" or not grant_active:
+            if (row is None or row["status"] != "approved" or not grant_active
+                    or not renewable):
                 raise ValueError("Grant cannot be replaced")
             if row["delivery"] == "replacement_reserved":
                 return row["grant_id"], False

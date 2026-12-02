@@ -134,9 +134,11 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
    create a second grant or extend access through this action. QR disable or
    regeneration does not prevent replacing an already approved, active Local
    Only grant. Reject replacement after expiry, revocation, page deletion, or
-   a switch to LayerV; a consumed single-use invitation
-   requires a new request and explicit new grant rather than silently granting
-   another use. Confirm the recipient and rate limit replacements.
+   a switch to LayerV. For the initial release, reject replacement of **all**
+   single-use grants: changing their token hash would let a consumed
+   single-use invitation be redeemed again. A replacement for such a grant
+   requires a new request and explicit new grant. Confirm the recipient and
+   rate limit replacements.
 8. Retain the saved bootstrap link only while manual copy/sharing or an
    unfinished delivery attempt needs it. A deliberate replacement can mint a
    fresh URL even if the prior saved copy was removed by “Finished Sharing.”
@@ -152,8 +154,13 @@ The `journal.py` prototype uses SQLite `BEGIN IMMEDIATE` to make reservation
 atomic. Tests cover a ten-pending cap and 24-hour expiry, concurrent claims,
 crashes before and after the existing `PageStore` grant write, QR generation
 invalidation, Local Only mode change, same-grant email retry, deliberate
-same-grant link replacement across crashes, and grant revocation. No network
-listener or production store reads this prototype.
+same-grant renewable-link replacement across crashes, and grant revocation.
+`test_local_link_rotation.py` exercises the current Local Only broker: changing
+the bootstrap token hash rejects the old link and existing session while the
+same grant and expiration admit the new link. The future production action
+must verify the grant is renewable and active under the page lock before
+rotation; the broker alone does not decide whether replacement is allowed.
+No network listener or production store reads this prototype.
 
 The `edge_gate.py` model tests the disabled default, LayerV, disabled page,
 invalid/expired/regenerated identifier, deleted page, and mode change. Denied
@@ -230,7 +237,12 @@ certificate/listener was not enabled. Notification taps, delivered email
 links, guest invitations, and the public QR denial matrix still require their
 respective live or production integration checks.
 
-## Open live validation and product decisions
+## Confirmed direction and open validation
+
+The administrator accepted a 24-hour pending-request window and the fact that
+replacing an access link invalidates existing guest sessions. These remain
+design choices in this non-production spike; no QR route or replacement action
+is enabled in the App.
 
 - Tap a test notification on current iOS and Android Companion Apps, including
   both legacy `notify.mobile_app_*` services and modern notify entities.
@@ -240,16 +252,16 @@ respective live or production integration checks.
   avoids a new setting. If no suitable URL exists, require a configured mobile
   target or an explicit owner-supplied URL for administrator email links.
 - Support explicit **Replace Access Link** after SMTP acceptance for an active
-  Local Only grant when a guest loses the invitation. Confirm the admin accepts
-  invalidating the old link and existing guest sessions. Keep the same grant
+  renewable Local Only grant when a guest loses the invitation. Keep the same grant
   and original expiration, mint a fresh bootstrap URL, confirm the recipient,
   and rate limit replacements. A failed/uncertain delivery retry uses the
-  current link; replacement gets a new Message-ID. Do not relax the SMTP
-  prerequisite.
-- Use 24 hours as the revised initial pending lifetime. Approval starts a new
-  grant with its own duration; the visitor need not remain on the form. Check
-  whether the preliminary ten-pending cap creates an unacceptable denial of
-  service over a day and add admin dismissal before production enablement.
+  current link; replacement gets a new Message-ID. For initial scope, do not
+  replace single-use grants because rotation can silently permit another
+  redemption. Do not relax the SMTP prerequisite.
+- Approval starts a new grant with its own duration; the visitor need not
+  remain on the form for the 24-hour request lifetime. Check whether the
+  preliminary ten-pending cap creates an unacceptable denial of service over
+  a day and add admin dismissal before production enablement.
 - Confirm the request journal's global cap, per-source rates, short retention
   periods, and audit fields during security review. The prototype implements
   only the per-QR pending cap; no public input or rate limiter exists here.
