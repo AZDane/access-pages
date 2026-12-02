@@ -50,8 +50,10 @@ Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s spikes/qr_request
 - Companion App notification docs support a relative `url` on iOS and
   `clickAction` on Android. The existing broker notification route currently
   sends only title and message; it would need an admin-only fixed panel path
-  field, not an arbitrary URL. The modern notify entity path and legacy mobile
-  service path both need device verification.
+  field, not an arbitrary URL. If mobile notifications are included, verify
+  both the modern notify entity path and legacy mobile service path with
+  automated broker tests. A real-device tap is optional validation; it must
+  not require the owner to register a primary phone with the Demo instance.
 - The current manual guest flow writes the grant before calling
   `_send_guest_invitation`. It returns a created grant with `sent: false` on
   SMTP failure. The existing email template can be reused unchanged, but
@@ -275,9 +277,10 @@ no production-accessible QR request route or grant was created.
   the test environment and those UI changes, not a QR production flow.
 
 No Companion App was registered, SMTP was not configured, and the Local Only
-certificate/listener was not enabled. Notification taps, delivered email
-links, guest invitations, and the public QR denial matrix still require their
-respective live or production integration checks.
+certificate/listener was not enabled. Delivered email links, guest
+invitations, and the public QR denial matrix still require their respective
+live or production integration checks. A Companion App tap is not a gate for
+owner review of the QR workflow.
 
 ## Confirmed direction and open validation
 
@@ -286,8 +289,11 @@ replacing an access link invalidates existing guest sessions. These remain
 design choices in this non-production spike; no QR route or replacement action
 is enabled in the App.
 
-- Tap a test notification on current iOS and Android Companion Apps, including
-  both legacy `notify.mobile_app_*` services and modern notify entities.
+- Use administrator email as the notification channel for the first private
+  end-to-end QR trial. This avoids connecting the owner's primary Companion App
+  to the disposable Demo instance. If mobile notifications are included in
+  the initial production scope, test both broker notification paths and their
+  fixed admin-panel URL in code; a spare-device tap is useful but optional.
 - Test administrator email links with external, internal, detected network,
   and Cloud HA URLs, and the genuinely missing-URL case. Determine whether an
   existing-permission HA URL lookup or administrator-verified browser origin
