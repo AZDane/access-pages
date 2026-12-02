@@ -57,7 +57,7 @@ The last passing image evidence is Security run `46802348680` at `41d149d`.
 Recomputing its application source observations with precisely those four
 changed files yields the `runtime.json` SHA-256 values printed by the current
 candidate Security run `46824863693`: `b38974f2e678fba3b5106c3413957d2730bd1cf24a5c8d2b71211d78650a71ac`
-for amd64 and `2627fbf0a1b6db0ea8c4818929cb75c51666fa6f51faf26a2246696796ca7741976`
+for amd64 and `2627fbf0a1b6db0ea8c4818929cb75c51666fa6f51faf26b5cc817b5781c5f26`
 for arm64. All other runtime fields in that comparison remain the last passing
 observations. The candidate's native inventory hashes also match the last
 passing evidence on both architectures. The policy now pins the new runtime
