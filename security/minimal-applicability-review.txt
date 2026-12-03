@@ -1,5 +1,31 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+Publisher false-positive reassessment — 2026-12-03 UTC
+
+The 0.1.170 release workflow run 47034701761 rejected the changed publisher
+fingerprint for Python tarfile CVE-2026-107784 before any registry write. The
+last passing PR #130 validation (run 46912794941) had pinned both Chainguard
+records as unfixed. Chainguard now marks CGA-jjww-mr4f-fg9r on amd64 and
+CGA-774g-5r8p-9pcr on arm64 as false_positive_determination and gives each
+an introduced=0, fixed=0 range. The installed package identity and version
+are unchanged. The current OSV query for that version no longer returns these
+IDs, and the unfiltered 0.1.170 Trivy reports show no matching finding on
+either architecture. The original Windows-only reachability analysis remains
+in this review history, but is no longer needed as a live exception.
+
+Retire only these two IDs from the watch and applicability policy, and retire
+only the CVE-2026-107784 bounded decision. The remaining 42 applicability IDs
+per architecture and the separate IMAP backport ID remain watched; unexplained
+publisher changes or disappearances continue to fail closed. No scanner
+finding is filtered, no severity is reduced, and no runtime package is claimed
+patched. This review remains limited to the exact image and source controls,
+with the existing February 26, 2027 UTC expiry. Both final images must pass
+the full validation and signing workflow before public App Store promotion.
+
+Publisher records:
+https://advisories.cgr.dev/chainguard/v3/osv/CGA-jjww-mr4f-fg9r.json
+https://advisories.cgr.dev/chainguard/v3/osv/CGA-774g-5r8p-9pcr.json
+
 Publisher record refresh — 2026-12-02 UTC
 
 PR #123, PR #130, and PR #132 package runs collected the same complete
