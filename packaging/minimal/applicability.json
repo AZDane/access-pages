@@ -114,10 +114,6 @@
           "cve": "CVE-2026-107494",
           "sha256": "43db1be550866a2d9a9ca3328b03c79459f94b365aafcda6e4ede1a1631019a9"
         },
-        "CGA-jjww-mr4f-fg9r": {
-          "cve": "CVE-2026-107784",
-          "sha256": "e453ea105eae63bf16150ac3241e8b96c9b78e7081733b32baccdb32e590e9a2"
-        },
         "CGA-mj98-xvc8-76m8": {
           "cve": "CVE-2026-16052",
           "sha256": "1b6c252c8b67f5bda123d48f95f0ef5c5d45bccf59d4a3612da5d8b3e5bfc077"
@@ -238,10 +234,6 @@
         "CGA-74hh-3h7m-hwp2": {
           "cve": "CVE-2026-19552",
           "sha256": "f4910dea36fd6da8820be886a7c568c07aa58b557a65bb0f55aafc90d7a32536"
-        },
-        "CGA-774g-5r8p-9pcr": {
-          "cve": "CVE-2026-107784",
-          "sha256": "d141c8e5d255abcc0b3f5ee35a339adf8a282cb462fad448b13cc6cadbd5bd29"
         },
         "CGA-7pg9-6w92-x788": {
           "cve": "CVE-2026-35190",
@@ -395,10 +387,6 @@
     "CVE-2026-107496": {
       "disposition": "unreachable",
       "reason": "No CMS encryption consumer; ordinary TLS does not use the affected path."
-    },
-    "CVE-2026-107784": {
-      "disposition": "unreachable",
-      "reason": "The defect requires Windows drive-relative path semantics. Both exact images run Linux with POSIX path handling; the packaged application has no untrusted tar extraction path."
     },
     "CVE-2026-119586": {
       "disposition": "component_absent",

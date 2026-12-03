@@ -1,5 +1,33 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+Publisher determination follow-up — 2026-12-02 UTC
+
+Fresh PR #117 package evidence (run 47024586999) matches the current policy's
+runtime.json and native.json hashes on both architectures. It stopped when the
+publisher changed the only mismatching applicability record per architecture:
+CGA-jjww-mr4f-fg9r on amd64 and CGA-774g-5r8p-9pcr on arm64, both for
+CVE-2026-107784. A field-by-field comparison with passing PR #116 package
+evidence (run 47005895317) shows only the component status changing from
+detection to false_positive_determination, the event timestamps, the record
+modification timestamps, and an ecosystem fixed-version event of `0`.
+Package identity, installed version, CVE identity, and other advisory fields
+are unchanged. The new matching OSV queries omit these IDs, and the complete
+Trivy reports contain no finding for this CVE on either architecture.
+
+Chainguard defines false_positive_determination as "not affected" and `0` as
+an empty affected range, not a patched package version. The prior review also
+identified the Windows drive-relative tarfile semantics and absence of an
+untrusted tar extraction path in the exact Linux application. Retire only
+these two no-longer-matching IDs from the watch and applicability policy and
+the corresponding bounded disposition. Keep the other 42 applicability IDs
+per architecture, the separate IMAP backport ID, all runtime/native pins, and
+the existing December 1 review date and February 26, 2027 expiry. Fresh CI
+must reproduce the full image, publisher, scanner, and policy evidence before
+this PR can merge.
+
+Publisher format: https://github.com/chainguard-dev/vulnerability-scanner-support/blob/main/docs/osv_v3_feed.md
+False-positive version convention: https://github.com/chainguard-dev/vulnerability-scanner-support/blob/main/docs/scanning_implementation.md
+
 PR #117 Go build-stage digest review — 2026-12-02 UTC
 
 The only application recipe change replaces the pinned golang:1.27.4-bookworm
@@ -16,8 +44,9 @@ expected Dockerfile control-hash rejection. The retained runtime.json and
 native.json hashes match the then-reviewed policy exactly on both amd64 and
 arm64. Read-only release validation run 46448643792 also built and scanned
 both final images and stopped at the same control gate. Adopt only the new
-exact Dockerfile hash; retain the current main runtime/native/advisory pins,
-bounded dispositions, review dates, and February 26, 2027 UTC expiry.
+exact Dockerfile hash; retain the current main runtime/native pins, review
+dates, and February 26, 2027 UTC expiry. The separate publisher determination
+above retires only CVE-2026-107784 and its two advisory pins.
 The post-main-merge CI must reproduce all pinned image evidence and pass the
 complete policy and packaged application checks before merge.
 
