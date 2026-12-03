@@ -350,6 +350,31 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
                 listener.shutdown()
                 thread.join()
 
+    def test_admin_action_failure_exposes_status_but_not_upstream_body(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), ha_broker.Handler) as server:
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                with patch("ha_broker.execute_page_action", side_effect=HomeAssistantError(
+                    "private upstream text", status=400, detail="private-token",
+                )):
+                    connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
+                    connection.request("POST", "/v1/page-action", body="{}", headers={
+                        "X-Broker-Role": "admin",
+                        "X-Broker-Token": "synthetic-admin-broker-token",
+                    })
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 502)
+                    body = response.read()
+                    self.assertEqual(json.loads(body), {
+                        "error": "Home Assistant failed", "ha_status": 400,
+                    })
+                    self.assertNotIn(b"private-token", body)
+                    connection.close()
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_admin_cleanup_deletes_sessions_only_after_local_grant_removal(self):
         grant_id = "grant_" + "a" * 16
         secret = "bootstrap-secret-1234567890"

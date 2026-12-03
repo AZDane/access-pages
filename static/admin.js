@@ -1341,6 +1341,10 @@ function renderCatalog() {
         const profileLabel = document.createElement("span");
         profileLabel.textContent = "Remote integration";
         const profileSelect = document.createElement("select");
+        const chooseProfile = document.createElement("option");
+        chooseProfile.value = "";
+        chooseProfile.textContent = "Choose the matching integration";
+        profileSelect.appendChild(chooseProfile);
         for (const [value, label] of [
           ["android_tv", "Android TV Remote"],
           ["sony_bravia", "Sony Bravia TV"],
@@ -1350,8 +1354,7 @@ function renderCatalog() {
           option.textContent = label;
           profileSelect.appendChild(option);
         }
-        profileSelect.value = remoteProfiles.get(entity.entity_id) || "android_tv";
-        remoteProfiles.set(entity.entity_id, profileSelect.value);
+        profileSelect.value = remoteProfiles.get(entity.entity_id) || "";
         profileSelect.addEventListener("change", () => {
           remoteProfiles.set(entity.entity_id, profileSelect.value);
         });
@@ -2885,7 +2888,11 @@ function buildPagePayload() {
       resource.camera_refresh_interval = cameraRefreshIntervals.get(entityId) ?? 30;
     }
     if (entity.domain === "remote") {
-      resource.remote_profile = remoteProfiles.get(entityId) || "android_tv";
+      const profile = remoteProfiles.get(entityId);
+      if (!profile) {
+        throw new Error(`Choose the Remote integration for ${entityId} before saving.`);
+      }
+      resource.remote_profile = profile;
     }
     resources.push(resource);
   });

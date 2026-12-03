@@ -74,6 +74,9 @@ test('owner saves and reopens the Sony Bravia remote profile', async ({page}) =>
   await app.locator('#picker-search').fill('Sony remote');
   await app.getByRole('checkbox', {name: /Sony remote/}).check();
   await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
+  await expect(app.getByLabel('Remote integration')).toHaveValue('');
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toContainText('Choose the Remote integration');
   await app.getByLabel('Remote integration').selectOption('sony_bravia');
   await app.locator('#save').click();
   await expect(app.locator('#status')).toHaveText('Page saved.');

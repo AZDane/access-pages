@@ -713,6 +713,26 @@ class AuthorizationBoundaryTests(unittest.TestCase):
         self.assertEqual(responses, [(404, {"error": "Action not permitted"})])
         client.call_service.assert_not_called()
 
+    def test_remote_preview_reports_upstream_status_without_private_detail(self):
+        responses = []
+        page = self.page()
+        resource = page["resources"][0]
+        resource.update(domain="remote", entity_id="remote.sony_tv")
+        resource["actions"] = [{"id": "command_up", "name": "Up", "service": "command_up"}]
+        client = Mock()
+        client.get_states.return_value = [{
+            "entity_id": "remote.sony_tv", "state": "on", "attributes": {},
+        }]
+        client.call_service.side_effect = HomeAssistantError(
+            "Home Assistant broker rejected the request", status=502,
+            detail='{"error":"Home Assistant failed","ha_status":400,"detail":"private-token"}',
+        )
+        with patch("server.HA_CLIENT", client):
+            self.handler(responses)._execute_public_action(page, "kitchen", "command_up", {})
+        self.assertEqual(responses[0][0], 502)
+        self.assertIn("HTTP 400", responses[0][1]["error"])
+        self.assertNotIn("private-token", str(responses))
+
     def test_ignores_entity_service_and_unknown_parameter_substitution(self):
         responses = []
         client = Mock()

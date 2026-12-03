@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.178
+
+**Clearer TV remote setup and failures**
+
+- New remote cards require the page owner to choose the matching Home Assistant integration before saving; existing saved profiles remain selected.
+- If a remote command fails in owner preview, show whether Home Assistant rejected it and its HTTP status without exposing the upstream response. Guest errors remain generic.
+
 ## 0.1.177
 
 **TV remote command profiles**

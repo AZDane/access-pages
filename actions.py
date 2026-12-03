@@ -1,5 +1,6 @@
 """Saved-page action validation and dispatch for administrative preview."""
 
+import json
 import math
 
 from ha import HomeAssistantError, validate_action_state
@@ -269,6 +270,23 @@ def execute_public_action(
             **({"grant_deadline": deadline} if deadline else {}),
         )
     except HomeAssistantError as error:
+        if (resource["domain"] == "remote"
+                and str(error) == "Home Assistant broker rejected the request"):
+            try:
+                broker_error = json.loads(error.detail or "")
+            except (TypeError, ValueError):
+                broker_error = {}
+            ha_status = broker_error.get("ha_status") if isinstance(broker_error, dict) else None
+            if type(ha_status) is int and 400 <= ha_status <= 599:
+                message = (f"Home Assistant rejected this remote command (HTTP {ha_status}). "
+                           "Check the selected Remote integration and Home Assistant logs.")
+            elif error.status == 502:
+                message = ("Home Assistant could not send this remote command. "
+                           "Check the selected Remote integration and Home Assistant logs.")
+            else:
+                message = f"Access Pages blocked this remote command (HTTP {error.status})."
+            handler._send_json(502, {"error": message})
+            return
         handler._send_ha_error(error)
         return
 

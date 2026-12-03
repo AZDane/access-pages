@@ -533,8 +533,14 @@ class Handler(BaseHTTPRequestHandler):
                 getattr(error, "status", HTTPStatus.BAD_REQUEST),
                 {"error": str(error) or "Invalid request"},
             )
-        except HomeAssistantError:
-            self._send(HTTPStatus.BAD_GATEWAY, {"error": "Home Assistant failed"})
+        except HomeAssistantError as error:
+            payload = {"error": "Home Assistant failed"}
+            # The TCP broker is admin-only. Expose only the upstream HTTP
+            # status so preview can distinguish an invalid remote command
+            # from a connectivity failure; never forward the HA response body.
+            if self.path == "/v1/page-action" and error.status is not None:
+                payload["ha_status"] = error.status
+            self._send(HTTPStatus.BAD_GATEWAY, payload)
 
 
 class GuestHandler(BaseHTTPRequestHandler):
