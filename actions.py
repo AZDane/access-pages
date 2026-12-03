@@ -226,6 +226,17 @@ def execute_public_action(
             return
         service_data["volume_level"] = volume
 
+    elif resource["domain"] == "media_player" and action["service"] in {"turn_on", "turn_off"}:
+        if payload:
+            handler._send_json(400, {"error": "This action takes no parameters"})
+            return
+
+    elif resource["domain"] == "media_player" and action["service"] == "volume_mute":
+        if set(payload) != {"is_volume_muted"} or type(payload["is_volume_muted"]) is not bool:
+            handler._send_json(400, {"error": "A boolean mute setting is required"})
+            return
+        service_data["is_volume_muted"] = payload["is_volume_muted"]
+
     try:
         deadline = getattr(handler, "action_deadline", None)
         if deadline:
