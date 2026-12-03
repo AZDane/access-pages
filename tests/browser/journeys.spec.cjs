@@ -96,13 +96,14 @@ test('compact cards work with Areas on desktop and reduce mobile scrolling', asy
   await page.setViewportSize({width: 390, height: 844});
   const mobileFirst = await cards.nth(0).boundingBox();
   const mobileSecond = await cards.nth(1).boundingBox();
-  expect(mobileSecond.y).toBeGreaterThan(mobileFirst.y);
-  expect(Math.abs(mobileSecond.x - mobileFirst.x)).toBeLessThan(3);
+  expect(Math.abs(mobileSecond.y - mobileFirst.y)).toBeLessThan(3);
+  expect(mobileSecond.x).toBeGreaterThan(mobileFirst.x);
   await app.locator('#resources').evaluate((element) => element.classList.remove('compact-cards'));
   const defaultMobileFirst = await cards.nth(0).boundingBox();
   const defaultMobileSecond = await cards.nth(1).boundingBox();
-  expect(defaultMobileFirst.height - mobileFirst.height).toBeGreaterThanOrEqual(24);
-  expect(defaultMobileSecond.height - mobileSecond.height).toBeGreaterThanOrEqual(24);
+  expect(defaultMobileSecond.y).toBeGreaterThan(defaultMobileFirst.y);
+  expect(Math.abs(defaultMobileSecond.x - defaultMobileFirst.x)).toBeLessThan(3);
+  expect(await cards.first().evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await app.locator('#resources').evaluate((element) => element.classList.add('compact-cards'));
   const button = await app.getByRole('button', {name: 'Turn on'}).first().boundingBox();
   expect(button.height).toBeGreaterThanOrEqual(44);
@@ -305,6 +306,62 @@ test('guest media card offers contextual controls and an approved source list', 
   await card.getByRole('button', {name: 'media pause'}).click();
   await expect(card.getByRole('button', {name: 'media play'})).toBeVisible();
   expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
+test('compact media neighbors keep their own height and Play preserves scroll position', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  const area = {area_id: 'tv', area_name: 'TV Room'};
+  const sensors = Array.from({length: 16}, (_, index) => ({
+    id: `sensor-${index}`, name: `Status ${index + 1}`, domain: 'sensor',
+    state: '42', state_attributes: {unit_of_measurement: '%'},
+    actions: [{id: 'view', name: 'Display'}], ...area,
+  }));
+  const light = {
+    id: 'light', name: 'China Light', domain: 'light', state: 'off',
+    state_attributes: {}, actions: [
+      {id: 'turn_on', name: 'Turn on'}, {id: 'turn_off', name: 'Turn off'},
+    ], ...area,
+  };
+  const tv = {
+    id: 'tv', name: 'TV', domain: 'media_player', state: 'off',
+    state_attributes: {}, capabilities: {muted: false,
+      volume: {min: 0, max: 100, step: 1, value: 50}},
+    actions: [
+      {id: 'media_play', name: 'Play'}, {id: 'media_pause', name: 'Pause'},
+      {id: 'volume_mute', name: 'Mute or unmute'},
+      {id: 'volume_set', name: 'Set volume'},
+    ], ...area,
+  };
+  await page.route('**/api/access/page-a', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({response, json: {...data, compact_cards: true,
+      group_by_area: true, resources: [...sensors, light, tv]}});
+  });
+  await page.route('**/api/access/page-a/tv/media_play', async route => {
+    tv.state = 'playing';
+    await route.fulfill({json: {success: true}});
+  });
+  await page.goto(invitation);
+  const lightCard = page.locator('.resource-card').filter({has: page.getByRole('heading', {name: 'China Light'})});
+  const tvCard = page.locator('.resource-card').filter({has: page.getByRole('heading', {name: 'TV', exact: true})});
+  const compactLight = await lightCard.boundingBox();
+  const compactTv = await tvCard.boundingBox();
+  expect(Math.abs(compactLight.y - compactTv.y)).toBeLessThan(3);
+  expect(compactTv.height - compactLight.height).toBeGreaterThan(150);
+
+  await page.setViewportSize({width: 390, height: 844});
+  const mobileLight = await lightCard.boundingBox();
+  const mobileTv = await tvCard.boundingBox();
+  expect(mobileTv.y).toBeGreaterThan(mobileLight.y);
+  expect(mobileTv.width).toBeGreaterThan(mobileLight.width);
+  await tvCard.getByRole('button', {name: 'Play', exact: true}).scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(100);
+  await tvCard.getByRole('button', {name: 'Play', exact: true}).click();
+  await expect(tvCard.locator('.entity-state')).toContainText('Playing');
+  const after = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(after - before)).toBeLessThan(100);
 });
 
 test('mobile guest can use only saved controls and loses access after owner revocation', async ({page, context, request}) => {

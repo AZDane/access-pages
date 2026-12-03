@@ -66,7 +66,9 @@ class Element {
   checkValidity() { return this.value.includes("@"); }
   appendChild(child) { this.children.push(child); return child; }
   append(...children) { this.children.push(...children); }
-  replaceChildren(...children) { this.children = children; }
+  replaceChildren(...children) {
+    this.children = children.flatMap(child => child.isFragment ? child.children : [child]);
+  }
   setAttribute(name, value) { this.attributes.set(name, value); }
   getAttribute(name) { return name === "src" ? this.src || null : this.attributes.get(name) || null; }
   removeAttribute(name) { this.attributes.delete(name); if (name === "src") this.src = ""; }
@@ -93,6 +95,11 @@ function harness(name, api) {
       return elements.get(id);
     },
     createElement() { return new Element(); },
+    createDocumentFragment() {
+      const fragment = new Element();
+      fragment.isFragment = true;
+      return fragment;
+    },
     querySelectorAll() { return []; },
     addEventListener(event, callback) { documentEvents.set(event, callback); },
   };
@@ -105,6 +112,8 @@ function harness(name, api) {
   };
   const window = {
     location,
+    scrollY: 0,
+    scrollTo() {},
     setTimeout: clock.setTimeout,
     addEventListener(event, callback) { windowEvents.set(event, callback); },
   };

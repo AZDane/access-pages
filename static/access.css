@@ -230,7 +230,12 @@ header p:last-child {
 .resources.compact-cards {
   --card-grid-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   grid-template-columns: var(--card-grid-columns);
+  align-items: start;
   gap: 12px;
+}
+
+.resources.compact-cards .resource-area-grid {
+  align-items: start;
 }
 
 .resources.compact-cards .resource-card:not(.compact-read-only-resource) {
@@ -1019,6 +1024,21 @@ footer a:hover {
   footer {
     margin-top: 16px;
     font-size: .76rem;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 520px) {
+  .resources.compact-cards,
+  .resources.compact-cards .resource-area-grid {
+    --card-grid-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: var(--card-grid-columns);
+  }
+
+  .resources.compact-cards .resource-card.media-player-resource-card,
+  .resources.compact-cards .resource-card.compact-mobile-wide-resource,
+  .resources.compact-cards > .resource-card:only-child,
+  .resources.compact-cards .resource-area-grid > .resource-card:only-child {
+    grid-column: 1 / -1;
   }
 }
 
