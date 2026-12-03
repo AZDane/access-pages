@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.176
+
+**Keep guest control failures readable**
+
+- When a guest control fails, keep its error visible in a dismissible message near the bottom of the screen instead of letting the next live-status refresh replace it.
+- Keep guest cards in place during a temporary connection failure, with controls disabled until fresh status returns. Refreshing cards also preserves the guest's scroll position.
+- Include TV remote keys when disabling controls during a command or connection recovery. Existing pages, guest links, and approved controls are unchanged.
+
 ## 0.1.175
 
 **Clearer Areas and more useful guest media controls**
