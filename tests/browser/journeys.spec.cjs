@@ -109,6 +109,17 @@ test('compact cards work with Areas on desktop and reduce mobile scrolling', asy
   const count = (await (await request.get('/__calls')).json()).length;
   await app.getByRole('button', {name: 'Turn on'}).nth(1).click();
   await expect.poll(async () => (await (await request.get('/__calls')).json()).length).toBe(count + 1);
+
+  await app.getByRole('button', {name: '← Back to Access Pages', exact: true}).click();
+  await app.locator('.page-card').filter({hasText: 'Compact browser'}).getByRole('button', {name: 'Edit', exact: true}).click();
+  await expect(app.locator('.area-order-row')).toHaveCount(2);
+  await app.getByRole('button', {name: 'Move Hall up'}).click();
+  await expect(app.locator('.area-order-row').first()).toContainText('Hall');
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await page.reload();
+  await app.locator('.page-card').filter({hasText: 'Compact browser'}).getByRole('button', {name: 'Preview', exact: true}).click();
+  await expect(app.locator('.resource-area > h2')).toHaveText(['Hall', 'Garden']);
 });
 
 test('preview requires saved settings and a lone compact card stays narrow', async ({page}) => {

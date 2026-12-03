@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.174
+
+**Choose the order of grouped Areas**
+
+- When guest cards are grouped by Area, move Areas up or down in the page editor. The page saves the new entity order, and guests see the chosen Area order while cards within each Area keep their existing order.
+- Existing grouped pages keep their current order until changed. No page migration is needed.
+
 ## 0.1.173
 
 **Clear save confirmation for access pages**
