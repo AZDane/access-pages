@@ -291,6 +291,13 @@ def _service_data(resource, action, supplied):
         if set(supplied) != allowed_keys or type(supplied["is_volume_muted"]) is not bool:
             raise BrokerPolicyError("Invalid mute setting")
         result["is_volume_muted"] = supplied["is_volume_muted"]
+    elif domain == "media_player" and service == "select_source":
+        allowed_keys = {"source"}
+        value = supplied.get("source")
+        sources = capabilities.get("source", {}).get("options", [])
+        if type(value) is not str or value not in sources:
+            raise BrokerPolicyError("Unsupported media source")
+        result["source"] = value
 
     if set(supplied) - allowed_keys:
         raise BrokerPolicyError("Unknown action parameters")

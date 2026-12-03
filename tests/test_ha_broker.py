@@ -49,6 +49,26 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
                 ha_broker._service_data(resource, action, {"is_volume_muted": False})
             client.call_service.assert_not_called()
 
+    def test_media_source_requires_saved_action_and_live_option(self):
+        resource = {"id": "tv", "entity_id": "media_player.tv", "domain": "media_player",
+                    "actions": [{"id": "select_source", "service": "select_source"}]}
+        state = {"entity_id": "media_player.tv", "state": "on", "attributes": {
+            "supported_features": 2048, "source_list": ["AUX1", "HDMI 1"],
+        }}
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [state]
+            for supplied in ({}, {"source": "Unknown"}, {"source": 1},
+                             {"source": "AUX1", "entity_id": "media_player.other"}):
+                with self.subTest(supplied=supplied), self.assertRaises(ha_broker.BrokerPolicyError):
+                    ha_broker._service_data(resource, resource["actions"][0], supplied)
+            self.assertEqual(ha_broker._service_data(resource, resource["actions"][0],
+                                                     {"source": "HDMI 1"}),
+                             {"source": "HDMI 1"})
+            state["attributes"]["source_list"] = ["AUX1"]
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker._service_data(resource, resource["actions"][0], {"source": "HDMI 1"})
+            client.call_service.assert_not_called()
+
     def test_guest_page_capability_resolves_only_one_current_page(self):
         token = "synthetic-page-capability-123456"
         registry = Path(self.temporary.name) / "guest-registry.json"

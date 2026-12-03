@@ -32,6 +32,11 @@ with untested future releases or every third-party integration.
 - Tilt-only covers offer Open tilt, Close tilt, and Stop tilt. Tilt position and
   movement are distinct from lift position and movement. New controls require
   owner selection; an existing Open grant is never converted to Open tilt.
+- Media-player Previous, Next, and Choose source require their respective live
+  feature flags and explicit page grants. Source choices are limited to the
+  current player's reported source list and rechecked immediately before
+  dispatch. The guest receives that list and mute state only when the matching
+  action is granted. Existing pages gain no new media permissions.
 - Every action fetches current entity state before dispatch, including basic
   switch/light actions. Missing/unavailable entities and unsupported actions
   fail closed. Guest grant, expiry, policy, and request-deadline rechecks still

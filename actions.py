@@ -237,6 +237,22 @@ def execute_public_action(
             return
         service_data["is_volume_muted"] = payload["is_volume_muted"]
 
+    elif resource["domain"] == "media_player" and action["service"] == "select_source":
+        capability = normalize_capabilities(
+            "media_player",
+            state.get("state"),
+            state.get("attributes") or {},
+            {item["service"] for item in resource["actions"]},
+        ).get("source", {})
+        source = payload.get("source")
+        if set(payload) != {"source"} or type(source) is not str or source not in capability.get("options", []):
+            handler._send_json(400, {"error": "Unsupported media source"})
+            return
+        service_data["source"] = source
+
+    elif resource["domain"] == "media_player" and payload:
+        handler._send_json(400, {"error": "This action takes no parameters"})
+
     try:
         deadline = getattr(handler, "action_deadline", None)
         if deadline:

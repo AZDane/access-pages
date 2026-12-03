@@ -254,6 +254,59 @@ test('compact light stays in its grid slot when turning on reveals brightness', 
   await expect(lamp.locator('.range-parameter')).toHaveCount(0);
 });
 
+test('guest media card offers contextual controls and an approved source list', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const commands = [];
+  const player = {
+    id: 'receiver', name: 'Living room receiver', domain: 'media_player',
+    state: 'playing', state_attributes: {source: 'AUX1', media_title: 'Radio'},
+    capabilities: {
+      muted: false,
+      volume: {min: 0, max: 100, step: 1, value: 34},
+      source: {options: ['AUX1', 'HDMI 1'], value: 'AUX1'},
+    },
+    actions: ['media_play', 'media_pause', 'media_previous_track',
+      'media_next_track', 'volume_mute', 'volume_set', 'select_source']
+      .map(id => ({id, name: id.replaceAll('_', ' ')})),
+  };
+  await page.route('**/api/access/page-a', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({response, json: {...data, resources: [player]}});
+  });
+  await page.route('**/api/access/page-a/receiver/*', async route => {
+    const action = new URL(route.request().url()).pathname.split('/').pop();
+    const payload = route.request().postDataJSON();
+    commands.push({action, payload});
+    if (action === 'volume_set') player.capabilities.volume.value = Math.round(payload.volume_level * 100);
+    if (action === 'volume_mute') player.capabilities.muted = payload.is_volume_muted;
+    if (action === 'select_source') {
+      player.capabilities.source.value = payload.source;
+      player.state_attributes.source = payload.source;
+    }
+    if (action === 'media_pause') player.state = 'paused';
+    await route.fulfill({json: {success: true}});
+  });
+  await page.goto(invitation);
+  const card = page.locator('.resource-card');
+  await expect(card.getByRole('button', {name: 'media pause'})).toBeVisible();
+  await expect(card.getByRole('button', {name: 'media play'})).toHaveCount(0);
+  await expect(card.getByRole('button', {name: 'Mute', exact: true})).toBeVisible();
+  await expect(card.getByRole('button', {name: 'Unmute', exact: true})).toHaveCount(0);
+  await expect(card.getByRole('button', {name: 'media previous track'})).toBeVisible();
+  await expect(card.getByRole('button', {name: 'media next track'})).toBeVisible();
+  await card.getByLabel('Living room receiver input or source').selectOption('HDMI 1');
+  await expect.poll(() => commands.at(-1)).toEqual({action: 'select_source', payload: {source: 'HDMI 1'}});
+  await card.getByRole('button', {name: 'Raise volume % by 5%'}).click();
+  await expect.poll(() => commands.at(-1)).toEqual({action: 'volume_set', payload: {volume_level: 0.39}});
+  await card.getByRole('button', {name: 'Mute', exact: true}).click();
+  await expect.poll(() => commands.at(-1)).toEqual({action: 'volume_mute', payload: {is_volume_muted: true}});
+  await expect(card.getByRole('button', {name: 'Unmute', exact: true})).toBeVisible();
+  await card.getByRole('button', {name: 'media pause'}).click();
+  await expect(card.getByRole('button', {name: 'media play'})).toBeVisible();
+  expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
 test('mobile guest can use only saved controls and loses access after owner revocation', async ({page, context, request}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(invitation);

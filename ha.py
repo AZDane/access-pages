@@ -74,6 +74,9 @@ CURATED_ACTIONS = {
         "media_play": "Play",
         "media_pause": "Pause",
         "media_stop": "Stop",
+        "media_previous_track": "Previous",
+        "media_next_track": "Next",
+        "select_source": "Choose source",
         "volume_set": "Set volume",
         "volume_mute": "Mute or unmute",
     },
@@ -93,7 +96,9 @@ ACTION_FEATURES = {
               "open_cover_tilt": 16, "close_cover_tilt": 32, "stop_cover_tilt": 64},
     "fan": {"set_percentage": 1, "turn_off": 16, "turn_on": 32},
     "media_player": {"media_pause": 1, "volume_set": 4,
-                     "volume_mute": 8, "turn_on": 128, "turn_off": 256,
+                     "volume_mute": 8, "media_previous_track": 16,
+                     "media_next_track": 32, "turn_on": 128,
+                     "turn_off": 256, "select_source": 2048,
                      "media_stop": 4096, "media_play": 16384},
     "vacuum": {"pause": 4, "stop": 8, "return_to_base": 16, "start": 8192},
     "climate": {"set_temperature": 1},
@@ -123,6 +128,11 @@ def action_supported(domain, service, state):
         modes = attributes.get("hvac_modes")
         return isinstance(modes, list) and bool(modes) and all(
             isinstance(mode, str) for mode in modes
+        )
+    if domain == "media_player" and service == "select_source":
+        sources = attributes.get("source_list")
+        return isinstance(sources, list) and any(
+            isinstance(source, str) and source for source in sources
         )
     return True
 
@@ -310,6 +320,25 @@ def normalize_capabilities(domain, state, attributes, action_services=()):
                 "step": 1,
                 "value": round(volume * 100),
             }
+
+    if domain == "media_player" and "volume_mute" in action_services:
+        muted = attributes.get("is_volume_muted")
+        if type(muted) is bool:
+            capabilities["muted"] = muted
+
+    if domain == "media_player" and "select_source" in action_services:
+        sources = attributes.get("source_list")
+        if isinstance(sources, list):
+            options = list(dict.fromkeys(
+                source for source in sources
+                if isinstance(source, str) and source
+            ))[:100]
+            if options:
+                current = attributes.get("source")
+                capabilities["source"] = {
+                    "options": options,
+                    "value": current if current in options else None,
+                }
 
     if domain == "cover":
         position = _finite_number(attributes.get("current_position"))

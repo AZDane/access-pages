@@ -1271,6 +1271,35 @@ class ParameterValidationTests(unittest.TestCase):
                     self.assertEqual(responses[-1][0], 400)
             client.call_service.assert_not_called()
 
+    def test_media_source_preview_accepts_only_current_reported_options(self):
+        responses = []
+        handler = object.__new__(Handler)
+        handler._send_json = lambda status, payload: responses.append((status, payload))
+        handler.client_address = ("127.0.0.1", 1234)
+        page = {"id": "guest", "resources": [{
+            "id": "player", "entity_id": "media_player.test", "domain": "media_player",
+            "actions": [{"id": "select_source", "name": "Choose source",
+                         "service": "select_source"}],
+        }]}
+        client = Mock()
+        client.get_states.return_value = [{
+            "entity_id": "media_player.test", "state": "on", "attributes": {
+                "supported_features": 2048, "source_list": ["AUX1", "HDMI 1"],
+            },
+        }]
+        with patch("server.HA_CLIENT", client):
+            for supplied in ({}, {"source": "Other"}, {"source": 1},
+                             {"source": "AUX1", "entity_id": "media_player.other"}):
+                with self.subTest(supplied=supplied):
+                    handler._execute_public_action(page, "player", "select_source", supplied)
+                    self.assertEqual(responses[-1][0], 400)
+            client.call_service.assert_not_called()
+            handler._execute_public_action(page, "player", "select_source", {"source": "HDMI 1"})
+            self.assertEqual(responses[-1][0], 200)
+            self.assertEqual(client.call_service.call_args.args[:4],
+                             ("media_player", "select_source", "media_player.test",
+                              {"source": "HDMI 1"}))
+
     def test_rejects_select_option_not_reported_by_home_assistant(self):
         responses = []
         handler = object.__new__(Handler)
