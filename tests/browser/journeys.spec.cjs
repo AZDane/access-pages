@@ -34,6 +34,9 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   await page.goto('/ha');
   const app = page.frameLocator('iframe[title="Access Pages"]');
   await app.getByRole('button', {name: '+ New page', exact: true}).click();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Enter a page name.');
+  await expect(app.locator('#editor')).toBeVisible();
   await app.getByLabel('Page name', {exact: true}).fill('Browser owner');
   await app.locator('#open-picker').click();
   await app.locator('#picker-search').fill('Other light');
@@ -41,9 +44,13 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
   await app.locator('#save').click();
   await expect(app.locator('#status')).toHaveText('Page saved.');
+  await expect(app.locator('#editor')).toBeHidden();
+  await expect(app.locator('.page-card').filter({hasText: 'Browser owner'})).toBeVisible();
+  await app.locator('.page-card').filter({hasText: 'Browser owner'}).getByRole('button', {name: 'Edit', exact: true}).click();
   await app.getByLabel('Description shown to the guest').fill('Saved through real ingress');
   await app.locator('#save').click();
   await expect(app.locator('#status')).toHaveText('Page saved.');
+  await expect(app.locator('#editor')).toBeHidden();
   await page.reload();
   await app.locator('.page-card').filter({hasText: 'Browser owner'}).getByRole('button', {name: 'Edit', exact: true}).click();
   await expect(app.getByLabel('Description shown to the guest')).toHaveValue('Saved through real ingress');
@@ -74,7 +81,7 @@ test('compact cards work with Areas on desktop and reduce mobile scrolling', asy
   await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
   await app.locator('#save').click();
   await expect(app.locator('#status')).toHaveText('Page saved.');
-  await app.locator('#preview').click();
+  await app.locator('.page-card').filter({hasText: 'Compact browser'}).getByRole('button', {name: 'Preview', exact: true}).click();
   await expect(app.locator('.resource-area > h2')).toHaveText(['Garden', 'Hall']);
   const cards = app.locator('.resource-card');
   await expect(cards).toHaveCount(3);
@@ -117,6 +124,7 @@ test('preview requires saved settings and a lone compact card stays narrow', asy
   await app.locator('#save').click();
   await expect(app.locator('#status')).toHaveText('Page saved.');
 
+  await app.locator('.page-card').filter({hasText: 'One compact light'}).getByRole('button', {name: 'Edit', exact: true}).click();
   await app.locator('#compact-cards').check();
   await app.locator('#preview').click();
   await expect(app.locator('#status')).toHaveText('Save page, then preview your changes.');
@@ -124,7 +132,7 @@ test('preview requires saved settings and a lone compact card stays narrow', asy
   await expect(app.locator('#compact-cards')).toBeVisible();
   await app.locator('#save').click();
   await expect(app.locator('#status')).toHaveText('Page saved.');
-  await app.locator('#preview').click();
+  await app.locator('.page-card').filter({hasText: 'One compact light'}).getByRole('button', {name: 'Preview', exact: true}).click();
   await expect(app.locator('#resources')).toHaveClass(/compact-cards/);
   const card = await app.locator('.resource-card').boundingBox();
   expect(card).not.toBeNull();
@@ -192,7 +200,7 @@ test('compact light stays in its grid slot when turning on reveals brightness', 
   await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
   await app.locator('#save').click();
   await expect(app.locator('#status')).toHaveText('Page saved.');
-  await app.locator('#preview').click();
+  await app.locator('.page-card').filter({hasText: 'Stable compact light'}).getByRole('button', {name: 'Preview', exact: true}).click();
 
   const lamp = app.locator('.resource-card').filter({has: app.getByRole('heading', {name: 'Test lamp'})});
   const neighbor = app.locator('.resource-card').filter({has: app.getByRole('heading', {name: 'Garden light'})});
