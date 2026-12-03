@@ -493,8 +493,7 @@ function actionVisibility(resource, action) {
     domain === "light" ||
     domain === "switch" ||
     domain === "input_boolean" ||
-    domain === "fan" ||
-    (domain === "media_player" && ["turn_on", "turn_off"].includes(actionId))
+    domain === "fan"
   ) {
     if (state === "on") {
       return {
@@ -516,6 +515,21 @@ function actionVisibility(resource, action) {
             ? "Already off"
             : "",
       };
+    }
+  }
+
+  if (domain === "media_player") {
+    if (actionId === "turn_on" || actionId === "turn_off") {
+      return {visible: state === "off" ? actionId === "turn_on" : actionId === "turn_off", disabled: false};
+    }
+    if (state === "playing" && actionId === "media_play") {
+      return {visible: false, disabled: false};
+    }
+    if (["paused", "idle", "off"].includes(state) && actionId === "media_pause") {
+      return {visible: false, disabled: false};
+    }
+    if (state === "off" && ["media_next_track", "media_previous_track", "media_stop"].includes(actionId)) {
+      return {visible: false, disabled: false};
     }
   }
 
@@ -603,6 +617,7 @@ function visibleActions(resource) {
     "select_option",
     "volume_set",
     "volume_mute",
+    "select_source",
   ]);
   return resource.actions
     .filter((action) => normalizedActionId(action) !== "view")
@@ -691,6 +706,7 @@ function renderParameterControls(page, resource, card) {
     payloadKey,
     payloadValue = (raw) => Number(raw),
     displayValue = (raw) => String(raw),
+    quickStep = 0,
   }) => {
     if (!action || !Number.isFinite(value)) return;
     const draftKey =
@@ -716,6 +732,12 @@ function renderParameterControls(page, resource, card) {
       parameterDrafts.set(draftKey, input.value);
       group.classList.add("dirty");
       cancel.disabled = false;
+      if (quickStep) {
+        decrease.hidden = true;
+        increase.hidden = true;
+        apply.hidden = false;
+        cancel.hidden = false;
+      }
       output.textContent = displayValue(input.value);
     });
     const apply = document.createElement("button");
@@ -744,8 +766,39 @@ function renderParameterControls(page, resource, card) {
       output.textContent = displayValue(value);
       group.classList.remove("dirty");
       cancel.disabled = true;
+      if (quickStep) {
+        decrease.hidden = false;
+        increase.hidden = false;
+        apply.hidden = true;
+        cancel.hidden = true;
+      }
     });
     label.append(" ", output);
+    let decrease;
+    let increase;
+    if (quickStep) {
+      const stepButton = (direction, text) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = text;
+        button.setAttribute("aria-label", `${direction < 0 ? "Lower" : "Raise"} ${labelText.toLowerCase()} by ${quickStep}%`);
+        const target = Math.max(minimum, Math.min(maximum, value + direction * quickStep));
+        button.disabled = target === value;
+        button.addEventListener("click", () => {
+          runAction(page.id, resource.id, action.id, button, {
+            [payloadKey]: payloadValue(target),
+          });
+        });
+        return button;
+      };
+      decrease = stepButton(-1, `− ${quickStep}%`);
+      increase = stepButton(1, `+ ${quickStep}%`);
+      decrease.hidden = draft !== undefined;
+      increase.hidden = draft !== undefined;
+      apply.hidden = draft === undefined;
+      cancel.hidden = draft === undefined;
+      actions.append(decrease, increase);
+    }
     actions.append(apply, cancel);
     group.append(label, input, actions);
     controls.appendChild(group);
@@ -839,13 +892,14 @@ function renderParameterControls(page, resource, card) {
   if (resource.domain === "media_player") {
     const muteAction = approvedAction(resource, "volume_mute");
     if (muteAction) {
+      const muted = capabilities.muted;
       addChoices({
         action: muteAction,
         labelText: "Sound",
-        values: [true, false],
+        values: typeof muted === "boolean" ? [!muted] : [true, false],
         currentValue: null,
         payloadKey: "is_volume_muted",
-        format: (muted) => muted ? "Mute" : "Unmute",
+        format: (value) => value ? "Mute" : "Unmute",
       });
     }
     const volume = capabilities.volume;
@@ -859,7 +913,35 @@ function renderParameterControls(page, resource, card) {
         value: volume.value,
         payloadKey: "volume_level",
         payloadValue: (raw) => Number(raw) / 100,
+        quickStep: 5,
       });
+    }
+    const sourceAction = approvedAction(resource, "select_source");
+    const source = capabilities.source;
+    if (sourceAction && source?.options?.length) {
+      const group = document.createElement("label");
+      group.className = "parameter-group media-source-parameter";
+      group.textContent = "Input / source";
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", `${resource.name} input or source`);
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Choose a source";
+      placeholder.disabled = true;
+      placeholder.selected = source.value === null;
+      select.appendChild(placeholder);
+      source.options.forEach((value) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = value;
+        option.selected = value === source.value;
+        select.appendChild(option);
+      });
+      select.addEventListener("change", () => {
+        runAction(page.id, resource.id, sourceAction.id, select, {source: select.value});
+      });
+      group.appendChild(select);
+      controls.appendChild(group);
     }
   }
 
@@ -1142,6 +1224,7 @@ function render(page) {
     );
     const card = document.createElement("article");
     card.className = "resource-card";
+    if (resource.domain === "media_player") card.classList.add("media-player-resource-card");
     if (homeAssistantAppearance) card.dataset.domain = resource.domain;
     if (resource.domain === "camera" || resource.domain === "climate") {
       card.classList.add("complex-resource-card");
@@ -1235,6 +1318,9 @@ function render(page) {
 
     if (actionGrid.childElementCount) {
       card.appendChild(actionGrid);
+      if (resource.domain === "media_player" && hasParameterControls) {
+        card.insertBefore(actionGrid, card.querySelector(".parameter-controls"));
+      }
     }
     container.appendChild(card);
   });

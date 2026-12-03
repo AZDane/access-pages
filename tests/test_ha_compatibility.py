@@ -59,8 +59,32 @@ class CompatibilityTests(unittest.TestCase):
                 for flags, supported in [(flag, True), (0, False), (None, False),
                                          (str(flag), False), (-1, False), (True, False)]:
                     with self.subTest(domain=domain, service=service, flags=flags):
-                        state = {"state": "on", "attributes": {"supported_features": flags}}
+                        state = {"state": "on", "attributes": {
+                            "supported_features": flags, "source_list": ["AUX 1"],
+                        }}
                         self.assertEqual(action_supported(domain, service, state), supported)
+
+    def test_media_sources_and_mute_state_require_explicit_grants(self):
+        state = {"entity_id": "media_player.receiver", "state": "playing", "attributes": {
+            "supported_features": 2048 | 8 | 16 | 32,
+            "source_list": ["AUX 1", "HDMI 1", "AUX 1", 7],
+            "source": "AUX 1", "is_volume_muted": False,
+        }}
+        resource = {"id": "receiver", "entity_id": state["entity_id"],
+                    "domain": "media_player", "name": "Receiver", "actions": []}
+        self.assertNotIn("source", public_resource_state(resource, state)["capabilities"])
+        self.assertNotIn("muted", public_resource_state(resource, state)["capabilities"])
+        resource["actions"] = [{"id": service, "name": service, "service": service}
+                               for service in ("select_source", "volume_mute",
+                                               "media_previous_track", "media_next_track")]
+        view = public_resource_state(resource, state)
+        self.assertEqual(view["capabilities"]["source"], {
+            "options": ["AUX 1", "HDMI 1"], "value": "AUX 1",
+        })
+        self.assertIs(view["capabilities"]["muted"], False)
+        self.assertEqual(len(view["actions"]), 4)
+        self.assertNotIn("source_list", view["state_attributes"])
+        self.assertNotIn("is_volume_muted", view["state_attributes"])
 
     def test_missing_unavailable_and_changed_capabilities_fail_before_dispatch(self):
         for states in [[], [cover(0)], [cover(112, "unavailable")], [cover(112, "unknown")]]:
