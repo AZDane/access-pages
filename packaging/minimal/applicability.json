@@ -85,12 +85,12 @@
       "GO-2026-6866": "0427cf73e83cd781fbead91e519f53da9d1a6c7bdbb82f418ad5ce45927afdea"
     },
     "findings": {
-    "CVE-2026-78661": "8a5109ebc63c53d183195ce8a415efc69c5e345224b31de137cbe018da35139b",
-    "CVE-2026-97045": "3a66767070a9edc125bf021ca3f41d3880615bb495630e9cf4bc274f7d1be440",
+      "CVE-2026-78661": "7734d7a92749e1720c475375ffe9debe5482c5e9ccb7b7debc4dd5fb015f855b",
+      "CVE-2026-97045": "27ded8db2fb556717dc92425b6527641cac60753ddcfa54eef063551e1aeded3",
       "GO-2026-5932": "215abbea202b0fe367523782077b0e735f680a6e49cad2e693c86e144d77dd5f"
     }
   },
   "review_before": "2027-02-26T00:00:00+00:00",
-  "reviewed_at": "2026-12-03T17:15:00+00:00",
+  "reviewed_at": "2026-12-03T20:14:00+00:00",
   "schema": 1
 }
