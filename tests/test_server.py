@@ -13,7 +13,7 @@ os.environ.setdefault("HA_TOKEN", "test-ha-token")
 os.environ.setdefault("ADMIN_TOKEN", "test-admin-token")
 
 from layerv import LayerVError
-from ha import BrokerHomeAssistantClient
+from ha import BrokerHomeAssistantClient, HomeAssistantError
 from pages import PageConfigError
 from pages import PageStore
 import server as gateway_server
@@ -890,6 +890,9 @@ class ParameterValidationTests(unittest.TestCase):
 
         with patch("server.HA_CLIENT", client):
             result = object.__new__(Handler)._public_page(page)
+            compact_result = object.__new__(Handler)._public_page({**page, "compact_cards": True})
+        self.assertFalse(result["compact_cards"])
+        self.assertTrue(compact_result["compact_cards"])
 
         camera_page = {
             **page,
@@ -908,6 +911,34 @@ class ParameterValidationTests(unittest.TestCase):
         self.assertEqual(
             camera_result["resources"][0]["camera_refresh_interval"], 120
         )
+        self.assertFalse(result["group_by_area"])
+        with patch("server.HA_CLIENT", client):
+            client.get_page_areas.return_value = {
+                "fan.test": {"area_id": "office", "area_name": "Office"},
+            }
+            grouped_result = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+        self.assertTrue(grouped_result["group_by_area"])
+        self.assertEqual(grouped_result["resources"][0]["area_name"], "Office")
+        client.get_page_areas.return_value = {
+            "fan.test": {"area_id": "", "area_name": ""},
+        }
+        with patch("server.HA_CLIENT", client):
+            unassigned_result = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+        self.assertTrue(unassigned_result["group_by_area"])
+        self.assertEqual(unassigned_result["resources"][0]["area_name"], "")
+        for failure in (HomeAssistantError("template failed"), OSError("broker failed"),
+                        RuntimeError("unexpected broker failure")):
+            with self.subTest(failure=failure), patch("server.HA_CLIENT", client):
+                client.get_page_areas.side_effect = failure
+                fallback = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+                self.assertFalse(fallback["group_by_area"])
+                self.assertNotIn("area_name", fallback["resources"][0])
+                self.assertEqual(fallback["resources"][0]["id"], "fan")
+        client.get_page_areas.side_effect = None
+        client.get_page_areas.return_value = None
+        with patch("server.HA_CLIENT", client):
+            malformed = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+        self.assertFalse(malformed["group_by_area"])
         self.assertNotIn(
             "camera_refresh_interval", camera_result["resources"][1]
         )
@@ -1217,6 +1248,28 @@ class ParameterValidationTests(unittest.TestCase):
             "error": "A finite volume level is required",
         }))
         client.call_service.assert_not_called()
+
+    def test_media_mute_preview_rejects_non_boolean_and_unknown_parameters(self):
+        responses = []
+        handler = object.__new__(Handler)
+        handler._send_json = lambda status, payload: responses.append((status, payload))
+        page = {"id": "guest", "resources": [{
+            "id": "player", "entity_id": "media_player.test", "domain": "media_player",
+            "actions": [{"id": "volume_mute", "name": "Mute or unmute",
+                         "service": "volume_mute"}],
+        }]}
+        client = Mock()
+        client.get_states.return_value = [{
+            "entity_id": "media_player.test", "state": "on",
+            "attributes": {"supported_features": 8},
+        }]
+        with patch("server.HA_CLIENT", client):
+            for supplied in ({}, {"is_volume_muted": 1},
+                             {"is_volume_muted": True, "extra": "x"}):
+                with self.subTest(supplied=supplied):
+                    handler._execute_public_action(page, "player", "volume_mute", supplied)
+                    self.assertEqual(responses[-1][0], 400)
+            client.call_service.assert_not_called()
 
     def test_rejects_select_option_not_reported_by_home_assistant(self):
         responses = []

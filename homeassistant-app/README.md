@@ -14,6 +14,10 @@ supports: it authenticates and admits a guest before a connection to the
 protected guest endpoint becomes available. Optional local-only HTTPS access
 is available for guests on trusted private networks. See the
 [local-only setup guide](https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md).
+Local-only access is intended for private network use; port forwarding,
+public reverse proxies, tunnels, and other internet exposure are unsupported.
+Use LayerV for remote guests. This distinction follows from when each mode
+admits connections, not from licensing or monetization.
 
 ## Install Access Pages
 

@@ -29,6 +29,26 @@ from verification import VerificationStore
 
 
 class HomeAssistantBrokerPolicyTests(unittest.TestCase):
+    def test_media_mute_requires_boolean_and_live_feature(self):
+        resource = {"id": "tv", "entity_id": "media_player.tv", "domain": "media_player",
+                    "actions": [{"id": "volume_mute", "service": "volume_mute"}]}
+        action = resource["actions"][0]
+        state = {"entity_id": "media_player.tv", "state": "on",
+                 "attributes": {"supported_features": 8}}
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [state]
+            for supplied in ({}, {"is_volume_muted": 1}, {"is_volume_muted": "true"},
+                             {"is_volume_muted": True, "extra": "x"}):
+                with self.subTest(supplied=supplied), self.assertRaises(ha_broker.BrokerPolicyError):
+                    ha_broker._service_data(resource, action, supplied)
+            self.assertEqual(ha_broker._service_data(resource, action,
+                                                     {"is_volume_muted": True}),
+                             {"is_volume_muted": True})
+            state["attributes"]["supported_features"] = 0
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker._service_data(resource, action, {"is_volume_muted": False})
+            client.call_service.assert_not_called()
+
     def test_guest_page_capability_resolves_only_one_current_page(self):
         token = "synthetic-page-capability-123456"
         registry = Path(self.temporary.name) / "guest-registry.json"
@@ -88,6 +108,7 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
                     (token, "guest", "/v1/states", 404),
                     (token, "guest", "/v1/page-action", 404),
                     (token, "guest", "/v1/discovery", 404),
+                    (token, "guest", "/v1/page-areas", 404),
                     (token, "guest", "/v1/send-notification", 404),
                 ):
                     with self.subTest(supplied=supplied, claim=claim, route=route):
@@ -231,6 +252,34 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
                     client.discover_entities.assert_called_once_with(force=False)
             finally:
                 server.shutdown()
+                thread.join()
+
+    def test_admin_area_route_uses_only_saved_page_entities(self):
+        page = self.store.load("guest")
+        page["group_by_area"] = True
+        self.store.replace("guest", page)
+        with (patch("ha_broker.PAGE_STORE", self.store),
+              patch("ha_broker.HA_CLIENT") as client,
+              ThreadingHTTPServer(("127.0.0.1", 0), ha_broker.Handler) as listener):
+            client.get_selected_entity_areas.return_value = {
+                "light.allowed": {"area_id": "office", "area_name": "Office"},
+            }
+            thread = threading.Thread(target=listener.serve_forever)
+            thread.start()
+            try:
+                connection = http.client.HTTPConnection("127.0.0.1", listener.server_port)
+                connection.request("POST", "/v1/page-areas",
+                                   body=json.dumps({"page_id": "guest"}), headers={
+                                       "X-Broker-Role": "admin",
+                                       "X-Broker-Token": "synthetic-admin-broker-token",
+                                   })
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(set(json.loads(response.read())), {"light.allowed"})
+                connection.close()
+                client.get_selected_entity_areas.assert_called_once_with({"light.allowed"})
+            finally:
+                listener.shutdown()
                 thread.join()
 
     def test_admin_cleanup_deletes_sessions_only_after_local_grant_removal(self):

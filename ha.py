@@ -1,8 +1,10 @@
 import json
 import math
+from collections import OrderedDict
 from http.client import HTTPException
 from datetime import datetime, timezone
 from time import monotonic
+from threading import Lock
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -67,10 +69,13 @@ CURATED_ACTIONS = {
         "return_to_base": "Return to base",
     },
     "media_player": {
+        "turn_on": "Turn on",
+        "turn_off": "Turn off",
         "media_play": "Play",
         "media_pause": "Pause",
         "media_stop": "Stop",
         "volume_set": "Set volume",
+        "volume_mute": "Mute or unmute",
     },
     "script": {
         "turn_on": "Run",
@@ -88,6 +93,7 @@ ACTION_FEATURES = {
               "open_cover_tilt": 16, "close_cover_tilt": 32, "stop_cover_tilt": 64},
     "fan": {"set_percentage": 1, "turn_off": 16, "turn_on": 32},
     "media_player": {"media_pause": 1, "volume_set": 4,
+                     "volume_mute": 8, "turn_on": 128, "turn_off": 256,
                      "media_stop": 4096, "media_play": 16384},
     "vacuum": {"pause": 4, "stop": 8, "return_to_base": 16, "start": 8192},
     "climate": {"set_temperature": 1},
@@ -419,6 +425,8 @@ class HomeAssistantClient:
         self.exclude_entities = exclude_entities
         self._discovery_cache = None
         self._discovery_cached_at = 0.0
+        self._selected_area_cache = OrderedDict()
+        self._selected_area_cache_lock = Lock()
 
     @property
     def policy_restricted(self) -> bool:
@@ -674,6 +682,59 @@ class HomeAssistantClient:
             }
         return areas
 
+    def get_selected_entity_areas(self, entity_ids: set[str]) -> dict[str, dict]:
+        """Resolve only page-assigned entities; never return unrelated HA Areas."""
+        ids = tuple(sorted(entity_ids))
+        if not ids:
+            return {}
+        # Bound both the HA template and the per-process cache. Oversized pages
+        # use the normal ungrouped guest view instead.
+        if len(ids) > 256:
+            raise HomeAssistantError("Too many entities for Area grouping")
+        now = monotonic()
+        with self._selected_area_cache_lock:
+            cached = self._selected_area_cache.get(ids)
+            if cached and now - cached[0] < 60:
+                self._selected_area_cache.move_to_end(ids)
+                return cached[1]
+            self._selected_area_cache.pop(ids, None)
+        template = (
+            "{% set ns = namespace(items=[]) %}"
+            "{% for entity_id in " + json.dumps(ids) + " %}"
+            "{% set area = area_id(entity_id) %}"
+            "{% set ns.items = ns.items + [{"
+            "'entity_id': entity_id, 'area_id': area or '', "
+            "'area_name': area_name(area) if area else ''}] %}"
+            "{% endfor %}{{ ns.items | to_json }}"
+        )
+        result = self._request("POST", "/api/template", {"template": template})
+        if not isinstance(result, list) or len(result) != len(ids):
+            raise HomeAssistantError("Home Assistant returned incomplete Area metadata")
+        areas = {}
+        for item in result:
+            if (not isinstance(item, dict)
+                    or not isinstance(item.get("entity_id"), str)
+                    or item["entity_id"] not in entity_ids
+                    or item["entity_id"] in areas
+                    or not isinstance(item.get("area_id"), str)
+                    or not isinstance(item.get("area_name"), str)
+                    or len(item["area_id"]) > 128
+                    or len(item["area_name"]) > 120):
+                raise HomeAssistantError("Home Assistant returned invalid Area metadata")
+            areas[item["entity_id"]] = {
+                "area_id": item["area_id"], "area_name": item["area_name"],
+            }
+        with self._selected_area_cache_lock:
+            self._selected_area_cache[ids] = (monotonic(), areas)
+            self._selected_area_cache.move_to_end(ids)
+            while len(self._selected_area_cache) > 32:
+                self._selected_area_cache.popitem(last=False)
+        return areas
+
+    def get_page_areas(self, page_id: str, entity_ids: set[str]) -> dict[str, dict]:
+        return self.get_selected_entity_areas(entity_ids)
+
+
     def get_entity_names(self):
         # Feature detection preserves older releases. Keep this optional request
         # separate from the area lookup used by discovery policy.
@@ -855,6 +916,24 @@ class HomeAssistantClient:
         return result
 
 
+def public_page_area_resources(client, page, resources):
+    """Return a safe ungrouped view when optional Area metadata is unavailable."""
+    if not page.get("group_by_area"):
+        return False, resources
+    try:
+        areas = client.get_page_areas(page["id"], {
+            resource["entity_id"] for resource in page["resources"]
+        })
+        return True, [
+            {**resource, **areas[assigned["entity_id"]]}
+            for resource, assigned in zip(resources, page["resources"])
+        ]
+    except Exception:
+        # Area metadata is optional presentation data. A template, broker, or
+        # malformed response failure must never block an authorized page.
+        return False, resources
+
+
 class BrokerHomeAssistantClient(HomeAssistantClient):
     """Credential-free client for the policy-enforcing HA broker."""
 
@@ -972,6 +1051,18 @@ class BrokerHomeAssistantClient(HomeAssistantClient):
             raise HomeAssistantError(
                 "Home Assistant broker returned an invalid state list"
             )
+        return result
+
+    def get_page_areas(self, page_id: str, entity_ids: set[str]) -> dict[str, dict]:
+        if not entity_ids:
+            return {}
+        result = self._request("POST", "/v1/page-areas", {"page_id": page_id})
+        if (not isinstance(result, dict) or set(result) != entity_ids
+                or any(not isinstance(area, dict)
+                       or not isinstance(area.get("area_id"), str)
+                       or not isinstance(area.get("area_name"), str)
+                       for area in result.values())):
+            raise HomeAssistantError("Broker returned invalid Area metadata")
         return result
 
     def call_service(

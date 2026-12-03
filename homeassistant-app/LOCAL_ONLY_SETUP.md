@@ -7,6 +7,11 @@ HTTPS listener for guests on a trusted private network. The listener can be
 reached before the guest's invitation is checked, so use this mode only when
 that tradeoff is appropriate for your network.
 
+Local-only access is intended only for private network use. Port forwarding,
+public reverse proxies, tunnels, and other forms of internet exposure are
+unsupported. Use LayerV for remote guests. This distinction reflects the
+different connection and admission models, not licensing or monetization.
+
 LayerV remains the default. In that mode, Access Pages does not start the
 local HTTPS listener. Selecting local-only mode does not expose the Home
 Assistant UI or the Access Pages administration UI through the guest port.
@@ -17,9 +22,10 @@ You need a Home Assistant installation with an App host port available for
 TCP 8443, a dedicated DuckDNS subdomain and account, an email address for
 Let's Encrypt, and a private IPv4 address for the Home Assistant host.
 Guests must use a network that can reach that private address. Do not
-forward the guest port from the internet, and do not place a public reverse
-proxy in front of it. Choose the private source CIDRs that should be allowed
-to connect; use the actual client source addresses seen by the App.
+forward the guest port from the internet, place a public reverse proxy in
+front of it, or expose it through a tunnel. Choose the private source CIDRs
+that should be allowed to connect; use the actual client source addresses
+seen by the App.
 
 The dedicated DuckDNS token controls DNS for its account. Do not share an
 account that manages unrelated names. Access Pages keeps the token with its
