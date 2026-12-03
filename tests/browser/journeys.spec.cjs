@@ -65,6 +65,22 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   expect(escapedRequests).toEqual([]);
 });
 
+test('owner saves and reopens the Sony Bravia remote profile', async ({page}) => {
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.getByRole('button', {name: '+ New page', exact: true}).click();
+  await app.getByLabel('Page name', {exact: true}).fill('Sony guest');
+  await app.locator('#open-picker').click();
+  await app.locator('#picker-search').fill('Sony remote');
+  await app.getByRole('checkbox', {name: /Sony remote/}).check();
+  await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
+  await app.getByLabel('Remote integration').selectOption('sony_bravia');
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('.page-card').filter({hasText: 'Sony guest'}).getByRole('button', {name: 'Edit', exact: true}).click();
+  await expect(app.getByLabel('Remote integration')).toHaveValue('sony_bravia');
+});
+
 test('compact cards work with Areas on desktop and reduce mobile scrolling', async ({page, request}) => {
   await page.setViewportSize({width: 1280, height: 900});
   await page.goto('/ha');

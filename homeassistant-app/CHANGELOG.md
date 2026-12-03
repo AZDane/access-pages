@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.177 (preview)
+
+**TV remote command profiles**
+
+- Page owners can choose Android TV Remote or Sony Bravia TV for each approved remote entity. Guest buttons send the fixed command for that integration; guests still see only individually approved keys.
+- Existing pages keep Android TV Remote until their owner selects another profile and saves. Some commands depend on the TV model and integration.
+
 ## 0.1.176
 
 **Keep guest control failures readable**

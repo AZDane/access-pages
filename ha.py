@@ -101,21 +101,28 @@ CURATED_ACTIONS = {
     },
 }
 
-# Each saved grant maps to one fixed short key press. Guest input never supplies
-# a command string, a long-press prefix, text, or an activity to launch.
-REMOTE_COMMANDS = {
-    "command_up": "DPAD_UP",
-    "command_down": "DPAD_DOWN",
-    "command_left": "DPAD_LEFT",
-    "command_right": "DPAD_RIGHT",
-    "command_select": "DPAD_CENTER",
-    "command_back": "BACK",
-    "command_home": "HOME",
-    "command_play_pause": "MEDIA_PLAY_PAUSE",
-    "command_volume_up": "VOLUME_UP",
-    "command_volume_down": "VOLUME_DOWN",
-    "command_mute": "VOLUME_MUTE",
+# Each saved grant maps to one fixed short key press for the page owner's
+# chosen integration. Guest input never supplies a command string, a long-press
+# prefix, text, or an activity to launch.
+REMOTE_COMMAND_PROFILES = {
+    "android_tv": {
+        "command_up": "DPAD_UP", "command_down": "DPAD_DOWN",
+        "command_left": "DPAD_LEFT", "command_right": "DPAD_RIGHT",
+        "command_select": "DPAD_CENTER", "command_back": "BACK",
+        "command_home": "HOME", "command_play_pause": "MEDIA_PLAY_PAUSE",
+        "command_volume_up": "VOLUME_UP", "command_volume_down": "VOLUME_DOWN",
+        "command_mute": "VOLUME_MUTE",
+    },
+    "sony_bravia": {
+        "command_up": "Up", "command_down": "Down",
+        "command_left": "Left", "command_right": "Right",
+        "command_select": "Confirm", "command_back": "Return",
+        "command_home": "Home", "command_play_pause": "PlayPause",
+        "command_volume_up": "VolumeUp", "command_volume_down": "VolumeDown",
+        "command_mute": "Mute",
+    },
 }
+REMOTE_COMMANDS = REMOTE_COMMAND_PROFILES["android_tv"]
 
 
 def home_assistant_service(domain, service):
@@ -913,7 +920,7 @@ class HomeAssistantClient:
                         "service": service_name,
                         "name": display_name,
                         "description": (
-                            "Send this one key to an Android TV Remote entity"
+                            "Send this one key using the selected remote command profile"
                             if domain == "remote" else service_definition.get("description", "")
                         ),
                         "fields": {} if domain == "remote" else service_definition.get("fields", {}),

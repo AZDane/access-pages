@@ -29,6 +29,29 @@ from verification import VerificationStore
 
 
 class HomeAssistantBrokerPolicyTests(unittest.TestCase):
+    def test_sony_bravia_profile_uses_fixed_model_commands(self):
+        resource = {"id": "sony", "entity_id": "remote.sony_tv", "domain": "remote",
+                    "remote_profile": "sony_bravia", "actions": [
+                        {"id": service, "service": service, "name": service}
+                        for service in ("command_up", "command_select", "command_back",
+                                        "command_play_pause", "command_volume_up")
+                    ]}
+        state = {"entity_id": "remote.sony_tv", "state": "on", "attributes": {}}
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [state]
+            expected = {
+                "command_up": "Up", "command_select": "Confirm",
+                "command_back": "Return", "command_play_pause": "PlayPause",
+                "command_volume_up": "VolumeUp",
+            }
+            for service, command in expected.items():
+                action = next(item for item in resource["actions"] if item["service"] == service)
+                with self.subTest(service=service):
+                    self.assertEqual(ha_broker._service_data(resource, action, {}),
+                                     {"command": command})
+                    with self.assertRaises(ha_broker.BrokerPolicyError):
+                        ha_broker._service_data(resource, action, {"command": "HOME"})
+
     def test_remote_keys_are_fixed_and_each_requires_a_saved_grant(self):
         resource = {"id": "tv", "entity_id": "remote.tv", "domain": "remote",
                     "actions": [{"id": "command_up", "service": "command_up", "name": "Up"}]}

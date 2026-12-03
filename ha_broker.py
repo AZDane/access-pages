@@ -27,6 +27,7 @@ from ha import (
     CAMERA_IMAGE_MAX_BYTES,
     CURATED_ACTIONS,
     REMOTE_COMMANDS,
+    REMOTE_COMMAND_PROFILES,
     home_assistant_service,
     HomeAssistantClient,
     HomeAssistantError,
@@ -301,7 +302,10 @@ def _service_data(resource, action, supplied):
             raise BrokerPolicyError("Unsupported media source")
         result["source"] = value
     elif domain == "remote" and service in REMOTE_COMMANDS:
-        result["command"] = REMOTE_COMMANDS[service]
+        profile = REMOTE_COMMAND_PROFILES.get(resource.get("remote_profile", "android_tv"))
+        if profile is None:
+            raise BrokerPolicyError("Unsupported remote command profile")
+        result["command"] = profile[service]
 
     if set(supplied) - allowed_keys:
         raise BrokerPolicyError("Unknown action parameters")
