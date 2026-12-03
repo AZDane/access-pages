@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.177 (preview)
+## 0.1.177
 
 **TV remote command profiles**
 
