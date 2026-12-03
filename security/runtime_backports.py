@@ -53,7 +53,7 @@ def apply_diff(original, patch, source_file):
 
 
 BASE_LAYOUTS = {
-    'sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f': '/usr/lib/python3.15',
+    'sha256:54479ac01996bc9a46d6766cbc7986d7f33f53cd57b1d50fba7b288ee7f06a2d': '/usr/lib/python3.15',
     'sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd': '/usr/local/lib/python3.15',
 }
 HARDENED_BASE = next(iter(BASE_LAYOUTS))

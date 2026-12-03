@@ -1,5 +1,40 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+Patched base candidate — 2026-12-03 UTC
+
+PR #135's first package jobs found four newly HIGH Trivy records per
+architecture for OpenSSL CVE-2026-107494 and CVE-2026-124709 in installed
+openssl-4.0-libcrypto and openssl-4.0-libssl 4.0.3-r8. The independent HIGH
+gate correctly rejected them even though bounded application-path decisions
+had previously covered these CVEs. No high-severity exception is added.
+
+Pin Chainguard Python index
+sha256:54479ac01996bc9a46d6766cbc7986d7f33f53cd57b1d50fba7b288ee7f06a2d
+with amd64 manifest
+sha256:000481dc8c0792af1b8f1d6ef8d75acc95bda5f716e03c86f77d9ce3d6870fb0
+and arm64 manifest
+sha256:cfb227eb174d77d8e48e02cb8b84036b62eeba646e8842883b323ea4cb8126aa.
+The index signature and both SPDX attestations verify against Chainguard's
+release workflow identity. Both SBOMs report OpenSSL libcrypto/libssl
+4.0.4-r0, the publisher's fixed version; Python remains at
+3.15.2_git20261127-r0. glibc advances from 2.44-r30 to 2.44-r31, and
+libuuid, ncurses and the OpenSSL legacy provider also advance. The existing
+IMAP patch stays bound to its exact source bytes and must pass its upstream
+behavior test. Refresh the exact packaged runtime and native inventories
+from both final PR images before publication; this signed base alone does not
+approve a resulting application image.
+
+Fresh official OSV queries for each updated installed package and source
+version return no affected advisory. In particular, the 39 OpenSSL advisory
+IDs watched on each architecture for the prior 4.0.3-r8 libraries are absent
+for 4.0.4-r0. Retire those 39 IDs per architecture and their 13 bounded CVE
+decisions because the signed installed packages meet the publisher's fixed
+version. The three remaining applicability IDs per architecture cover Python
+and SQLite findings, and the separate IMAP backport ID remains watched. Any
+new or unexplained package advisory remains an unresolved finding. The four
+new HIGH Trivy records from the old base must disappear in both final images;
+the HIGH gate and unfiltered scanner reports remain unchanged.
+
 Publisher false-positive reassessment — 2026-12-03 UTC
 
 The 0.1.170 release workflow run 47034701761 rejected the changed publisher
