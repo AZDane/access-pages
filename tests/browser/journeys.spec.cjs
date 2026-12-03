@@ -154,6 +154,12 @@ test('optional Home Assistant appearance keeps guest controls legible in both co
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'home_assistant');
   await expect(page.locator('.ha-entity-icon')).toHaveCount(1);
   await expect(page.getByRole('button', {name: 'Turn on', exact: true})).toBeVisible();
+  const regularCard = await page.locator('.resource-card').boundingBox();
+  expect(await page.locator('.action-grid').evaluate(element =>
+    getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
+  await page.locator('#resources').evaluate(element => element.classList.add('compact-cards'));
+  const compactCard = await page.locator('.resource-card').boundingBox();
+  expect(regularCard.height - compactCard.height).toBeGreaterThanOrEqual(16);
   const light = await page.evaluate(() => ({
     background: getComputedStyle(document.body).backgroundColor,
     button: getComputedStyle(document.querySelector('.action-grid button')).backgroundColor,

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.172
+
+**Denser Home Assistant appearance on phones**
+
+- Keep light action buttons side by side and shorten the default card minimum in the Home Assistant appearance on phones.
+- Apply compact card padding, header spacing, and read-only card height in that appearance as well. Existing page settings and connections are unchanged.
+
 ## 0.1.171
 
 **Compact guest cards on phones**
