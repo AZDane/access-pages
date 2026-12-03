@@ -37,6 +37,11 @@
     <div id="status" class="status">Loading available controls…</div>
     <section id="resources" class="resources"></section>
 
+    <div id="action-feedback" class="action-feedback hidden" role="alert" aria-live="assertive">
+      <span id="action-feedback-message"></span>
+      <button id="action-feedback-dismiss" type="button" aria-label="Dismiss control error">×</button>
+    </div>
+
     <dialog id="verification-dialog" class="proximity-dialog">
       <form id="verification-form" class="proximity-dialog-content">
         <p class="eyebrow">Guest verification</p>

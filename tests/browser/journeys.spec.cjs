@@ -352,6 +352,39 @@ test('guest TV remote renders only approved keys and sends no command payload', 
   await expect.poll(() => calls.at(-1)).toEqual({action: 'command_up', payload: {}});
 });
 
+test('failed remote command keeps the guest at the control with a readable error', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const sensors = Array.from({length: 12}, (_, index) => ({
+    id: `sensor-${index}`, name: `Status ${index + 1}`, domain: 'sensor',
+    state: '42', state_attributes: {}, actions: [{id: 'view', name: 'Display'}],
+  }));
+  const remote = {
+    id: 'tv-remote', name: 'Living Room', domain: 'remote', state: 'on',
+    state_attributes: {}, capabilities: {},
+    actions: [{id: 'command_play_pause', name: 'Play / pause'}],
+  };
+  await page.route('**/api/access/page-a', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({response, json: {...data, resources: [...sensors, remote]}});
+  });
+  await page.route('**/api/access/page-a/tv-remote/command_play_pause', async route => {
+    await route.fulfill({status: 409, json: {error: 'Home Assistant rejected this remote key'}});
+  });
+  await page.goto(invitation);
+  const play = page.getByRole('button', {name: 'Play / pause'});
+  await play.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(100);
+  await play.click();
+  await expect(page.locator('#action-feedback')).toContainText('Home Assistant rejected this remote key');
+  await expect(page.locator('#action-feedback')).toBeInViewport();
+  await page.waitForTimeout(3500);
+  await expect(page.locator('#action-feedback')).toContainText('Home Assistant rejected this remote key');
+  const after = await page.evaluate(() => window.scrollY);
+  expect(Math.abs(after - before)).toBeLessThan(100);
+});
+
 test('compact media neighbors keep their own height and Play preserves scroll position', async ({page}) => {
   await page.setViewportSize({width: 1280, height: 900});
   const area = {area_id: 'tv', area_name: 'TV Room'};
