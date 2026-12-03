@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.173
+
+**Clear save confirmation for access pages**
+
+- After creating or editing a page, a successful save returns to the Pages list and shows a confirmation at the top. Invalid or failed saves leave the editor open so changes can be corrected.
+- Existing pages, guest links, and connections are unchanged.
+
 ## 0.1.172
 
 **Denser Home Assistant appearance on phones**

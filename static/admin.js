@@ -2843,6 +2843,8 @@ async function savePage() {
 
     prepareEditor(data, true);
     await loadPages();
+    showDashboard();
+    window.scrollTo(0, 0);
     setStatus("Page saved.", "success");
   } catch (error) {
     setStatus(`Error: ${error.message}`, "error");
