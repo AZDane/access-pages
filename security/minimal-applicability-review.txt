@@ -35,6 +35,21 @@ new or unexplained package advisory remains an unresolved finding. The four
 new HIGH Trivy records from the old base must disappear in both final images;
 the HIGH gate and unfiltered scanner reports remain unchanged.
 
+The first patched-base PR #135 package run (47037940141) retained both final
+architecture image observations before the exact-image hash gate rejected the
+old pin. Each image has the same 144 native ELF paths as before. Forty-one
+native files changed with the signed library updates; their needed libraries
+and undefined symbol inventories did not change. The application source,
+qURL binary, command inventory, Expat behavior, TLS cipher names, and reviewed
+configuration-file hashes are unchanged. The observed OpenSSL runtime version
+is 4.0.4 on both architectures. The four OpenSSL HIGH scanner records are
+gone; only the three existing qURL SBOM/binary HIGH records remain, subject to
+their separate exact-binary absence review. Bind the refreshed runtime and
+native hashes for each architecture from those retained artifacts. The
+applicability verifier confirms the three remaining bounded CVE decisions
+against both exact images and fresh publisher records. A later source or
+image change requires renewed evidence.
+
 Publisher false-positive reassessment — 2026-12-03 UTC
 
 The 0.1.170 release workflow run 47034701761 rejected the changed publisher
