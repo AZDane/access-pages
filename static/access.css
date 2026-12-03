@@ -328,6 +328,39 @@ button:disabled {
 .status.success { color: var(--success); }
 .status.error { color: var(--danger); }
 
+.action-feedback {
+  position: fixed;
+  z-index: 20;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 680px;
+  max-height: 40vh;
+  margin: 0 auto;
+  padding: 14px 16px;
+  overflow: auto;
+  border: 1px solid var(--danger);
+  border-radius: 14px;
+  color: var(--text);
+  background: var(--surface-raised, #15233b);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+}
+
+.action-feedback span { overflow-wrap: anywhere; }
+
+.action-feedback button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  width: 32px;
+  border-radius: 8px;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
 .empty {
   color: var(--muted);
   text-align: center;

@@ -4,6 +4,9 @@ const title = document.getElementById("title");
 const description = document.getElementById("description");
 const resources = document.getElementById("resources");
 const statusBox = document.getElementById("status");
+const actionFeedback = document.getElementById("action-feedback");
+const actionFeedbackMessage = document.getElementById("action-feedback-message");
+const actionFeedbackDismiss = document.getElementById("action-feedback-dismiss");
 const previewToolbar = document.getElementById("preview-toolbar");
 const previewBackButton = document.getElementById("preview-back");
 const proximityDialog = document.getElementById("proximity-dialog");
@@ -109,6 +112,18 @@ function responseError(
   return new Error(message);
 }
 
+function clearActionFeedback() {
+  actionFeedback.classList.add("hidden");
+  actionFeedbackMessage.textContent = "";
+}
+
+function showActionFeedback(actionName, error) {
+  actionFeedbackMessage.textContent = `${actionName} failed: ${error.message}`;
+  actionFeedback.classList.remove("hidden");
+}
+
+actionFeedbackDismiss.addEventListener("click", clearActionFeedback);
+
 function clearCachedControls() {
   resources.replaceChildren();
   parameterDrafts.clear();
@@ -149,7 +164,9 @@ function stateIsCurrent(generation) {
 
 function showConnectionUnavailable(error) {
   if (accessEnded) return;
-  invalidateState();
+  // Retain the layout while recovering so a failed command cannot collapse
+  // the page and move the guest away from the control they just pressed.
+  invalidateState({clear: false});
   connectionUnavailable = true;
   connectionFailures = Math.min(connectionFailures + 1, 5);
   statusBox.className = "status error";
@@ -1375,8 +1392,14 @@ function render(page) {
     container.appendChild(card);
   });
   const scrollY = window.scrollY;
+  const previousHeight = resources.offsetHeight;
+  resources.style.minHeight = `${previousHeight}px`;
   resources.replaceChildren(cards);
   window.scrollTo(0, scrollY);
+  window.requestAnimationFrame(() => {
+    resources.style.minHeight = "";
+    window.scrollTo(0, scrollY);
+  });
 }
 
 function explainProximity() {
@@ -1455,7 +1478,8 @@ function setPageButtonsDisabled(disabled) {
   document.querySelectorAll(
     ".action-grid button, .climate-controls button, " +
     ".climate-controls select, .parameter-controls button, " +
-    ".parameter-controls select, .parameter-controls input",
+    ".parameter-controls select, .parameter-controls input, " +
+    ".remote-pad button, .remote-extras button",
   )
     .forEach((control) => {
       if (disabled) {
@@ -1526,7 +1550,10 @@ async function fetchPageSnapshot({showLoading, generation, onFresh}) {
   onFresh?.();
   render(data);
   if (commandInProgress) setPageButtonsDisabled(true);
-  else resumeCameraRefresh();
+  else {
+    setPageButtonsDisabled(false);
+    resumeCameraRefresh();
+  }
 
   const refreshed = data.refreshed_at ? new Date(data.refreshed_at) : null;
   statusBox.className = "status connected";
@@ -1551,6 +1578,7 @@ async function runAction(
   const isSelect = button.tagName === "SELECT";
   const originalText = isSelect ? "" : button.textContent;
   commandInProgress = true;
+  clearActionFeedback();
   clearTimeout(pollTimer);
   setPageButtonsDisabled(true);
 
@@ -1589,9 +1617,11 @@ async function runAction(
       endAccess();
     } else if (error instanceof AccessConnectionError) {
       showConnectionUnavailable(error);
+      showActionFeedback(originalText || "Control", error);
     } else {
       statusBox.className = "status error";
       statusBox.textContent = `Error: ${error.message}`;
+      showActionFeedback(originalText || "Control", error);
     }
   } finally {
     commandInProgress = false;

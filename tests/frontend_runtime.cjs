@@ -114,6 +114,7 @@ function harness(name, api) {
     location,
     scrollY: 0,
     scrollTo() {},
+    requestAnimationFrame(callback) { callback(); },
     setTimeout: clock.setTimeout,
     addEventListener(event, callback) { windowEvents.set(event, callback); },
   };
@@ -464,6 +465,37 @@ function prepareGuest(api) {
 }
 
 const executeAction = "runAction('fixture', 'light', 'turn_on', actionButton, {}, {onSuccess: () => succeeded++})";
+
+async function testFailedActionKeepsControlsAndFeedback() {
+  const retry = deferred();
+  let reads = 0;
+  const fixture = prepareGuest({
+    async fetchPage() {
+      return ++reads === 1
+        ? jsonResponse(200, {title: "Before"})
+        : retry.promise;
+    },
+    async runAction() { return jsonResponse(502, {error: "Remote key rejected"}); },
+  });
+  const button = fixture.context.actionButton;
+  button.textContent = "Play / pause";
+  fixture.document.querySelectorAll = () => [button];
+  const resources = fixture.elements.get("resources");
+  resources.appendChild(new Element());
+  await vm.runInContext("fetchPage()", fixture.context);
+  await vm.runInContext("runAction('fixture', 'remote', 'command_play_pause', actionButton)", fixture.context);
+  assert.equal(resources.children.length, 1, "A failed command must not collapse the page");
+  assert.equal(button.disabled, true, "Stale remote controls remain disabled during recovery");
+  assert.match(fixture.elements.get("action-feedback-message").textContent, /Play \/ pause failed: Remote key rejected/);
+  assert.equal(fixture.elements.get("action-feedback").classList.contains("hidden"), false);
+  retry.resolve(jsonResponse(200, {title: "Recovered"}));
+  await settle();
+  assert.equal(button.disabled, false);
+  assert.equal(fixture.elements.get("action-feedback").classList.contains("hidden"), false,
+    "A status refresh must not erase the command error");
+  fixture.elements.get("action-feedback-dismiss").listeners.get("click")();
+  assert.equal(fixture.elements.get("action-feedback").classList.contains("hidden"), true);
+}
 
 async function testActionFreshState() {
   for (const status of [200, 401, 403, 410, 502]) {
@@ -1263,6 +1295,7 @@ async function testEntityUnsavedChanges() {
   await testGuestDraftAndValidation();
   await testExplicitFinishedSharing();
   await testActionFreshState();
+  await testFailedActionKeepsControlsAndFeedback();
   await testPrecommandReadCannotFinalizeAction();
   await testObsoleteResponses();
   await testInterruptedActionsAndCamera();
