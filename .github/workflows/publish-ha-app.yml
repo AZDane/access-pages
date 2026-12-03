@@ -9,6 +9,14 @@ on:
         description: Version matching homeassistant-app/config.yaml
         required: true
         type: string
+      channel:
+        description: Publish a stable image from main or an isolated preview image from a feature branch
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - preview
   pull_request:
     paths:
       - .github/workflows/publish-ha-app.yml
@@ -68,6 +76,7 @@ jobs:
         env:
           REQUESTED_VERSION: ${{ inputs.version || github.event.release.tag_name }}
           EVENT_NAME: ${{ github.event_name }}
+          RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -80,7 +89,12 @@ jobs:
               print(f'value={expected}', file=output)
           PY
           if [[ "$EVENT_NAME" != pull_request ]]; then
-            git merge-base --is-ancestor HEAD origin/main
+            if [[ "$RELEASE_CHANNEL" == preview ]]; then
+              [[ "$EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/codex/* ]] || exit 1
+            else
+              [[ "$RELEASE_CHANNEL" == stable ]] || exit 1
+              git merge-base --is-ancestor HEAD origin/main
+            fi
           fi
 
       - name: Retain OCI images and attestations locally
@@ -215,6 +229,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.value }}
           UPDATE_LATEST: ${{ github.event_name == 'release' && !github.event.release.prerelease }}
+          ACCESS_PAGES_PUBLISH_IMAGE: ${{ inputs.channel == 'preview' && 'ghcr.io/azdane/access-pages-app-preview' || 'ghcr.io/azdane/access-pages-app' }}
         run: |
           options=()
           if [[ "$UPDATE_LATEST" == true ]]; then options+=(--latest); fi

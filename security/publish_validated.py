@@ -3,6 +3,7 @@
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -17,7 +18,12 @@ except ImportError:
     from image_evidence import bind_report
 
 
-IMAGE = "ghcr.io/azdane/access-pages-app"
+IMAGE = os.environ.get("ACCESS_PAGES_PUBLISH_IMAGE", "ghcr.io/azdane/access-pages-app")
+if IMAGE not in {
+    "ghcr.io/azdane/access-pages-app",
+    "ghcr.io/azdane/access-pages-app-preview",
+}:
+    raise ValueError("Unsupported publication image")
 
 
 def run(*args):
