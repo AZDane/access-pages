@@ -111,10 +111,28 @@ test('compact cards work with Areas on desktop and reduce mobile scrolling', asy
   await expect.poll(async () => (await (await request.get('/__calls')).json()).length).toBe(count + 1);
 
   await app.getByRole('button', {name: '← Back to Access Pages', exact: true}).click();
+  let broadAreasAvailable = false;
+  await page.route('**/api/admin/discovery*', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    if (!broadAreasAvailable) {
+      data.area_metadata_available = false;
+      data.entities = data.entities.map(entity => ({...entity, area_id: '', area_name: ''}));
+    } else {
+      data.entities = data.entities.map(entity => ({
+        ...entity, area_name: entity.area_name ? `${entity.area_name} refreshed` : '',
+      }));
+    }
+    await route.fulfill({response, json: data});
+  });
   await app.locator('.page-card').filter({hasText: 'Compact browser'}).getByRole('button', {name: 'Edit', exact: true}).click();
   await expect(app.locator('.area-order-row')).toHaveCount(2);
+  await expect(app.locator('.area-order-row')).toContainText(['Garden', 'Hall']);
   await app.getByRole('button', {name: 'Move Hall up'}).click();
   await expect(app.locator('.area-order-row').first()).toContainText('Hall');
+  broadAreasAvailable = true;
+  await app.getByRole('button', {name: 'Refresh', exact: true}).click();
+  await expect(app.locator('.area-order-row').first()).toContainText('Hall refreshed');
   await app.locator('#save').click();
   await expect(app.locator('#status')).toHaveText('Page saved.');
   await page.reload();
