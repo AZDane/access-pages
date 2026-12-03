@@ -478,12 +478,6 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
     group_by_area = payload.get("group_by_area", False)
     if not isinstance(group_by_area, bool):
         raise PageConfigError("group_by_area must be true or false")
-    area_order = payload.get("area_order", [])
-    if (not isinstance(area_order, list) or len(area_order) > 4096 or
-            any(not isinstance(area_id, str) or len(area_id) > 128
-                for area_id in area_order) or
-            len(set(area_order)) != len(area_order)):
-        raise PageConfigError("area_order must contain unique Area IDs")
     compact_cards = payload.get("compact_cards", False)
     if not isinstance(compact_cards, bool):
         raise PageConfigError("compact_cards must be true or false")
@@ -640,7 +634,6 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
         "title": title,
         "description": description,
         "group_by_area": group_by_area,
-        "area_order": area_order,
         "compact_cards": compact_cards,
         "proximity": {
             "enabled": proximity_enabled,
@@ -667,7 +660,6 @@ def page_admin_view(page: dict) -> dict:
         "title": page["title"],
         "description": page["description"],
         "group_by_area": page.get("group_by_area", False),
-        "area_order": page.get("area_order", []),
         "compact_cards": page.get("compact_cards", False),
         "proximity": page.get("proximity", {
             "enabled": False,

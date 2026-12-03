@@ -1116,8 +1116,6 @@ function render(page) {
       typeof resource.area_name === "string",
   );
   const areaGroups = new Map();
-  const areaRank = new Map((Array.isArray(page.area_order) ? page.area_order : [])
-    .map((areaId, index) => [areaId, index]));
   const cardContainer = (resource) => {
     if (!grouped) return resources;
     const key = resource.area_id || "";
@@ -1137,12 +1135,7 @@ function render(page) {
     return group;
   };
 
-  const orderedResources = grouped && areaRank.size
-    ? [...page.resources].sort((left, right) =>
-      (areaRank.get(left.area_id || "") ?? Infinity) -
-      (areaRank.get(right.area_id || "") ?? Infinity))
-    : page.resources;
-  orderedResources.forEach((resource) => {
+  page.resources.forEach((resource) => {
     const container = cardContainer(resource);
     const hasCallableAction = resource.actions.some(
       (action) => normalizedActionId(action) !== "view",

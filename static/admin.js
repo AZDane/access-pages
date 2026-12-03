@@ -157,7 +157,6 @@ const acceptConfirmButton = document.getElementById("accept-confirm");
 
 let pages = [];
 let discovery = {entities: []};
-let areaOrder = [];
 let currentPage = null;
 let editingExisting = false;
 let layerVApiConfigured = false;
@@ -977,31 +976,32 @@ function selectedAreas() {
   selectionOrder.forEach((entityId) => {
     if (!selections.has(entityId)) return;
     const entity = entities.get(entityId);
-    if (!entity) return;
-    const areaId = entity.area_id || "";
-    if (!areas.has(areaId)) areas.set(areaId, entity.area_name || "Unassigned");
+    const areaId = entity?.area_id || "";
+    if (!areas.has(areaId)) areas.set(areaId, entity?.area_name || "Unassigned");
   });
   return areas;
 }
 
-function orderedAreaIds(areas = selectedAreas()) {
-  return [...areaOrder.filter((id) => areas.has(id)),
-    ...[...areas.keys()].filter((id) => !areaOrder.includes(id))];
-}
-
 function moveArea(areaId, offset) {
-  const ordered = orderedAreaIds();
+  const ordered = [...selectedAreas().keys()];
   const index = ordered.indexOf(areaId);
   const target = index + offset;
   if (index < 0 || target < 0 || target >= ordered.length) return;
   [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
-  areaOrder = ordered;
+  const entities = new Map(discovery.entities.map((entity) => [entity.entity_id, entity]));
+  const grouped = new Map(ordered.map((id) => [id, []]));
+  selectionOrder.forEach((entityId) => {
+    const id = entities.get(entityId)?.area_id || "";
+    grouped.get(id).push(entityId);
+  });
+  selectionOrder = ordered.flatMap((id) => grouped.get(id));
   renderAreaOrder();
+  renderCatalog();
 }
 
 function renderAreaOrder() {
   const areas = selectedAreas();
-  const ordered = orderedAreaIds(areas);
+  const ordered = [...areas.keys()];
   areaOrderPanel.classList.toggle("hidden", !groupByAreaInput.checked || !ordered.length);
   areaOrderList.replaceChildren();
   if (!groupByAreaInput.checked) return;
@@ -1075,6 +1075,7 @@ function moveSelection(entityId, targetIndex) {
 
   selectionOrder.splice(currentIndex, 1);
   selectionOrder.splice(boundedIndex, 0, entityId);
+  renderAreaOrder();
   renderCatalog();
 }
 
@@ -1515,7 +1516,7 @@ function resourceDraft() {
 function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
     proximityEnabledInput.checked, proximityRadiusInput.value,
-    groupByAreaInput.checked, compactCardsInput.checked, orderedAreaIds(), resourceDraft()]);
+    groupByAreaInput.checked, compactCardsInput.checked, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -1596,7 +1597,6 @@ function blankPage() {
     title: "",
     description: "",
     group_by_area: false,
-    area_order: [],
     compact_cards: false,
     proximity: {enabled: false, radius_meters: 500},
     resources: [],
@@ -2685,7 +2685,6 @@ function prepareEditor(page, existing) {
   pageIdInput.disabled = existing;
   descriptionInput.value = page.description || "";
   groupByAreaInput.checked = Boolean(page.group_by_area);
-  areaOrder = [...(page.area_order || [])];
   compactCardsInput.checked = Boolean(page.compact_cards);
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
   proximityRadiusInput.value = page.proximity?.radius_meters || 500;
@@ -2837,7 +2836,6 @@ function buildPagePayload() {
     title: titleInput.value.trim(),
     description: descriptionInput.value.trim(),
     group_by_area: groupByAreaInput.checked,
-    area_order: orderedAreaIds(),
     compact_cards: compactCardsInput.checked,
     proximity: {
       enabled: proximityEnabledInput.checked,

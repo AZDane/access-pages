@@ -39,14 +39,6 @@ class PageStoreTests(unittest.TestCase):
         with self.assertRaises(PageConfigError):
             validate_page({**VALID_PAGE, "group_by_area": "true"})
 
-    def test_area_order_round_trips_and_rejects_invalid_ids(self):
-        self.assertEqual(validate_page(VALID_PAGE)["area_order"], [])
-        self.assertEqual(validate_page({**VALID_PAGE, "area_order": ["office", ""]})["area_order"], ["office", ""])
-        for invalid in ("office", ["office", "office"], [5], ["a" * 129],
-                        [str(index) for index in range(4097)]):
-            with self.subTest(invalid=invalid), self.assertRaises(PageConfigError):
-                validate_page({**VALID_PAGE, "area_order": invalid})
-
     def test_compact_cards_defaults_off_and_round_trips(self):
         self.assertFalse(validate_page(VALID_PAGE)["compact_cards"])
         self.assertTrue(validate_page({**VALID_PAGE, "compact_cards": True})["compact_cards"])
