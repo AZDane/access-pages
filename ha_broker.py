@@ -1112,6 +1112,7 @@ def _guest_page_view(page_id, grant_id, session):
         "title": page["title"],
         "description": page["description"],
         "group_by_area": grouped,
+        "area_order": page.get("area_order", []),
         "compact_cards": bool(page.get("compact_cards", False)),
         "proximity": {
             "required": bool(page.get("proximity", {}).get("enabled", False)),

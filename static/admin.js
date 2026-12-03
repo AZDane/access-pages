@@ -34,6 +34,8 @@ const refreshButton = document.getElementById("refresh");
 const titleInput = document.getElementById("title");
 const groupByAreaInput = document.getElementById("group-by-area");
 const areaGroupingWarning = document.getElementById("area-grouping-warning");
+const areaOrderPanel = document.getElementById("area-order-panel");
+const areaOrderList = document.getElementById("area-order-list");
 const compactCardsInput = document.getElementById("compact-cards");
 const pageIdInput = document.getElementById("page-id");
 const descriptionInput = document.getElementById("description");
@@ -155,6 +157,7 @@ const acceptConfirmButton = document.getElementById("accept-confirm");
 
 let pages = [];
 let discovery = {entities: []};
+let areaOrder = [];
 let currentPage = null;
 let editingExisting = false;
 let layerVApiConfigured = false;
@@ -965,6 +968,67 @@ function updateSelectionSummary() {
   const count = selectedResourceCount();
   selectedCount.textContent = count;
   areaGroupingWarning.classList.toggle("hidden", !groupByAreaInput.checked || count <= 256);
+  renderAreaOrder();
+}
+
+function selectedAreas() {
+  const entities = new Map(discovery.entities.map((entity) => [entity.entity_id, entity]));
+  const areas = new Map();
+  selectionOrder.forEach((entityId) => {
+    if (!selections.has(entityId)) return;
+    const entity = entities.get(entityId);
+    if (!entity) return;
+    const areaId = entity.area_id || "";
+    if (!areas.has(areaId)) areas.set(areaId, entity.area_name || "Unassigned");
+  });
+  return areas;
+}
+
+function orderedAreaIds(areas = selectedAreas()) {
+  return [...areaOrder.filter((id) => areas.has(id)),
+    ...[...areas.keys()].filter((id) => !areaOrder.includes(id))];
+}
+
+function moveArea(areaId, offset) {
+  const ordered = orderedAreaIds();
+  const index = ordered.indexOf(areaId);
+  const target = index + offset;
+  if (index < 0 || target < 0 || target >= ordered.length) return;
+  [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+  areaOrder = ordered;
+  renderAreaOrder();
+}
+
+function renderAreaOrder() {
+  const areas = selectedAreas();
+  const ordered = orderedAreaIds(areas);
+  areaOrderPanel.classList.toggle("hidden", !groupByAreaInput.checked || !ordered.length);
+  areaOrderList.replaceChildren();
+  if (!groupByAreaInput.checked) return;
+  ordered.forEach((areaId, index) => {
+    const row = document.createElement("div");
+    row.className = "area-order-row";
+    const name = document.createElement("span");
+    name.textContent = areas.get(areaId);
+    const controls = document.createElement("div");
+    controls.className = "area-order-controls";
+    for (const [label, symbol, offset, disabled] of [
+      ["up", "↑", -1, index === 0],
+      ["down", "↓", 1, index === ordered.length - 1],
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary order-button";
+      button.textContent = symbol;
+      button.title = `Move ${areas.get(areaId)} ${label}`;
+      button.setAttribute("aria-label", button.title);
+      button.disabled = disabled;
+      button.addEventListener("click", () => moveArea(areaId, offset));
+      controls.appendChild(button);
+    }
+    row.append(name, controls);
+    areaOrderList.appendChild(row);
+  });
 }
 
 function updateSelection(entityId, service, checked, defaultName = "") {
@@ -1451,7 +1515,7 @@ function resourceDraft() {
 function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
     proximityEnabledInput.checked, proximityRadiusInput.value,
-    groupByAreaInput.checked, compactCardsInput.checked, resourceDraft()]);
+    groupByAreaInput.checked, compactCardsInput.checked, orderedAreaIds(), resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -1532,6 +1596,7 @@ function blankPage() {
     title: "",
     description: "",
     group_by_area: false,
+    area_order: [],
     compact_cards: false,
     proximity: {enabled: false, radius_meters: 500},
     resources: [],
@@ -2620,6 +2685,7 @@ function prepareEditor(page, existing) {
   pageIdInput.disabled = existing;
   descriptionInput.value = page.description || "";
   groupByAreaInput.checked = Boolean(page.group_by_area);
+  areaOrder = [...(page.area_order || [])];
   compactCardsInput.checked = Boolean(page.compact_cards);
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
   proximityRadiusInput.value = page.proximity?.radius_meters || 500;
@@ -2771,6 +2837,7 @@ function buildPagePayload() {
     title: titleInput.value.trim(),
     description: descriptionInput.value.trim(),
     group_by_area: groupByAreaInput.checked,
+    area_order: orderedAreaIds(),
     compact_cards: compactCardsInput.checked,
     proximity: {
       enabled: proximityEnabledInput.checked,

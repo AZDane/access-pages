@@ -683,6 +683,7 @@ class Handler(BaseHTTPRequestHandler):
             "title": page["title"],
             "description": page["description"],
             "group_by_area": grouped,
+            "area_order": page.get("area_order", []),
             "compact_cards": bool(page.get("compact_cards", False)),
             "proximity": {
                 "required": bool(

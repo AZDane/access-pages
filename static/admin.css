@@ -514,6 +514,40 @@ input:disabled {
   font-size: 1.3rem;
 }
 
+.area-order-panel {
+  margin-bottom: 14px;
+}
+
+.area-order-panel h2 {
+  margin: 0 0 6px;
+}
+
+.area-order-panel p {
+  margin: 0 0 14px;
+  color: var(--muted);
+}
+
+.area-order-list {
+  display: grid;
+  gap: 8px;
+}
+
+.area-order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-low, rgba(5,17,34,.5));
+}
+
+.area-order-controls {
+  display: flex;
+  gap: 8px;
+}
+
 .entity-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(325px, 1fr));

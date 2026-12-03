@@ -612,6 +612,12 @@ function testAreaGroupingPreservesOrderAndFallback() {
     ["first", "third"]);
   assert.equal(groups[1].children[0].textContent, "Kitchen");
   assert.equal(groups[2].children[0].textContent, "Unassigned");
+  page.area_order = ["", "kitchen", "office"];
+  vm.runInContext("render(page)", fixture.context);
+  assert.deepEqual(fixture.elements.get("resources").children.map(group => group.children[0].textContent),
+    ["Unassigned", "Kitchen", "Office"]);
+  assert.deepEqual(fixture.elements.get("resources").children[2].children[1].children
+    .map(card => card.children[0].children[0].children[0].textContent), ["first", "third"]);
   page.resources[1].area_id = undefined;
   vm.runInContext("render(page)", fixture.context);
   assert.equal(fixture.elements.get("resources").children.length, 4);
