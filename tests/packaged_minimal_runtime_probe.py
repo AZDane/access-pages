@@ -21,7 +21,7 @@ assert platform.freedesktop_os_release()['VERSION_ID'] == '20230201'
 for executable in (sys.executable, '/usr/local/bin/python', '/usr/local/bin/python3'):
     assert Path(executable).resolve() == Path('/usr/bin/python3.15')
 assert sqlite3.sqlite_version_info == (3, 54, 1), sqlite3.sqlite_version
-assert ssl.OPENSSL_VERSION.startswith('OpenSSL 4.0.3 '), ssl.OPENSSL_VERSION
+assert ssl.OPENSSL_VERSION.startswith('OpenSSL 4.0.4 '), ssl.OPENSSL_VERSION
 packages = {}
 for record in Path('/lib/apk/db/installed').read_text().strip().split('\n\n'):
     fields = dict(line.split(':', 1) for line in record.splitlines() if line[:2] in ('P:', 'V:'))
@@ -32,8 +32,8 @@ assert len(packages) == 30, packages
 for package, version in {
     'python-3.15': '3.15.2_git20261127-r0',
     'sqlite-libs': '3.54.1-r1',
-    'openssl-4.0-libssl': '4.0.3-r8',
-    'openssl-4.0-libcrypto': '4.0.3-r8',
+    'openssl-4.0-libssl': '4.0.4-r0',
+    'openssl-4.0-libcrypto': '4.0.4-r0',
     'ca-certificates-bundle': '20261020-r1',
 }.items():
     assert packages[package] == version, (package, packages.get(package))
