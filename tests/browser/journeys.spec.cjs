@@ -58,6 +58,159 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   expect(escapedRequests).toEqual([]);
 });
 
+test('compact cards work with Areas on desktop and reduce mobile scrolling', async ({page, request}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.getByRole('button', {name: '+ New page', exact: true}).click();
+  await app.getByLabel('Page name', {exact: true}).fill('Compact browser');
+  await app.locator('#group-by-area').check();
+  await app.locator('#compact-cards').check();
+  await app.locator('#open-picker').click();
+  await app.locator('#picker-search').fill('light');
+  await app.getByRole('checkbox', {name: /Garden light/}).check();
+  await app.getByRole('checkbox', {name: /Patio light/}).check();
+  await app.getByRole('checkbox', {name: /Other light/}).check();
+  await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('#preview').click();
+  await expect(app.locator('.resource-area > h2')).toHaveText(['Garden', 'Hall']);
+  const cards = app.locator('.resource-card');
+  await expect(cards).toHaveCount(3);
+  const first = await cards.nth(0).boundingBox();
+  const second = await cards.nth(1).boundingBox();
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  expect(Math.abs(first.y - second.y)).toBeLessThan(3);
+  expect(second.x).toBeGreaterThan(first.x);
+  await expect(app.getByRole('button', {name: 'Turn on'})).toHaveCount(3);
+
+  await page.setViewportSize({width: 390, height: 844});
+  const mobileFirst = await cards.nth(0).boundingBox();
+  const mobileSecond = await cards.nth(1).boundingBox();
+  expect(mobileSecond.y).toBeGreaterThan(mobileFirst.y);
+  expect(Math.abs(mobileSecond.x - mobileFirst.x)).toBeLessThan(3);
+  await app.locator('#resources').evaluate((element) => element.classList.remove('compact-cards'));
+  const defaultMobileFirst = await cards.nth(0).boundingBox();
+  const defaultMobileSecond = await cards.nth(1).boundingBox();
+  expect(defaultMobileFirst.height - mobileFirst.height).toBeGreaterThanOrEqual(10);
+  expect(defaultMobileSecond.height - mobileSecond.height).toBeGreaterThanOrEqual(10);
+  await app.locator('#resources').evaluate((element) => element.classList.add('compact-cards'));
+  const button = await app.getByRole('button', {name: 'Turn on'}).first().boundingBox();
+  expect(button.height).toBeGreaterThanOrEqual(44);
+  const count = (await (await request.get('/__calls')).json()).length;
+  await app.getByRole('button', {name: 'Turn on'}).nth(1).click();
+  await expect.poll(async () => (await (await request.get('/__calls')).json()).length).toBe(count + 1);
+});
+
+test('preview requires saved settings and a lone compact card stays narrow', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.getByRole('button', {name: '+ New page', exact: true}).click();
+  await app.getByLabel('Page name', {exact: true}).fill('One compact light');
+  await app.locator('#open-picker').click();
+  await app.locator('#picker-search').fill('Garden light');
+  await app.getByRole('checkbox', {name: /Garden light/}).check();
+  await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+
+  await app.locator('#compact-cards').check();
+  await app.locator('#preview').click();
+  await expect(app.locator('#status')).toHaveText('Save page, then preview your changes.');
+  await expect(app.locator('#status')).toHaveAttribute('role', 'status');
+  await expect(app.locator('#compact-cards')).toBeVisible();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('#preview').click();
+  await expect(app.locator('#resources')).toHaveClass(/compact-cards/);
+  const card = await app.locator('.resource-card').boundingBox();
+  expect(card).not.toBeNull();
+  expect(card.width).toBeLessThan(500);
+
+  await page.setViewportSize({width: 390, height: 844});
+  const mobileCard = await app.locator('.resource-card').boundingBox();
+  expect(mobileCard.width).toBeGreaterThan(280);
+  expect(await app.locator('.resource-card').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+});
+
+test('optional Home Assistant appearance keeps guest controls legible in both color modes', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto(invitation);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'midnight');
+  await expect(page.locator('.ha-entity-icon')).toHaveCount(0);
+
+  // Replace only the selected HTML theme value before the module starts.
+  // The production allowlist and guest shell are covered by test_themes.py.
+  await page.route(/\/g\/page-a\/grant_aaaaaaaaaaaaaaaa\/$/, async route => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace('data-theme="midnight"', 'data-theme="home_assistant"');
+    await route.fulfill({response, body});
+  });
+  await page.emulateMedia({colorScheme: 'light'});
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'home_assistant');
+  await expect(page.locator('.ha-entity-icon')).toHaveCount(1);
+  await expect(page.getByRole('button', {name: 'Turn on', exact: true})).toBeVisible();
+  const light = await page.evaluate(() => ({
+    background: getComputedStyle(document.body).backgroundColor,
+    button: getComputedStyle(document.querySelector('.action-grid button')).backgroundColor,
+    overflow: document.documentElement.scrollWidth > innerWidth,
+  }));
+  expect(light).toEqual({background: 'rgb(250, 250, 250)', button: 'rgb(0, 109, 145)', overflow: false});
+
+  await page.emulateMedia({colorScheme: 'dark'});
+  const dark = await page.evaluate(() => ({
+    background: getComputedStyle(document.body).backgroundColor,
+    button: getComputedStyle(document.querySelector('.action-grid button')).backgroundColor,
+    overflow: document.documentElement.scrollWidth > innerWidth,
+  }));
+  expect(dark).toEqual({background: 'rgb(17, 17, 17)', button: 'rgb(8, 122, 164)', overflow: false});
+});
+
+test('compact light stays in its grid slot when turning on reveals brightness', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.getByRole('button', {name: '+ New page', exact: true}).click();
+  await app.getByLabel('Page name', {exact: true}).fill('Stable compact light');
+  await app.locator('#group-by-area').check();
+  await app.locator('#compact-cards').check();
+  await app.locator('#open-picker').click();
+  await app.locator('#picker-search').fill('light');
+  await app.getByRole('checkbox', {name: /Garden light/}).check();
+  await app.locator('#picker-search').fill('Test lamp');
+  await app.getByRole('checkbox', {name: /Test lamp/}).check();
+  await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('#preview').click();
+
+  const lamp = app.locator('.resource-card').filter({has: app.getByRole('heading', {name: 'Test lamp'})});
+  const neighbor = app.locator('.resource-card').filter({has: app.getByRole('heading', {name: 'Garden light'})});
+  await expect(lamp.locator('.range-parameter')).toHaveCount(0);
+  const before = await lamp.boundingBox();
+  const neighborBefore = await neighbor.boundingBox();
+  expect(Math.abs(before.y - neighborBefore.y)).toBeLessThan(3);
+  await lamp.getByRole('button', {name: 'Turn on'}).click();
+  await expect(lamp.locator('.range-parameter')).toBeVisible();
+  await expect(lamp).toHaveClass(/parameter-resource-card/);
+  const after = await lamp.boundingBox();
+  const neighborAfter = await neighbor.boundingBox();
+  expect(Math.abs(after.y - neighborAfter.y)).toBeLessThan(3);
+  expect(Math.abs(after.x - before.x)).toBeLessThan(3);
+  expect(Math.abs(after.width - before.width)).toBeLessThan(3);
+  expect(await lamp.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  await page.setViewportSize({width: 390, height: 844});
+  await expect(lamp.locator('.range-parameter')).toBeVisible();
+  expect(await lamp.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await lamp.getByRole('button', {name: 'Turn off'}).click();
+  await expect(lamp.locator('.range-parameter')).toHaveCount(0);
+});
+
 test('mobile guest can use only saved controls and loses access after owner revocation', async ({page, context, request}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.goto(invitation);

@@ -32,6 +32,9 @@ const saveBottomButton = document.getElementById("save-bottom");
 const refreshButton = document.getElementById("refresh");
 
 const titleInput = document.getElementById("title");
+const groupByAreaInput = document.getElementById("group-by-area");
+const areaGroupingWarning = document.getElementById("area-grouping-warning");
+const compactCardsInput = document.getElementById("compact-cards");
 const pageIdInput = document.getElementById("page-id");
 const descriptionInput = document.getElementById("description");
 const proximityEnabledInput = document.getElementById("proximity-enabled");
@@ -548,7 +551,7 @@ document.getElementById("switch-guest-access").addEventListener("click", async (
   const target = activeGuestMode === "local" ? "layerv" : "local";
   const name = target === "layerv" ? "LayerV (Recommended)" : "local-only HTTPS";
   const portInstruction = target === "local"
-    ? "After switching, enable the 8443/tcp mapping in App Configuration and make it match the local HTTPS setup."
+    ? "Local-only is for private networks. Port forwarding, public reverse proxies, tunnels, and other internet exposure are unsupported; use LayerV for remote guests. After switching, enable the 8443/tcp mapping in App Configuration and make it match the local HTTPS setup."
     : "After switching, disable the 8443/tcp mapping in App Configuration. LayerV does not use it.";
   if (!await confirmAction(`Switch to ${name}? Every existing guest grant and session will be revoked. Scheduled invitations will pause and will not resume automatically. ${portInstruction} Access Pages cannot change Supervisor port settings automatically.`, {title: "Change guest access model?", acceptLabel: "Revoke guests and switch"})) return;
   const switchButton = document.getElementById("switch-guest-access");
@@ -959,7 +962,9 @@ function selectedResourceCount() {
 }
 
 function updateSelectionSummary() {
-  selectedCount.textContent = selectedResourceCount();
+  const count = selectedResourceCount();
+  selectedCount.textContent = count;
+  areaGroupingWarning.classList.toggle("hidden", !groupByAreaInput.checked || count <= 256);
 }
 
 function updateSelection(entityId, service, checked, defaultName = "") {
@@ -1445,7 +1450,8 @@ function resourceDraft() {
 
 function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
-    proximityEnabledInput.checked, proximityRadiusInput.value, resourceDraft()]);
+    proximityEnabledInput.checked, proximityRadiusInput.value,
+    groupByAreaInput.checked, compactCardsInput.checked, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -1525,6 +1531,8 @@ function blankPage() {
     id: "",
     title: "",
     description: "",
+    group_by_area: false,
+    compact_cards: false,
     proximity: {enabled: false, radius_meters: 500},
     resources: [],
     access_grants: [],
@@ -2611,6 +2619,8 @@ function prepareEditor(page, existing) {
   pageIdInput.value = page.id;
   pageIdInput.disabled = existing;
   descriptionInput.value = page.description || "";
+  groupByAreaInput.checked = Boolean(page.group_by_area);
+  compactCardsInput.checked = Boolean(page.compact_cards);
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
   proximityRadiusInput.value = page.proximity?.radius_meters || 500;
   proximityRadiusField.classList.toggle(
@@ -2760,6 +2770,8 @@ function buildPagePayload() {
     id: pageIdInput.value.trim(),
     title: titleInput.value.trim(),
     description: descriptionInput.value.trim(),
+    group_by_area: groupByAreaInput.checked,
+    compact_cards: compactCardsInput.checked,
     proximity: {
       enabled: proximityEnabledInput.checked,
       radius_meters: Number(proximityRadiusInput.value),
@@ -2774,6 +2786,8 @@ proximityEnabledInput.addEventListener("change", () => {
     !proximityEnabledInput.checked,
   );
 });
+
+groupByAreaInput.addEventListener("change", updateSelectionSummary);
 
 async function savePage() {
   if (editorSaving || editorClosing) return;
@@ -3091,6 +3105,10 @@ loadApplication();
 previewLink.addEventListener("click", (event) => {
   event.preventDefault();
   if (!currentPage?.id || !editingExisting) return;
+  if (editorHasChanges()) {
+    setStatus("Save page, then preview your changes.", "warning");
+    return;
+  }
   openAdminPreview(currentPage.id).catch((error) => {
     setStatus(`Error: ${error.message}`, "error");
   });
@@ -3482,11 +3500,12 @@ async function loadSchedules() {
   scheduleData = {...data, page_id: pageId};
   document.getElementById("add-schedule").disabled = !data.smtp_configured || !data.supported;
   document.getElementById("guest-schedule-help").textContent = !data.supported
-    ? activeGuestMode === "local" ? "Local-only HTTPS currently supports manual guest invitations only." : "Scheduled access requires the Home Assistant App Connector."
+    ? activeGuestMode === "local" ? "Complete local-only HTTPS setup to enable scheduled invitations." : "Scheduled access requires the Home Assistant App Connector."
     : !data.smtp_configured ? "Configure SMTP in Email settings to enable scheduled access."
-      : "Scheduled invitations are emailed automatically when access begins.";
+      : activeGuestMode === "local" ? "Invitations are emailed at the chosen time and work only on your allowed local network."
+        : "Scheduled invitations are emailed at the chosen delivery time.";
   document.getElementById("schedule-availability").textContent = !data.supported
-    ? activeGuestMode === "local" ? "Scheduling is unavailable in local-only HTTPS mode. Existing schedules remain visible." : "Scheduling requires the Home Assistant App Connector."
+    ? activeGuestMode === "local" ? "Complete local-only HTTPS setup to schedule guests. Existing schedules remain visible." : "Scheduling requires the Home Assistant App Connector."
     : !data.smtp_configured ? "Configure SMTP to enable scheduled invitations. Existing schedules remain visible."
       : "Expand a guest for schedules, delivery, and activity.";
   renderScheduledGuests(data);

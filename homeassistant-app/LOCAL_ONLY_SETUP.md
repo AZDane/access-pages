@@ -7,6 +7,11 @@ HTTPS listener for guests on a trusted private network. The listener can be
 reached before the guest's invitation is checked, so use this mode only when
 that tradeoff is appropriate for your network.
 
+Local-only access is intended only for private network use. Port forwarding,
+public reverse proxies, tunnels, and other forms of internet exposure are
+unsupported. Use LayerV for remote guests. This distinction reflects the
+different connection and admission models, not licensing or monetization.
+
 LayerV remains the default. In that mode, Access Pages does not start the
 local HTTPS listener. Selecting local-only mode does not expose the Home
 Assistant UI or the Access Pages administration UI through the guest port.
@@ -17,9 +22,10 @@ You need a Home Assistant installation with an App host port available for
 TCP 8443, a dedicated DuckDNS subdomain and account, an email address for
 Let's Encrypt, and a private IPv4 address for the Home Assistant host.
 Guests must use a network that can reach that private address. Do not
-forward the guest port from the internet, and do not place a public reverse
-proxy in front of it. Choose the private source CIDRs that should be allowed
-to connect; use the actual client source addresses seen by the App.
+forward the guest port from the internet, place a public reverse proxy in
+front of it, or expose it through a tunnel. Choose the private source CIDRs
+that should be allowed to connect; use the actual client source addresses
+seen by the App.
 
 The dedicated DuckDNS token controls DNS for its account. Do not share an
 account that manages unrelated names. Access Pages keeps the token with its
@@ -69,8 +75,14 @@ The guest HTTPS port accepts only local guest invitation paths. Access Pages
 still checks the grant, session, page policy, and Home Assistant action
 permissions in its separate broker. Invitations stay retrievable until
 **Finish sharing** and can be revoked or allowed to expire normally.
-Local-only access initially uses manually created grants; LayerV-only
-scheduled invitation delivery is unavailable in this mode.
+With SMTP configured, **Add guest → Scheduled access** also emails a fresh
+local HTTPS link for each one-time or weekly access window. The worker waits
+for a healthy local listener, verified DNS, and a valid certificate before
+creating or emailing a link. If local HTTPS stays unavailable past the
+delivery deadline, that occurrence fails without extending its access end.
+Guests must be on an allowed private network to use the emailed link, even
+when they receive it elsewhere. Pausing or revoking a schedule denies its
+local grants without requiring LayerV.
 
 The source network check is an additional filter, not a replacement for
 network isolation. It depends on the source address the App actually sees;

@@ -11,9 +11,11 @@ from unittest.mock import Mock, patch
 
 from activity import GuestActivityStore
 from email_delivery import EmailConfigError, VerificationRecipientStore
+from guest_access import GuestAccessState
+from invitations import grant_window_open
 from layerv import BrokerLayerVClient, LayerVError
 from pages import PageStore
-from schedules import ScheduleStore, Scheduler, occurrence_window, upcoming, validate_schedule
+from schedules import ScheduleStore, Scheduler, occurrence_window, schedule_mode, upcoming, validate_schedule
 from tests.test_pages import VALID_PAGE
 
 
@@ -319,6 +321,138 @@ class SchedulerTests(SchedulerFixture, unittest.TestCase):
             db.execute("PRAGMA user_version=99")
         with self.assertRaises(ValueError):
             self.scheduler.tick()
+
+
+class LocalSchedulerTests(SchedulerFixture, unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        self.r.PAGES_DIR = self.root / "pages"
+        self.r.GUEST_ACCESS = GuestAccessState(self.r.PAGES_DIR)
+        self.r.GUEST_ACCESS.set_mode("local")
+        self.r.GUEST_ACCESS.set_local_config({
+            "hostname": "test.duckdns.org", "private_ip": "192.168.1.5",
+            "host_port": 8443, "source_networks": ["192.168.1.0/24"],
+            "acme_email": "owner@example.test", "accept_lets_encrypt_terms": True,
+        })
+        self.r.GUEST_MODE = "local"
+        self.r.MANAGED_GUEST_MODE = True
+        self.r.LAYERV_CLIENT = Mock()  # The App does not run its LayerV broker in local mode.
+        self.status_path = self.root / "admin-runtime" / "local-guest-status.json"
+        self.status_path.parent.mkdir()
+        self.set_ready(True)
+
+    def set_ready(self, ready):
+        self.status_path.write_text(json.dumps({
+            "configured": True, "hostname": "test.duckdns.org",
+            "private_ip": "192.168.1.5", "host_port": 8443,
+            "mapped_port": 8443, "port_mapping_matches": True,
+            "listener_running": ready, "dns_verified": ready,
+            "certificate_expires_at": datetime.now(timezone.utc).timestamp() + 86400,
+        }))
+
+    def test_local_schedule_waits_for_listener_then_emails_private_link(self):
+        self.assertEqual(schedule_mode(self.r), "local")
+        self.set_ready(False)
+        self.start_window()
+        self.assertEqual(self.grants(), [])
+        self.sender.assert_not_called()
+        self.set_ready(True)
+        self.scheduler.tick()
+        grant = self.grants()[0]
+        self.assertEqual(grant["transport"], "local")
+        self.assertEqual(instant(grant["not_before"]), instant("2026-11-14T09:00:00+00:00"))
+        self.assertEqual(instant(grant["expires_at"]), instant("2026-11-14T12:00:00+00:00"))
+        self.assertTrue(grant["qurl_link"].startswith("https://test.duckdns.org:8443/g/cat-sitter/"))
+        self.assertEqual(grant["qurl_id"], "")
+        self.set_ready(False)
+        self.scheduler.tick(delivery=True)
+        self.sender.assert_not_called()
+        self.set_ready(True)
+        self.scheduler.tick(delivery=True)
+        self.sender.assert_called_once()
+        self.assertIn("https://test.duckdns.org:8443/", self.sender.call_args.args[3])
+        self.assertEqual(self.store.history("cat-sitter")[0]["state"], "accepted")
+        self.r.LAYERV_CLIENT.create_qurl.assert_not_called()
+        self.r.LAYERV_CLIENT.retire_grant.assert_not_called()
+
+    def test_local_pause_revoke_and_restore_deny_without_layer_v(self):
+        self.store.check_recovery(self.r.PAGE_STORE)
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        self.assertEqual(len(self.grants()), 1)
+        self.store.status(self.schedule_id, "paused", self.now, revoke=True)
+        self.scheduler.tick()
+        self.assertEqual(self.grants(), [])
+        self.assertEqual(self.store.history("cat-sitter")[0]["state"], "cancelled")
+        self.r.LAYERV_CLIENT.retire_grant.assert_not_called()
+        self.store.status(self.schedule_id, "enabled", self.now)
+        self.now += 86400
+        self.scheduler.tick()
+        self.assertEqual(len(self.grants()), 1)
+        self.store.path.with_name("schedule-authorization").unlink()
+        self.assertTrue(self.store.check_recovery(self.r.PAGE_STORE))
+        self.assertEqual(self.grants(), [])
+        self.assertEqual(self.store.get(self.schedule_id)["status"], "blocked")
+
+    def test_local_advance_email_has_closed_window_and_new_link_next_day(self):
+        advanced = definition()
+        advanced["delivery"] = "day_before"
+        self.store.save("cat-sitter", advanced, self.now, self.schedule_id)
+        self.scheduler.tick()
+        first = self.grants()[0]
+        self.assertFalse(grant_window_open(first, datetime.fromtimestamp(self.now, timezone.utc)))
+        self.scheduler.tick(delivery=True)
+        self.assertEqual(self.sender.call_count, 1)
+        self.assertEqual(self.grants()[0]["qurl_link"], "")
+        self.now = instant("2026-11-14T12:01:00+00:00")
+        self.scheduler.tick()
+        self.assertEqual(len(self.grants()), 1)
+        self.assertNotEqual(self.grants()[0]["id"], first["id"])
+        self.r.LAYERV_CLIENT.create_qurl.assert_not_called()
+
+    def test_layer_v_cleanup_waits_without_blocking_local_occurrence(self):
+        self.r.GUEST_ACCESS.set_mode("layerv")
+        self.r.GUEST_MODE = "layerv"
+        broker = Mock(spec=BrokerLayerVClient)
+        broker.create_qurl.side_effect = self.mint
+        self.r.LAYERV_CLIENT = broker
+        self.start_window()
+        old = self.grants()[0]
+        self.store.pause_page("cat-sitter", self.now, revoke=True)
+        self.r.PAGE_STORE.remove_access_grant("cat-sitter", old["id"])
+        self.r.GUEST_ACCESS.set_mode("local")
+        self.r.GUEST_MODE = "local"
+        self.r.LAYERV_CLIENT = Mock()
+        self.store.status(self.schedule_id, "enabled", self.now)
+        self.now += 86400
+        self.scheduler.tick()
+        self.assertEqual(self.grants()[0]["transport"], "local")
+        self.assertTrue(any(row["record"].get("grant_id") == old["id"]
+                            and row["state"] == "cancelling" for row in self.store.work()))
+        self.r.LAYERV_CLIENT.retire_grant.assert_not_called()
+
+    def test_local_route_support_requires_configured_managed_mode(self):
+        self.r.SCHEDULE_STORE = self.store
+        self.r.SCHEDULE_TIMEZONE = "UTC"
+        self.r.NOTIFICATION_TARGET_STORE = Mock(load=Mock(return_value=[]))
+        import sqlite3
+        from pages import PageConfigError, PageNotFoundError
+        self.r.sqlite3 = sqlite3
+        self.r.PageConfigError = PageConfigError
+        self.r.PageNotFoundError = PageNotFoundError
+        import schedule_routes
+        handler = SimpleNamespace(_require_admin=Mock(return_value=True), _send_json=Mock())
+        with patch("schedule_routes.time.time", return_value=self.now):
+            schedule_routes.handle(handler, "/api/admin/pages/cat-sitter/schedules", self.r)
+        self.assertTrue(handler._send_json.call_args.args[1]["supported"])
+        with patch("schedule_routes.time.time", return_value=self.now):
+            schedule_routes.handle(handler, "/api/admin/pages/cat-sitter/schedules",
+                                   self.r, {"definition": definition(label="Second")})
+        self.assertEqual(handler._send_json.call_args.args[0], 200)
+        self.r.MANAGED_GUEST_MODE = False
+        with patch("schedule_routes.time.time", return_value=self.now):
+            schedule_routes.handle(handler, "/api/admin/pages/cat-sitter/schedules", self.r)
+        self.assertFalse(handler._send_json.call_args.args[1]["supported"])
 
 class ScheduleRoutesTests(unittest.TestCase):
     setUp = SchedulerTests.setUp

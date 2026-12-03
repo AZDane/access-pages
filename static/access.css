@@ -191,10 +191,21 @@ header p:last-child {
   color: var(--muted);
 }
 
-.resources {
+.resources,
+.resource-area-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: var(--card-grid-columns, repeat(2, minmax(0, 1fr)));
   gap: 16px;
+}
+
+.resource-area {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.resource-area > h2 {
+  margin: 8px 0 14px;
+  font-size: 1.2rem;
 }
 
 .resource-card:not(.compact-read-only-resource),
@@ -214,6 +225,70 @@ header p:last-child {
 .resource-card h2 {
   margin: 0 0 16px;
   font-size: 1.25rem;
+}
+
+.resources.compact-cards {
+  --card-grid-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: var(--card-grid-columns);
+  gap: 12px;
+}
+
+.resources.compact-cards .resource-card:not(.compact-read-only-resource) {
+  grid-column: auto;
+}
+
+.resources.compact-cards .resource-card.complex-resource-card {
+  grid-column: 1 / -1;
+}
+
+/* A live capability can appear when a device turns on. Let the extra controls
+   grow inside the same compact card instead of changing its grid span. */
+.resources.compact-cards .parameter-resource-card .parameter-group {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.resources.compact-cards .parameter-resource-card .range-parameter > label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.resources.compact-cards .parameter-resource-card .parameter-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+}
+
+.resources.compact-cards .parameter-resource-card .parameter-actions button {
+  min-width: 0;
+  padding-inline: 8px;
+}
+
+.resources.compact-cards .parameter-resource-card .parameter-group select {
+  grid-column: auto;
+  width: 100%;
+  min-width: 0;
+}
+
+.resources.compact-cards .resource-card {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 18px;
+}
+
+.resources.compact-cards .resource-header {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.resources.compact-cards .resource-card h2 {
+  font-size: 1.1rem;
+}
+
+.resources.compact-cards .action-grid {
+  gap: 8px;
 }
 
 .action-grid {
@@ -594,6 +669,18 @@ footer a:hover {
 
 /* Compact mobile layout */
 @media (max-width: 520px) {
+  .resources.compact-cards .resource-card:not(.complex-resource-card) {
+    padding: 12px 14px;
+  }
+
+  .resources.compact-cards .resource-card:not(.complex-resource-card) .resource-header {
+    margin-bottom: 8px;
+  }
+
+  .resources.compact-cards .compact-read-only-resource {
+    min-height: 72px;
+  }
+
   body {
     padding:
       max(12px, env(safe-area-inset-top))
@@ -659,7 +746,8 @@ footer a:hover {
     font-size: .78rem;
   }
 
-  .resources {
+  .resources,
+  .resource-area-grid {
     grid-template-columns: 1fr;
     gap: 12px;
   }

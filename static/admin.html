@@ -30,7 +30,7 @@
       <button id="new-page" class="primary" type="button">+ New page</button>
     </header>
 
-    <div id="status" class="status">Loading pages…</div>
+    <div id="status" class="status" role="status" aria-live="polite">Loading pages…</div>
 
     <section id="dashboard">
       <div id="page-list" class="page-list"></div>
@@ -85,7 +85,7 @@
         <p class="eyebrow">Guest access model</p>
         <h2 id="guest-access-mode-label">LayerV · Recommended</h2>
         <p>LayerV is the strongest guest access model Access Pages supports. It authenticates and admits guests before a connection to the protected guest endpoint becomes available. Access Pages then applies its own guest authorization.</p>
-        <p>Local-only exposes a reachable HTTPS listener on your chosen network. Guest authentication happens after a connection to that listener.</p>
+        <p>Local-only is for private network guests. It exposes a reachable HTTPS listener, and guest authentication happens after connection. Port forwarding, public reverse proxies, tunnels, and other internet exposure are unsupported. Use LayerV for remote guests. This is a security architecture choice, not a licensing restriction.</p>
         <p><a href="https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md" target="_blank" rel="noopener noreferrer">Local-only setup guide</a></p>
         <p id="guest-access-operational" class="status" role="status">Checking access mode…</p>
         <p id="guest-access-port-warning" class="status warning" role="status"></p>
@@ -153,6 +153,18 @@
           <span>Description shown to the guest</span>
           <textarea id="description" maxlength="240"
                     placeholder="Front-door and cat-feeding access while we are away."></textarea>
+        </label>
+
+        <label class="wide proximity-toggle">
+          <input id="group-by-area" type="checkbox">
+          <span>Group guest cards by Area<small>Use Home Assistant Area assignments. Entities without an Area appear under Unassigned.</small></span>
+        </label>
+        <p id="area-grouping-warning" class="wide field-help hidden" role="status" aria-live="polite">
+          Area grouping supports up to 256 selected entities. This page will show the usual ungrouped layout until the selection is reduced.
+        </p>
+        <label class="wide proximity-toggle">
+          <input id="compact-cards" type="checkbox">
+          <span>Use compact guest cards<small>Fit more cards on wide screens and reduce scrolling on phones.</small></span>
         </label>
 
         <div class="wide proximity-settings">
@@ -568,7 +580,7 @@
 
       <div class="picker-tabs" role="tablist" aria-label="Browse entities">
         <button id="picker-target-tab" class="picker-tab" type="button"
-                role="tab" aria-selected="false">By target</button>
+                role="tab" aria-selected="false">By Area</button>
         <button id="picker-type-tab" class="picker-tab active" type="button"
                 role="tab" aria-selected="true">By type</button>
       </div>
@@ -595,7 +607,7 @@
         <label>Guest name<input id="schedule-name" required maxlength="120" autocomplete="name"></label>
         <label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>
         <label>Schedule<select id="schedule-kind"><option value="once">One-time date</option><option value="weekly">Repeat weekly</option></select></label>
-        <label>Send invitation<select id="schedule-delivery"><option value="day_before">24 hours before</option><option value="hour_before">1 hour before</option><option value="at_start">When access starts</option><option id="schedule-immediate" value="immediate">Immediately after saving</option></select><small>Email timing does not change the access window. If the chosen email time has already passed, the invitation is queued after saving. Account limits and the configured invitation lifetime horizon apply.</small></label>
+        <label>Send invitation<select id="schedule-delivery"><option value="day_before">24 hours before</option><option value="hour_before">1 hour before</option><option value="at_start">When access starts</option><option id="schedule-immediate" value="immediate">Immediately after saving</option></select><small>Email timing does not change the access window. If the chosen email time has already passed, the invitation is queued after saving. The configured invitation lifetime horizon applies; LayerV account limits apply in LayerV mode.</small></label>
         <label>Timezone<select id="schedule-timezone" required aria-describedby="schedule-timezone-help"></select><small id="schedule-timezone-help"></small></label>
         <label id="schedule-date-field">Date<input id="schedule-date" type="date"></label>
         <fieldset id="schedule-weekdays" class="wide hidden"><legend>Access starts on</legend>

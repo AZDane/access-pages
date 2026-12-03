@@ -1,5 +1,5 @@
 name: Access Pages
-version: "0.1.168"
+version: "0.1.170"
 slug: access_pages
 description: Share selected Home Assistant controls through secure, revocable, expiring guest links
 url: https://github.com/AZDane/access-pages
@@ -36,7 +36,7 @@ options:
   diagnostic_logging: "off"
   resource_isolation: guest
 schema:
-  theme: "list(midnight|aurora|ember|amethyst|daylight)"
+  theme: "list(midnight|aurora|ember|amethyst|daylight|home_assistant)"
   connector_id: "str?"
   include_domains: "str"
   include_areas: "str?"
