@@ -1,0 +1,9 @@
+# qURL scanner finding reassessment — 2026-12-03 UTC
+
+The 0.1.175 candidate's [security run 47133445605](https://github.com/AZDane/access-pages/actions/runs/47133445605) stopped at the exact qURL finding fingerprint gate on both architectures. Its complete vulnerability reports and applicability evidence were compared with the last passing [0.1.174 security run 47063243477](https://github.com/AZDane/access-pages/actions/runs/47063243477).
+
+Both scans still contain exactly nine qURL findings: GO-2026-5932, CVE-2026-78661, and CVE-2026-97045 on the binary and each of the two SPDX targets. The only material field change in the six records for the latter two findings is Trivy's `VendorSeverity.amazon` value from `3` to `2`. Their primary `Severity` remains `HIGH` and `MEDIUM`, respectively. The package, installed and fixed versions, descriptions, aliases, and other vendor severities are unchanged. Changed image layer and scanner record fingerprints are excluded from the reviewed finding scope by `security/advisory_scope.py`.
+
+The fresh official [GO-2026-6860](https://pkg.go.dev/vuln/GO-2026-6860), [GO-2026-6866](https://pkg.go.dev/vuln/GO-2026-6866), and GO-2026-5932 advisory fingerprints still match the existing review. The verified qURL binary hashes and function inventories are byte-for-byte unchanged on both architectures. The affected `golang.org/x/net/html` and `golang.org/x/crypto/openpgp` functions remain absent from those inventories. This preserves the previously reviewed component-absence decision; it does not claim the installed modules are patched.
+
+Only the two exact scanner finding fingerprints in `packaging/minimal/applicability.json` are updated. The review deadline, advisory fingerprints, target set, source and runtime controls, and fail-closed comparison remain unchanged. A final-head run must reproduce the new fingerprints and pass the complete package and read-only release gates before merge and publication.

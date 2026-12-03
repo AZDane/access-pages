@@ -36,6 +36,7 @@ const groupByAreaInput = document.getElementById("group-by-area");
 const areaGroupingWarning = document.getElementById("area-grouping-warning");
 const areaOrderPanel = document.getElementById("area-order-panel");
 const areaOrderList = document.getElementById("area-order-list");
+const areaOrderUnavailable = document.getElementById("area-order-unavailable");
 const compactCardsInput = document.getElementById("compact-cards");
 const pageIdInput = document.getElementById("page-id");
 const descriptionInput = document.getElementById("description");
@@ -157,6 +158,7 @@ const acceptConfirmButton = document.getElementById("accept-confirm");
 
 let pages = [];
 let discovery = {entities: []};
+let selectedAreaMetadata = null;
 let currentPage = null;
 let editingExisting = false;
 let layerVApiConfigured = false;
@@ -975,14 +977,24 @@ function selectedAreas() {
   const areas = new Map();
   selectionOrder.forEach((entityId) => {
     if (!selections.has(entityId)) return;
-    const entity = entities.get(entityId);
-    const areaId = entity?.area_id || "";
-    if (!areas.has(areaId)) areas.set(areaId, entity?.area_name || "Unassigned");
+    const entity = discovery.area_metadata_available === false
+      ? selectedAreaMetadata?.get(entityId)
+      : entities.get(entityId);
+    if (!entity) return;
+    const areaId = entity.area_id || "";
+    if (!areas.has(areaId)) areas.set(areaId, entity.area_name || "Unassigned");
   });
   return areas;
 }
 
+function selectedAreasUnavailable() {
+  if (discovery.area_metadata_available !== false) return false;
+  return selectionOrder.some((entityId) =>
+    selections.has(entityId) && !selectedAreaMetadata?.has(entityId));
+}
+
 function moveArea(areaId, offset) {
+  if (selectedAreasUnavailable()) return;
   const ordered = [...selectedAreas().keys()];
   const index = ordered.indexOf(areaId);
   const target = index + offset;
@@ -991,7 +1003,10 @@ function moveArea(areaId, offset) {
   const entities = new Map(discovery.entities.map((entity) => [entity.entity_id, entity]));
   const grouped = new Map(ordered.map((id) => [id, []]));
   selectionOrder.forEach((entityId) => {
-    const id = entities.get(entityId)?.area_id || "";
+    const entity = discovery.area_metadata_available === false
+      ? selectedAreaMetadata.get(entityId)
+      : entities.get(entityId);
+    const id = entity?.area_id || "";
     grouped.get(id).push(entityId);
   });
   selectionOrder = ordered.flatMap((id) => grouped.get(id));
@@ -1002,9 +1017,11 @@ function moveArea(areaId, offset) {
 function renderAreaOrder() {
   const areas = selectedAreas();
   const ordered = [...areas.keys()];
-  areaOrderPanel.classList.toggle("hidden", !groupByAreaInput.checked || !ordered.length);
+  const unavailable = selectedAreasUnavailable();
+  areaOrderPanel.classList.toggle("hidden", !groupByAreaInput.checked || !selectedResourceCount());
+  areaOrderUnavailable.classList.toggle("hidden", !unavailable);
   areaOrderList.replaceChildren();
-  if (!groupByAreaInput.checked) return;
+  if (!groupByAreaInput.checked || unavailable) return;
   ordered.forEach((areaId, index) => {
     const row = document.createElement("div");
     row.className = "area-order-row";
@@ -2753,6 +2770,7 @@ async function manageUsers(pageId) {
 }
 
 function createNewPage() {
+  selectedAreaMetadata = null;
   prepareEditor(blankPage(), false);
 }
 
@@ -2773,6 +2791,7 @@ async function editPage(pageId) {
     }
 
     await loadDiscovery(true);
+    await loadSelectedPageAreas(data);
     prepareEditor(data, true);
   } catch (error) {
     setStatus(`Error: ${error.message}`, "error");
@@ -3009,7 +3028,53 @@ async function loadDiscovery(force = false) {
   }
 
   discovery = data;
+  selectedAreaMetadata = null;
   renderPicker();
+}
+
+async function loadSelectedPageAreas(page) {
+  if (discovery.area_metadata_available !== false || !page.group_by_area) return;
+
+  try {
+    const response = await adminApi.fetch(
+      `api/admin/pages/${encodeURIComponent(page.id)}/preview`,
+      {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"},
+    );
+    const data = await responseJson(response, "Could not load page Areas");
+    if (!response.ok) throw new Error(data.error || "Could not load page Areas");
+    const token = new URL(data.preview_url, window.location.href)
+      .searchParams.get("preview_token");
+    if (!token) throw new Error("Page preview token is unavailable");
+
+    const previewResponse = await adminApi.fetch(
+      `api/admin/preview/${encodeURIComponent(page.id)}?preview_token=${encodeURIComponent(token)}`,
+      {cache: "no-store"},
+    );
+    const preview = await responseJson(previewResponse, "Could not load page Areas");
+    if (!previewResponse.ok || preview.group_by_area !== true
+        || !Array.isArray(preview.resources)) {
+      throw new Error("Page Area assignments are unavailable");
+    }
+
+    const entitiesByResource = new Map(
+      page.resources.map((resource) => [resource.id, resource.entity_id]),
+    );
+    const areas = new Map();
+    for (const resource of preview.resources) {
+      const entityId = entitiesByResource.get(resource.id);
+      if (!entityId || typeof resource.area_id !== "string"
+          || typeof resource.area_name !== "string") {
+        throw new Error("Page Area assignments are incomplete");
+      }
+      areas.set(entityId, {area_id: resource.area_id, area_name: resource.area_name});
+    }
+    if (areas.size !== page.resources.length) {
+      throw new Error("Page Area assignments are incomplete");
+    }
+    selectedAreaMetadata = areas;
+  } catch (error) {
+    selectedAreaMetadata = null;
+  }
 }
 
 async function loadApplication() {
@@ -3155,6 +3220,8 @@ refreshButton.addEventListener("click", async () => {
 
   try {
     await loadDiscovery(true);
+    if (editingExisting && currentPage) await loadSelectedPageAreas(currentPage);
+    renderAreaOrder();
     renderCatalog();
     setStatus(
       `Loaded ${discovery.entity_count} controllable entities.`,

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.175
+
+**Show the correct Areas in the page editor**
+
+- When broad Home Assistant Area discovery fails, use the saved page's live Area assignments to populate Area order. The editor no longer presents every selected resource as Unassigned when the guest page has named Areas.
+- Refresh updates the Area order list. If assignments remain unavailable, the editor explains why Areas cannot be reordered instead of showing a misleading Unassigned row.
+
 ## 0.1.174
 
 **Choose the order of grouped Areas**
