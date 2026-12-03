@@ -1,5 +1,26 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+PR #117 Go build-stage digest review — 2026-12-02 UTC
+
+The only application recipe change replaces the pinned golang:1.27.4-bookworm
+digest in the guest-endpoint and lego build stages of Dockerfile.ha-app. Both
+stages compile with CGO_ENABLED=0; the final image copies their binaries, not
+the Go builder's packages or filesystem. The final Chainguard runtime base,
+qURL binary source, application dependencies, and confinement controls are
+unchanged by this bump.
+
+PR #117 Security run 46448643742 built both native App images, passed the
+installed Python behavior and image secret/configuration checks, and retained
+complete unfiltered vulnerability and applicability evidence before the
+expected Dockerfile control-hash rejection. The retained runtime.json and
+native.json hashes match the then-reviewed policy exactly on both amd64 and
+arm64. Read-only release validation run 46448643792 also built and scanned
+both final images and stopped at the same control gate. Adopt only the new
+exact Dockerfile hash; retain the current main runtime/native/advisory pins,
+bounded dispositions, review dates, and February 26, 2027 UTC expiry.
+The post-main-merge CI must reproduce all pinned image evidence and pass the
+complete policy and packaged application checks before merge.
+
 Publisher record refresh — 2026-12-02 UTC
 
 PR #123, PR #130, and PR #132 package runs collected the same complete
