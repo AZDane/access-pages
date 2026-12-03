@@ -121,6 +121,13 @@ REMOTE_COMMAND_PROFILES = {
         "command_volume_up": "VolumeUp", "command_volume_down": "VolumeDown",
         "command_mute": "Mute",
     },
+    "apple_tv": {
+        "command_up": "up", "command_down": "down",
+        "command_left": "left", "command_right": "right",
+        "command_select": "select", "command_back": "menu",
+        "command_home": "home", "command_play_pause": "play_pause",
+        "command_volume_up": "volume_up", "command_volume_down": "volume_down",
+    },
 }
 REMOTE_COMMANDS = REMOTE_COMMAND_PROFILES["android_tv"]
 

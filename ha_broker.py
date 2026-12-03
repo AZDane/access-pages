@@ -305,6 +305,8 @@ def _service_data(resource, action, supplied):
         profile = REMOTE_COMMAND_PROFILES.get(resource.get("remote_profile", "android_tv"))
         if profile is None:
             raise BrokerPolicyError("Unsupported remote command profile")
+        if service not in profile:
+            raise BrokerPolicyError("Unsupported command for remote profile")
         result["command"] = profile[service]
 
     if set(supplied) - allowed_keys:

@@ -1221,7 +1221,11 @@ function renderCatalog() {
       const actionList = document.createElement("div");
       actionList.className = "action-list";
 
-      const availableServices = new Set(entity.actions.map((action) => action.service));
+      const availableServices = new Set(entity.actions
+        .filter((action) => !(entity.domain === "remote"
+          && remoteProfiles.get(entity.entity_id) === "apple_tv"
+          && action.service === "command_mute"))
+        .map((action) => action.service));
       const unsupported = [...(selections.get(entity.entity_id) || [])]
         .filter((service) => service !== "view" && !availableServices.has(service));
       if (!entityMap.has(entity.entity_id) || unsupported.length) {
@@ -1247,7 +1251,7 @@ function renderCatalog() {
         });
         card.appendChild(remove);
       }
-      const actions = [...entity.actions, ...unsupported.map((service) => ({
+      const actions = [...entity.actions.filter((action) => availableServices.has(action.service)), ...unsupported.map((service) => ({
         service, name: `${service} (unsupported)`,
       }))];
       if (selections.get(entity.entity_id)?.has("view") && !availableServices.has("view")) {
@@ -1348,6 +1352,7 @@ function renderCatalog() {
         for (const [value, label] of [
           ["android_tv", "Android TV Remote"],
           ["sony_bravia", "Sony Bravia TV"],
+          ["apple_tv", "Apple TV"],
         ]) {
           const option = document.createElement("option");
           option.value = value;
@@ -1357,6 +1362,10 @@ function renderCatalog() {
         profileSelect.value = remoteProfiles.get(entity.entity_id) || "";
         profileSelect.addEventListener("change", () => {
           remoteProfiles.set(entity.entity_id, profileSelect.value);
+          if (profileSelect.value === "apple_tv") {
+            selections.get(entity.entity_id)?.delete("command_mute");
+          }
+          renderCatalog();
         });
         profileEditor.append(profileLabel, profileSelect);
         card.appendChild(profileEditor);
@@ -2852,7 +2861,11 @@ function buildPagePayload() {
     if (!entity) {
       throw new Error(`Saved entity ${entityId} is unavailable or excluded. Restore it or remove it before saving.`);
     }
-    const availableServices = new Set(entity.actions.map((action) => action.service));
+    const availableServices = new Set(entity.actions
+      .filter((action) => !(entity.domain === "remote"
+        && remoteProfiles.get(entityId) === "apple_tv"
+        && action.service === "command_mute"))
+      .map((action) => action.service));
     const unsupported = [...services].filter((service) => service !== "view" && !availableServices.has(service));
     if (unsupported.length) {
       throw new Error(`Remove unsupported controls for ${entityId}: ${unsupported.join(", ")}.`);

@@ -616,6 +616,10 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
                 raise PageConfigError(
                     f"Invalid service for {entity_id}: {service!r}"
                 )
+            if domain == "remote" and service not in {"view", *REMOTE_COMMAND_PROFILES[remote_profile]}:
+                raise PageConfigError(
+                    f"Unsupported remote control for {entity_id}: {service}"
+                )
 
             actions.append(
                 {

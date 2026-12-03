@@ -38,12 +38,13 @@ with untested future releases or every third-party integration.
   dispatch. The guest receives that list and mute state only when the matching
   action is granted. Existing pages gain no new media permissions.
 - TV remote controls are separate `remote` entity grants. The owner chooses
-  Android TV Remote or Sony Bravia TV for each entity, then approves navigation,
+  Android TV Remote, Sony Bravia TV, or Apple TV for each entity, then approves navigation,
   playback, and volume keys individually. Discovery requires Home Assistant's
   targeted `remote.send_command` service; each guest action sends one fixed key
   for the saved integration with no guest supplied command, text, activity, or
   long press. A saved grant works only while that same remote entity remains
-  available. Individual commands may vary by TV model.
+  available. Individual commands may vary by TV model. The Apple TV profile
+  excludes mute because that integration does not list a mute command.
 - Every action fetches current entity state before dispatch, including basic
   switch/light actions. Missing/unavailable entities and unsupported actions
   fail closed. Guest grant, expiry, policy, and request-deadline rechecks still

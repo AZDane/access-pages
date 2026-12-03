@@ -82,6 +82,12 @@ test('owner saves and reopens the Sony Bravia remote profile', async ({page}) =>
   await expect(app.locator('#status')).toHaveText('Page saved.');
   await app.locator('.page-card').filter({hasText: 'Sony guest'}).getByRole('button', {name: 'Edit', exact: true}).click();
   await expect(app.getByLabel('Remote integration')).toHaveValue('sony_bravia');
+  await app.getByLabel('Remote integration').selectOption('apple_tv');
+  await expect(app.getByRole('checkbox', {name: /command_mute/})).toHaveCount(0);
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('.page-card').filter({hasText: 'Sony guest'}).getByRole('button', {name: 'Edit', exact: true}).click();
+  await expect(app.getByLabel('Remote integration')).toHaveValue('apple_tv');
 });
 
 test('compact cards work with Areas on desktop and reduce mobile scrolling', async ({page, request}) => {
