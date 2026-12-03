@@ -544,6 +544,10 @@ footer a:hover {
 }
 
 .media-player-resource-card .action-grid {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface-low, rgba(5, 17, 34, .34));
   margin-bottom: 12px;
 }
 
@@ -960,6 +964,11 @@ footer a:hover {
     overflow-wrap: anywhere;
   }
 
+  .media-player-resource-card .action-grid {
+    padding: 12px;
+    border-radius: 14px;
+  }
+
   .resources.compact-cards,
   .resources.compact-cards .resource-area-grid {
     gap: 8px;
@@ -988,6 +997,10 @@ footer a:hover {
 
   .resources.compact-cards .action-grid {
     gap: 6px;
+  }
+
+  .resources.compact-cards .media-player-resource-card .action-grid {
+    padding: 8px;
   }
 
   .resources.compact-cards .action-grid button {

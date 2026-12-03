@@ -290,6 +290,18 @@ test('guest media card offers contextual controls and an approved source list', 
   });
   await page.goto(invitation);
   const card = page.locator('.resource-card');
+  const panelAlignment = await card.evaluate(element => {
+    const actions = element.querySelector('.action-grid');
+    const sound = element.querySelector('.parameter-group');
+    return {
+      widths: [actions.getBoundingClientRect().width, sound.getBoundingClientRect().width],
+      padding: [getComputedStyle(actions).paddingLeft, getComputedStyle(sound).paddingLeft],
+      border: getComputedStyle(actions).borderTopWidth,
+    };
+  });
+  expect(Math.abs(panelAlignment.widths[0] - panelAlignment.widths[1])).toBeLessThan(1);
+  expect(panelAlignment.padding[0]).toBe(panelAlignment.padding[1]);
+  expect(panelAlignment.border).toBe('1px');
   await expect(card.getByRole('button', {name: 'media pause'})).toBeVisible();
   await expect(card.getByRole('button', {name: 'media play'})).toHaveCount(0);
   await expect(card.getByRole('button', {name: 'Mute', exact: true})).toBeVisible();
