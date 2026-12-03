@@ -29,6 +29,31 @@ from verification import VerificationStore
 
 
 class HomeAssistantBrokerPolicyTests(unittest.TestCase):
+    def test_remote_keys_are_fixed_and_each_requires_a_saved_grant(self):
+        resource = {"id": "tv", "entity_id": "remote.tv", "domain": "remote",
+                    "actions": [{"id": "command_up", "service": "command_up", "name": "Up"}]}
+        state = {"entity_id": "remote.tv", "state": "on", "attributes": {}}
+        with patch("ha_broker.HA_CLIENT") as client, patch("ha_broker._page", return_value={
+            "resources": [resource],
+        }):
+            client.get_states.return_value = [state]
+            self.assertEqual(ha_broker._service_data(resource, resource["actions"][0], {}),
+                             {"command": "DPAD_UP"})
+            for payload in ({"command": "HOME"}, {"hold_secs": 2},
+                            {"entity_id": "remote.other"}):
+                with self.subTest(payload=payload), self.assertRaises(ha_broker.BrokerPolicyError):
+                    ha_broker.execute_page_action("page", "tv", "command_up", payload)
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker.execute_page_action("page", "tv", "command_home", {})
+            client.call_service.assert_not_called()
+            ha_broker.execute_page_action("page", "tv", "command_up", {})
+            client.call_service.assert_called_once_with(
+                "remote", "send_command", "remote.tv", {"command": "DPAD_UP"},
+            )
+            state["state"] = "unavailable"
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker.execute_page_action("page", "tv", "command_up", {})
+
     def test_media_mute_requires_boolean_and_live_feature(self):
         resource = {"id": "tv", "entity_id": "media_player.tv", "domain": "media_player",
                     "actions": [{"id": "volume_mute", "service": "volume_mute"}]}

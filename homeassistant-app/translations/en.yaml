@@ -21,7 +21,7 @@ configuration:
     name: Included domains
     description: >-
       Comma-separated Home Assistant domains enabled in the entity picker.
-      Defaults to light,switch,fan,media_player,climate,vacuum,sensor.
+      Defaults to light,switch,fan,media_player,remote,climate,vacuum,sensor.
       Leave empty to allow all domains, subject to other filters and exclusions.
       Domains are not safety classifications.
   include_areas:

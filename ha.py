@@ -80,6 +80,19 @@ CURATED_ACTIONS = {
         "volume_set": "Set volume",
         "volume_mute": "Mute or unmute",
     },
+    "remote": {
+        "command_up": "Up",
+        "command_down": "Down",
+        "command_left": "Left",
+        "command_right": "Right",
+        "command_select": "Select",
+        "command_back": "Back",
+        "command_home": "Home",
+        "command_play_pause": "Play / pause",
+        "command_volume_up": "Volume up",
+        "command_volume_down": "Volume down",
+        "command_mute": "Mute",
+    },
     "script": {
         "turn_on": "Run",
     },
@@ -87,6 +100,26 @@ CURATED_ACTIONS = {
         "turn_on": "Activate",
     },
 }
+
+# Each saved grant maps to one fixed short key press. Guest input never supplies
+# a command string, a long-press prefix, text, or an activity to launch.
+REMOTE_COMMANDS = {
+    "command_up": "DPAD_UP",
+    "command_down": "DPAD_DOWN",
+    "command_left": "DPAD_LEFT",
+    "command_right": "DPAD_RIGHT",
+    "command_select": "DPAD_CENTER",
+    "command_back": "BACK",
+    "command_home": "HOME",
+    "command_play_pause": "MEDIA_PLAY_PAUSE",
+    "command_volume_up": "VOLUME_UP",
+    "command_volume_down": "VOLUME_DOWN",
+    "command_mute": "VOLUME_MUTE",
+}
+
+
+def home_assistant_service(domain, service):
+    return "send_command" if domain == "remote" and service in REMOTE_COMMANDS else service
 
 HIDDEN_STATES = {"unavailable", "unknown"}
 # Public HA EntityFeature flags, stable across the supported HA versions.
@@ -861,7 +894,9 @@ class HomeAssistantClient:
                     )
                     continue
 
-                service_definition = available_services.get(service_name)
+                service_definition = available_services.get(
+                    home_assistant_service(domain, service_name)
+                )
 
                 if not isinstance(service_definition, dict):
                     continue
@@ -877,8 +912,11 @@ class HomeAssistantClient:
                     {
                         "service": service_name,
                         "name": display_name,
-                        "description": service_definition.get("description", ""),
-                        "fields": service_definition.get("fields", {}),
+                        "description": (
+                            "Send this one key to an Android TV Remote entity"
+                            if domain == "remote" else service_definition.get("description", "")
+                        ),
+                        "fields": {} if domain == "remote" else service_definition.get("fields", {}),
                     }
                 )
 

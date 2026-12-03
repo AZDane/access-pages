@@ -164,7 +164,7 @@ guest use. Owners must review what each entity actually controls, the
 actions they expose, and whether the available protections are appropriate.
 
 The App defaults to
-`include_domains: "light,switch,fan,media_player,climate,vacuum,sensor"`.
+`include_domains: "light,switch,fan,media_player,remote,climate,vacuum,sensor"`.
 Edit this setting to choose domains, or leave it empty to allow all domains,
 subject to other configured filters and exclusions. Entity categories are
 configuration aids, not safety classifications; even a `light` entity is

@@ -56,6 +56,7 @@ const themeIconPaths = Object.freeze({
   fan: "M12 12c-1-3-4-5-2-8 2-3 6 0 5 3m-3 5c3-1 5-4 8-2 3 2 0 6-3 5m-5-3c1 3 4 5 2 8-2 3-6 0-5-3m3-5c-3 1-5 4-8 2-3-2 0-6 3-5m5 2a1 1 0 1 0 0 2a1 1 0 0 0 0-2",
   cover: "M4 20V5h16v15M4 9h16M4 13h16M4 17h16",
   media_player: "M5 4h14v16H5V4Zm5 4 6 4-6 4V8Z",
+  remote: "M8 2h8a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Zm4 4v5m-3-2h6m-3 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z",
   camera: "M4 7h4l2-2h4l2 2h4v12H4V7Zm8 3a3 3 0 1 0 0 6a3 3 0 0 0 0-6Z",
 });
 
@@ -408,9 +409,12 @@ function statusDetails(resource) {
   }
 
   if (resource.domain === "media_player") {
-    primary = attributes.media_title || humanize(state);
+    const useful = (value) => typeof value === "string" && value.trim()
+      && !["unknown", "unavailable"].includes(value.trim().toLowerCase());
+    primary = useful(attributes.media_title) ? attributes.media_title : humanize(state);
     secondary = [attributes.media_artist, attributes.source]
-      .filter(Boolean)
+      .filter(useful)
+      .filter((value) => value !== primary)
       .join(" · ");
   }
 
@@ -1017,6 +1021,37 @@ function approvedAction(resource, service) {
   );
 }
 
+function renderRemoteControls(page, resource, card) {
+  const keys = [
+    ["command_up", "↑", "Up"],
+    ["command_left", "←", "Left"],
+    ["command_select", "OK", "Select"],
+    ["command_right", "→", "Right"],
+    ["command_down", "↓", "Down"],
+  ];
+  const pad = document.createElement("div");
+  pad.className = "remote-pad";
+  keys.forEach(([service, text, label]) => {
+    const action = approvedAction(resource, service);
+    if (!action) return;
+    const button = createActionButton(page.id, resource, action, {});
+    button.className = `remote-key ${service}`;
+    button.textContent = text;
+    button.setAttribute("aria-label", `${resource.name}: ${label}`);
+    pad.appendChild(button);
+  });
+  if (pad.childElementCount) card.appendChild(pad);
+
+  const extras = document.createElement("div");
+  extras.className = "remote-extras";
+  ["command_back", "command_home", "command_play_pause",
+    "command_volume_down", "command_volume_up", "command_mute"].forEach((service) => {
+    const action = approvedAction(resource, service);
+    if (action) extras.appendChild(createActionButton(page.id, resource, action, {}));
+  });
+  if (extras.childElementCount) card.appendChild(extras);
+}
+
 function renderClimateControls(page, resource, card) {
   const climate = resource.capabilities?.climate || {};
   const temperatureAction = approvedAction(resource, "set_temperature");
@@ -1225,6 +1260,7 @@ function render(page) {
     const card = document.createElement("article");
     card.className = "resource-card";
     if (resource.domain === "media_player") card.classList.add("media-player-resource-card");
+    if (resource.domain === "remote") card.classList.add("remote-resource-card");
     if (homeAssistantAppearance) card.dataset.domain = resource.domain;
     if (resource.domain === "camera" || resource.domain === "climate") {
       card.classList.add("complex-resource-card");
@@ -1280,8 +1316,17 @@ function render(page) {
       return;
     }
 
+    if (resource.domain === "remote" && hasCallableAction) {
+      renderRemoteControls(page, resource, card);
+      container.appendChild(card);
+      return;
+    }
+
     const actionGrid = document.createElement("div");
     actionGrid.className = "action-grid";
+    const mediaPowerGrid = document.createElement("div");
+    mediaPowerGrid.className = "action-grid media-power";
+    if (resource.domain === "media_player") actionGrid.classList.add("media-transport");
     const hasParameterControls = renderParameterControls(page, resource, card);
     if (hasParameterControls) {
       card.classList.add("parameter-resource-card");
@@ -1296,7 +1341,10 @@ function render(page) {
     const smartActions = visibleActions(resource);
 
     smartActions.forEach(({action, behavior}) => {
-      actionGrid.appendChild(
+      const target = resource.domain === "media_player"
+        && ["turn_on", "turn_off"].includes(normalizedActionId(action))
+        ? mediaPowerGrid : actionGrid;
+      target.appendChild(
         createActionButton(
           page.id,
           resource,
@@ -1323,6 +1371,7 @@ function render(page) {
         card.insertBefore(actionGrid, card.querySelector(".parameter-controls"));
       }
     }
+    if (mediaPowerGrid.childElementCount) card.appendChild(mediaPowerGrid);
     container.appendChild(card);
   });
   const scrollY = window.scrollY;
