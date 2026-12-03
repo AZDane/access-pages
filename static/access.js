@@ -1168,7 +1168,6 @@ function render(page) {
     page.description ||
     "Only the controls approved for this link are available.";
 
-  resources.replaceChildren();
   resources.classList.toggle("compact-cards", page.compact_cards === true);
   const activeCameraIds = new Set(
     page.resources
@@ -1189,17 +1188,18 @@ function render(page) {
     empty.className = "empty";
     empty.textContent =
       "No controls have been assigned to this access page.";
-    resources.appendChild(empty);
+    resources.replaceChildren(empty);
     return;
   }
 
+  const cards = document.createDocumentFragment();
   const grouped = page.group_by_area === true && page.resources.every(
     (resource) => typeof resource.area_id === "string" &&
       typeof resource.area_name === "string",
   );
   const areaGroups = new Map();
   const cardContainer = (resource) => {
-    if (!grouped) return resources;
+    if (!grouped) return cards;
     const key = resource.area_id || "";
     let group = areaGroups.get(key);
     if (!group) {
@@ -1210,7 +1210,7 @@ function render(page) {
       const grid = document.createElement("div");
       grid.className = "resource-area-grid";
       group.append(heading, grid);
-      resources.appendChild(group);
+      cards.appendChild(group);
       areaGroups.set(key, grid);
       return grid;
     }
@@ -1285,6 +1285,7 @@ function render(page) {
     const hasParameterControls = renderParameterControls(page, resource, card);
     if (hasParameterControls) {
       card.classList.add("parameter-resource-card");
+      if (resource.domain !== "light") card.classList.add("compact-mobile-wide-resource");
     }
 
     if (!hasCallableAction) {
@@ -1324,6 +1325,9 @@ function render(page) {
     }
     container.appendChild(card);
   });
+  const scrollY = window.scrollY;
+  resources.replaceChildren(cards);
+  window.scrollTo(0, scrollY);
 }
 
 function explainProximity() {
