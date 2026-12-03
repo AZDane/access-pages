@@ -411,7 +411,7 @@ def _policy_options(options: dict) -> dict:
         "HA_ENTITY_INCLUDE_DOMAINS": str(
             options.get(
                 "include_domains",
-                "light,switch,fan,media_player,climate,vacuum,sensor",
+                "light,switch,fan,media_player,remote,climate,vacuum,sensor",
             )
         ),
         "HA_ENTITY_INCLUDE_AREAS": str(options.get("include_areas", "")),

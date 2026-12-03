@@ -28,7 +28,7 @@ hassio_role: default
 options:
   theme: midnight
   connector_id: ""
-  include_domains: "light,switch,fan,media_player,climate,vacuum,sensor"
+  include_domains: "light,switch,fan,media_player,remote,climate,vacuum,sensor"
   include_areas: ""
   exclude_domains: "alarm_control_panel"
   exclude_entities: ""

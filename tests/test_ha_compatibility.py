@@ -17,6 +17,45 @@ def cover(flags=112, state="open"):
 
 
 class CompatibilityTests(unittest.TestCase):
+    def test_remote_discovery_uses_send_command_and_saved_keys(self):
+        client = HomeAssistantClient("http://ha.invalid", "test")
+        state = {"entity_id": "remote.tv", "state": "on", "attributes": {}}
+        services = [{"domain": "remote", "services": {
+            "send_command": {"target": {}, "fields": {"command": {}}},
+        }}]
+        with (
+            patch.object(client, "get_states", return_value=[state]),
+            patch.object(client, "get_services", return_value=services),
+            patch.object(client, "get_entity_areas", return_value={}),
+            patch.object(client, "get_entity_names", return_value={}),
+        ):
+            entity = client.discover_entities(force=True)["entities"][0]
+        self.assertEqual(entity["domain"], "remote")
+        self.assertIn("command_select", {item["service"] for item in entity["actions"]})
+        self.assertNotIn("send_command", {item["service"] for item in entity["actions"]})
+        self.assertTrue(all(item["fields"] == {} for item in entity["actions"]))
+
+        resource = {"id": "tv", "entity_id": "remote.tv", "domain": "remote",
+                    "name": "TV", "actions": [
+                        {"id": "command_up", "service": "command_up", "name": "Up"}]}
+        self.assertEqual([item["id"] for item in public_resource_state(resource, state)["actions"]],
+                         ["command_up"])
+        self.assertFalse(action_supported("remote", "send_command", state))
+        state["state"] = "unavailable"
+        self.assertEqual(public_resource_state(resource, state)["actions"], [])
+        state["state"] = "on"
+        services[0]["services"] = {}
+        with (
+            patch.object(client, "get_states", return_value=[state]),
+            patch.object(client, "get_services", return_value=services),
+            patch.object(client, "get_entity_areas", return_value={}),
+            patch.object(client, "get_entity_names", return_value={}),
+        ):
+            self.assertEqual(client.discover_entities(force=True)["entities"][0]["actions"], [
+                {"service": "view", "name": "Display",
+                 "description": "Show this entity as read-only", "fields": {}},
+            ])
+
     def test_media_controls_require_saved_actions_and_live_feature_bits(self):
         state = {"entity_id": "media_player.tv", "state": "off",
                  "attributes": {"supported_features": 128 | 256 | 8,

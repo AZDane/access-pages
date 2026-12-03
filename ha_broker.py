@@ -26,6 +26,8 @@ from ha import (
     CAMERA_IMAGE_TYPES,
     CAMERA_IMAGE_MAX_BYTES,
     CURATED_ACTIONS,
+    REMOTE_COMMANDS,
+    home_assistant_service,
     HomeAssistantClient,
     HomeAssistantError,
     normalize_capabilities,
@@ -298,6 +300,8 @@ def _service_data(resource, action, supplied):
         if type(value) is not str or value not in sources:
             raise BrokerPolicyError("Unsupported media source")
         result["source"] = value
+    elif domain == "remote" and service in REMOTE_COMMANDS:
+        result["command"] = REMOTE_COMMANDS[service]
 
     if set(supplied) - allowed_keys:
         raise BrokerPolicyError("Unknown action parameters")
@@ -312,7 +316,7 @@ def execute_page_action(page_id, resource_id, action_id, parameters, grant_deadl
         validate_dispatch_deadline(grant_deadline)
     HA_CLIENT.call_service(
         resource["domain"],
-        action["service"],
+        home_assistant_service(resource["domain"], action["service"]),
         resource["entity_id"],
         service_data,
         **({"grant_deadline": grant_deadline} if grant_deadline is not None else {}),
@@ -1231,7 +1235,9 @@ def _guest_action(page_id, grant_id, session, resource_id, action_id,
             deadline = datetime.fromtimestamp(status["expires_at"], timezone.utc).isoformat()
             lifetime.action_remaining(20)
             HA_CLIENT.call_service(
-                resource["domain"], action["service"], resource["entity_id"],
+                resource["domain"],
+                home_assistant_service(resource["domain"], action["service"]),
+                resource["entity_id"],
                 service_data, grant_deadline=deadline,
             )
     except HomeAssistantError:

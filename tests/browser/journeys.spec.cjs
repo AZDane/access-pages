@@ -320,6 +320,38 @@ test('guest media card offers contextual controls and an approved source list', 
   expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
 
+test('guest TV remote renders only approved keys and sends no command payload', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  const calls = [];
+  const remote = {
+    id: 'tv-remote', name: 'TV remote', domain: 'remote', state: 'on',
+    state_attributes: {}, capabilities: {},
+    actions: ['command_up', 'command_select', 'command_back']
+      .map(id => ({id, name: id.replace('command_', '')})),
+  };
+  await page.route('**/api/access/page-a', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({response, json: {...data, resources: [remote]}});
+  });
+  await page.route('**/api/access/page-a/tv-remote/*', async route => {
+    calls.push({
+      action: new URL(route.request().url()).pathname.split('/').pop(),
+      payload: route.request().postDataJSON(),
+    });
+    await route.fulfill({json: {success: true}});
+  });
+  await page.goto(invitation);
+  const card = page.locator('.remote-resource-card');
+  await expect(card.getByRole('button', {name: 'TV remote: Up'})).toBeVisible();
+  await expect(card.getByRole('button', {name: 'TV remote: Select'})).toBeVisible();
+  await expect(card.getByRole('button', {name: 'back'})).toBeVisible();
+  await expect(card.getByRole('button', {name: 'TV remote: Right'})).toHaveCount(0);
+  await expect(card.getByRole('button', {name: 'home'})).toHaveCount(0);
+  await card.getByRole('button', {name: 'TV remote: Up'}).click();
+  await expect.poll(() => calls.at(-1)).toEqual({action: 'command_up', payload: {}});
+});
+
 test('compact media neighbors keep their own height and Play preserves scroll position', async ({page}) => {
   await page.setViewportSize({width: 1280, height: 900});
   const area = {area_id: 'tv', area_name: 'TV Room'};

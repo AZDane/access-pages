@@ -170,7 +170,7 @@ guest use. Owners must review what each entity actually controls, the
 actions they expose, and whether the available protections are appropriate.
 
 The App defaults to
-`include_domains: "light,switch,fan,media_player,climate,vacuum,sensor"`.
+`include_domains: "light,switch,fan,media_player,remote,climate,vacuum,sensor"`.
 Edit this setting to choose domains, or leave it empty to allow all domains,
 subject to other configured filters and exclusions. Entity categories are
 configuration aids, not safety classifications; even a `light` entity is
@@ -203,6 +203,12 @@ entities, approve the actions the guest may perform.
 
 The guest page does not provide the regular Home Assistant dashboard,
 configuration, history, or unrelated entities.
+
+For an Android TV remote, add its `remote` entity and select each key guests
+may use. The guest card shows only those approved keys. An installation that
+already has a saved `include_domains` filter must add `remote` to that App
+option before the entity appears in the picker. The remote integration and TV
+decide whether each key has an effect.
 
 Creating or saving a page does not itself create guest access. Access is
 created when a guest invitation is issued.
@@ -433,7 +439,7 @@ LayerV connection.
 ### `include_domains`
 
 Comma-separated Home Assistant domains enabled for selection in guest
-pages. Defaults to `light,switch,fan,media_player,climate,vacuum,sensor`
+pages. Defaults to `light,switch,fan,media_player,remote,climate,vacuum,sensor`
 when the setting is missing. Leave the setting empty to allow all domains,
 subject to other configured filters and exclusions. To choose specific
 categories, list them, for example `light,sensor,camera`. Save the App

@@ -37,6 +37,12 @@ with untested future releases or every third-party integration.
   current player's reported source list and rechecked immediately before
   dispatch. The guest receives that list and mute state only when the matching
   action is granted. Existing pages gain no new media permissions.
+- Android TV Remote controls are separate `remote` entity grants. The owner
+  chooses each navigation, playback, or volume key individually. Discovery
+  requires Home Assistant's targeted `remote.send_command` service; each guest
+  action sends one fixed key with no guest supplied command, text, activity, or
+  long press. A saved grant works only while that same remote entity remains
+  available. Other remote integrations may not recognize these Android TV keys.
 - Every action fetches current entity state before dispatch, including basic
   switch/light actions. Missing/unavailable entities and unsupported actions
   fail closed. Guest grant, expiry, policy, and request-deadline rechecks still
