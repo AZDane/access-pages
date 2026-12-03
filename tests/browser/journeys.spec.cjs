@@ -94,8 +94,8 @@ test('compact cards work with Areas on desktop and reduce mobile scrolling', asy
   await app.locator('#resources').evaluate((element) => element.classList.remove('compact-cards'));
   const defaultMobileFirst = await cards.nth(0).boundingBox();
   const defaultMobileSecond = await cards.nth(1).boundingBox();
-  expect(defaultMobileFirst.height - mobileFirst.height).toBeGreaterThanOrEqual(10);
-  expect(defaultMobileSecond.height - mobileSecond.height).toBeGreaterThanOrEqual(10);
+  expect(defaultMobileFirst.height - mobileFirst.height).toBeGreaterThanOrEqual(24);
+  expect(defaultMobileSecond.height - mobileSecond.height).toBeGreaterThanOrEqual(24);
   await app.locator('#resources').evaluate((element) => element.classList.add('compact-cards'));
   const button = await app.getByRole('button', {name: 'Turn on'}).first().boundingBox();
   expect(button.height).toBeGreaterThanOrEqual(44);

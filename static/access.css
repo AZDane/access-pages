@@ -667,20 +667,7 @@ footer a:hover {
   font-weight: 750;
 }
 
-/* Compact mobile layout */
 @media (max-width: 520px) {
-  .resources.compact-cards .resource-card:not(.complex-resource-card) {
-    padding: 12px 14px;
-  }
-
-  .resources.compact-cards .resource-card:not(.complex-resource-card) .resource-header {
-    margin-bottom: 8px;
-  }
-
-  .resources.compact-cards .compact-read-only-resource {
-    min-height: 72px;
-  }
-
   body {
     padding:
       max(12px, env(safe-area-inset-top))
@@ -953,6 +940,67 @@ footer a:hover {
     min-height: 56px;
     padding: 10px 8px;
     line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .resources.compact-cards,
+  .resources.compact-cards .resource-area-grid {
+    gap: 8px;
+  }
+
+  .resources.compact-cards .resource-area > h2 {
+    margin: 4px 0 8px;
+  }
+
+  .resources.compact-cards .resource-card:not(.complex-resource-card) {
+    padding: 10px 12px;
+  }
+
+  .resources.compact-cards .compact-read-only-resource {
+    min-height: 64px;
+  }
+
+  .resources.compact-cards .resource-card h2 {
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+
+  .resources.compact-cards .resource-card:not(.compact-read-only-resource) .resource-header {
+    margin-bottom: 6px;
+  }
+
+  .resources.compact-cards .action-grid {
+    gap: 6px;
+  }
+
+  .resources.compact-cards .action-grid button {
+    min-height: 44px;
+    padding: 6px;
+    border-radius: 12px;
+    font-size: .9rem;
+  }
+
+  .resources.compact-cards .parameter-controls {
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .resources.compact-cards .parameter-group {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .resources.compact-cards .choice-buttons {
+    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+    gap: 6px;
+  }
+
+  .resources.compact-cards .choice-buttons button,
+  .resources.compact-cards .parameter-actions button {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: .85rem;
+    line-height: 1.2;
     overflow-wrap: anywhere;
   }
 

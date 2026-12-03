@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.171
+
+**Compact guest cards on phones**
+
+- Make the optional compact layout visibly shorter on phones with tighter card spacing and 44-pixel action buttons. Short choice controls, such as fan speeds, fit more options per row when space allows.
+- Keep the regular layout and existing page settings unchanged. No migration or connection reset is required.
+
 ## 0.1.170
 
 **Guest page options and media controls**
