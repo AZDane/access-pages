@@ -309,8 +309,15 @@
   :root[data-theme="home_assistant"] .brand-row > .access-pages-wordmark { height: 22px; }
   :root[data-theme="home_assistant"] body:has(#resources) header p:last-child { display: block; }
   :root[data-theme="home_assistant"] .entity-state strong { display: block; }
-  :root[data-theme="home_assistant"] .action-grid { grid-template-columns: 1fr; }
-  :root[data-theme="home_assistant"] .resources.compact-cards .action-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  :root[data-theme="home_assistant"] .resource-card { min-height: 88px; }
+  :root[data-theme="home_assistant"] .resources.compact-cards .resource-card:not(.complex-resource-card) {
+    min-height: 0;
+    padding: 10px 12px;
+  }
+  :root[data-theme="home_assistant"] .resources.compact-cards .compact-read-only-resource {
+    min-height: 64px;
+  }
+  :root[data-theme="home_assistant"] .resources.compact-cards .resource-card:not(.compact-read-only-resource) .resource-header {
+    margin-bottom: 6px;
   }
 }
