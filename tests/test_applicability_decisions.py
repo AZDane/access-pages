@@ -8,7 +8,8 @@ import tempfile
 import unittest
 
 from security.applicability_decisions import (
-    QURL_ADVISORIES, REVIEWED_CVES, digest, verify, verify_glibc_consumers, verify_qurl,
+    QURL_ADVISORIES, REVIEWED_CVES, digest, verify, verify_expat_consumers,
+    verify_glibc_consumers, verify_qurl,
 )
 from security.advisory_scope import advisory_fingerprint, finding_fingerprint
 
@@ -30,15 +31,21 @@ class ApplicabilityDecisionTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'reviewed control')
             self.policy['controls_sha256'][name] = digest(path.read_bytes())
+        files = {f'/app/{index}.py': 'b' * 64 for index in range(20)}
         runtime = {'schema': 1, 'architecture': 'amd64',
-                   'application': {'files': {'/app/a.py': 'b' * 64}},
+                   'application': {'files': files, 'imports': {name: [] for name in files},
+                                   'calls': {name: [] for name in files}},
                    'qurl': {'sha256': 'c' * 64, 'function_count': 2000},
                    'commands': dict.fromkeys(('sqlite3', 'xmlwf', 'sh', 'bash', 'openssl')),
                    'library_and_config_sha256': {'ssl.py': 'd' * 64},
                    'python_tls': {'default_ciphers': ['TLS_AES_256_GCM_SHA384']}}
         self.write('runtime.json', runtime)
-        self.write('native.json', [{'path': '/reviewed/fixture', 'sha256': 'e' * 64,
-                                    'undefined': [], 'needed': []}])
+        self.write('native.json', [
+            {'path': '/usr/lib/libexpat.so.1.14.0', 'sha256': 'e' * 64,
+             'undefined': [], 'needed': []},
+            {'path': '/usr/lib/python3.15/lib-dynload/pyexpat.cpython-315-x86_64-linux-gnu.so',
+             'sha256': 'f' * 64, 'undefined': [], 'needed': ['libexpat.so.1']},
+        ])
         inputs = {name: digest((self.evidence / name).read_bytes())
                   for name in ('runtime.json', 'native.json')}
         collectors = {}
@@ -149,6 +156,18 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         self.save()
         with self.assertRaises(ValueError):
             self.check()
+
+    def test_expat_review_rejects_new_xml_import_or_native_consumer(self):
+        runtime = json.loads((self.evidence / 'runtime.json').read_text())
+        native = json.loads((self.evidence / 'native.json').read_text())
+        verify_expat_consumers(runtime, native)
+        runtime['application']['imports']['/app/0.py'] = ['xml.etree.ElementTree']
+        with self.assertRaises(ValueError):
+            verify_expat_consumers(runtime, native)
+        runtime['application']['imports']['/app/0.py'] = []
+        native.append({'path': '/usr/local/bin/xml-consumer', 'needed': ['libexpat.so.1']})
+        with self.assertRaises(ValueError):
+            verify_expat_consumers(runtime, native)
 
     def test_glibc_aliases_internal_entrypoints_and_loaded_forms_require_review(self):
         for symbol in ('__isoc23_vswscanf', '__nldbl_vfwscanf', 'rpmatch', 'advance',
