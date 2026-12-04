@@ -350,7 +350,7 @@ test('guest TV remote renders only approved keys and sends no command payload', 
   const calls = [];
   const remote = {
     id: 'tv-remote', name: 'TV remote', domain: 'remote', state: 'on',
-    state_attributes: {}, capabilities: {},
+    state_attributes: {}, capabilities: {}, area_id: 'tv', area_name: 'TV Room',
     actions: [
       {id: 'command_up', name: 'Up'},
       {id: 'command_select', name: 'Select'},
@@ -360,10 +360,16 @@ test('guest TV remote renders only approved keys and sends no command payload', 
       {id: 'command_volume_up', name: 'Volume up'},
     ],
   };
+  const light = {
+    id: 'light', name: 'China Light', domain: 'light', state: 'off',
+    state_attributes: {}, area_id: 'tv', area_name: 'TV Room',
+    actions: [{id: 'turn_on', name: 'Turn on'}],
+  };
   await page.route('**/api/access/page-a', async route => {
     const response = await route.fetch();
     const data = await response.json();
-    await route.fulfill({response, json: {...data, resources: [remote]}});
+    await route.fulfill({response, json: {...data, compact_cards: true,
+      group_by_area: true, resources: [remote, light]}});
   });
   await page.route('**/api/access/page-a/tv-remote/*', async route => {
     calls.push({
@@ -374,6 +380,9 @@ test('guest TV remote renders only approved keys and sends no command payload', 
   });
   await page.goto(invitation);
   const card = page.locator('.remote-resource-card');
+  const remoteBox = await card.boundingBox();
+  const lightBox = await page.locator('.resource-card').filter({hasText: 'China Light'}).boundingBox();
+  expect(remoteBox.width).toBeGreaterThan(lightBox.width + 100);
   await expect(card.getByRole('button', {name: 'TV remote: Up'})).toBeVisible();
   await expect(card.getByRole('button', {name: 'TV remote: Select'})).toBeVisible();
   await expect(card.getByRole('button', {name: 'Back'})).toBeVisible();
