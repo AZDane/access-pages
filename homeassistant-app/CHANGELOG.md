@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.179
+
+**Clearer TV remote volume layout**
+
+- Keep Volume down and Volume up together on the guest remote card, with navigation and playback in their own rows. A single approved key fills its row.
+
 ## 0.1.178
 
 **Clearer TV remote setup and failures**
