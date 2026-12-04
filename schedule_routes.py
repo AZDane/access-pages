@@ -1,5 +1,6 @@
 """Authenticated schedule administration, separate from guest-facing routes."""
 
+from contextlib import nullcontext
 import time
 from zoneinfo import ZoneInfo, available_timezones
 
@@ -32,7 +33,7 @@ def handle(handler, path, runtime, payload=None):
             store.link_activity(runtime.ACTIVITY_STORE, page_id)
             guests = store.guests(page_id)
             for guest in guests:
-                delivery = store.delivery_timeline(page_id, guest["id"], None, (1e12, ""), limit=1)
+                delivery = store.delivery_timeline(page_id, guest["id"], None, (1e12, ""), limit=1, now=now)
                 guest["latest_delivery"] = delivery[0] if delivery else None
                 guest["impact"] = store.impact(page_id, guest_id=guest["id"], now=now)
                 guest["needs_attention"] = store.needs_attention(page_id, guest["id"])
@@ -54,7 +55,7 @@ def handle(handler, path, runtime, payload=None):
                 raise ValueError("Choose a guest")
             handler._send_json(200, store.timeline(runtime.ACTIVITY_STORE, page_id, guest_id,
                                                    occurrence_id=payload.get("occurrence_id"),
-                                                   kind=payload.get("kind", "all"), cursor=payload.get("cursor")))
+                                                   kind=payload.get("kind", "all"), cursor=payload.get("cursor"), now=now))
             return True
         with runtime.page_action_lock(page_id):
             # Sending/creation can hold this lock across network calls. Classify
@@ -64,6 +65,18 @@ def handle(handler, path, runtime, payload=None):
                 current = store.get(schedule_id)
                 if current["page"] != page_id or current["status"] == "deleted":
                     raise ValueError("Schedule not found")
+            if action == "replace_invitation":
+                if schedule_id or not runtime.SMTP_CONFIG_STORE.configured():
+                    raise ValueError("Configure email before replacing an invitation")
+                access = getattr(runtime, "GUEST_ACCESS", None)
+                with access.locked() if access is not None else nullcontext():
+                    mode = schedule_mode(runtime)
+                    occurrence = store.replace_invitation(page_id, payload.get("occurrence_id"), now, mode,
+                        {grant["id"] for grant in runtime.PAGE_STORE.load(page_id)["access_grants"]})
+                    Scheduler(runtime, store).deny(occurrence)
+                runtime.audit("scheduled_invitation_replacement_requested", page_id=page_id, occurrence_id=occurrence["id"])
+                handler._send_json(200, {"success": True, "id": occurrence["id"]})
+                return True
             if action == "revoke_guest":
                 guest_id = payload.get("guest_id")
                 if schedule_id or not isinstance(guest_id, str):

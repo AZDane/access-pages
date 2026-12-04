@@ -70,7 +70,9 @@ def sqlite_schema_evidence(root):
             schemas[filename] = db.execute(
                 "SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY type,name"
             ).fetchall()
-    if total != 187 or any(not schema for schema in schemas.values()):
+    # Three constant statements reserve and validate scheduled replacements.
+    # They add no tables, extensions, virtual tables, or dynamic SQL.
+    if total != 190 or any(not schema for schema in schemas.values()):
         raise ValueError("SQLite consumers/schema changed; reassessment required")
     return {"sql_calls": total, "schemas": schemas}
 
