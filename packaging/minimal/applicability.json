@@ -2,6 +2,10 @@
   "architectures": {
     "amd64": {
       "advisories": {
+        "CGA-3v97-vg7p-hpfw": {
+          "cve": "CVE-2026-137951",
+          "sha256": "5947e250fa524c3d5c95e70bf4a6f14077f26b7d14e4997ee4e886f58b11f462"
+        },
         "CGA-fg25-xqx2-4xhv": {
           "cve": "CVE-2026-19552",
           "sha256": "49c180d867cd835017859b2d5772bb7daf6ba6fb7f74a7a597e381c22379d289"
@@ -13,6 +17,10 @@
         "CGA-mj98-xvc8-76m8": {
           "cve": "CVE-2026-16052",
           "sha256": "1b6c252c8b67f5bda123d48f95f0ef5c5d45bccf59d4a3612da5d8b3e5bfc077"
+        },
+        "CGA-vhgq-gjxj-mxx9": {
+          "cve": "CVE-2026-137992",
+          "sha256": "f2b775ece814371e08a52f58adfab0a336cd677fc7c5315a1a260dd90cb3cc7b"
         }
       },
       "collector_sha256": {
@@ -30,6 +38,14 @@
         "CGA-74hh-3h7m-hwp2": {
           "cve": "CVE-2026-19552",
           "sha256": "f4910dea36fd6da8820be886a7c568c07aa58b557a65bb0f55aafc90d7a32536"
+        },
+        "CGA-952c-9x6v-3rxh": {
+          "cve": "CVE-2026-137951",
+          "sha256": "047485502b0ce5c75bec7ff0f3d3964f8c0ad0ced8271fe0875a54fd48fd41ee"
+        },
+        "CGA-9f63-r3hm-44rx": {
+          "cve": "CVE-2026-137992",
+          "sha256": "5b66be9b3cdeafdd84c7cd24b05c6e37e31f8a3b1df73c33dd33d21648bcdc8b"
         },
         "CGA-9m3c-7g25-798x": {
           "cve": "CVE-2026-16052",
@@ -68,6 +84,14 @@
       "disposition": "component_absent",
       "reason": "Affected SQLite .recover command-line shell is absent."
     },
+    "CVE-2026-137951": {
+      "disposition": "unreachable",
+      "reason": "Packaged application does not import or call an XML parser; pyexpat is the sole native libexpat consumer."
+    },
+    "CVE-2026-137992": {
+      "disposition": "unreachable",
+      "reason": "Packaged application does not import or call an XML parser; pyexpat is the sole native libexpat consumer."
+    },
     "CVE-2026-16052": {
       "disposition": "unreachable",
       "reason": "Inbound cookie parsing only; no Morsel output consumer."
@@ -91,6 +115,6 @@
     }
   },
   "review_before": "2027-02-26T00:00:00+00:00",
-  "reviewed_at": "2026-12-03T22:19:00+00:00",
+  "reviewed_at": "2026-12-04T02:08:00+00:00",
   "schema": 1
 }

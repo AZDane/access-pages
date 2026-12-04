@@ -18,7 +18,8 @@ except ImportError:
     from advisory_scope import advisory_fingerprint, finding_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
-REVIEWED_CVES = {'CVE-2026-119586', 'CVE-2026-16052', 'CVE-2026-19552'}
+REVIEWED_CVES = {'CVE-2026-119586', 'CVE-2026-16052', 'CVE-2026-19552',
+                 'CVE-2026-137951', 'CVE-2026-137992'}
 
 QURL_ADVISORIES = {'GO-2026-6860': 'CVE-2026-78661', 'GO-2026-6866': 'CVE-2026-97045',
                    'GO-2026-5932': 'GO-2026-5932'}
@@ -61,6 +62,32 @@ def verify_glibc_consumers(native):
         if iconv and (entry['path'] != '/usr/lib/libstdc++.so.6.0.36'
                       or iconv != {'iconv', 'iconv_open', 'iconv_close'}):
             raise ValueError('glibc iconv consumer requires reassessment')
+
+
+def verify_expat_consumers(runtime, native):
+    """Require the reviewed image to have no application path into libexpat."""
+    application = runtime['application']
+    files = set(application['files'])
+    if (len(files) < 20 or set(application['imports']) != files
+            or set(application['calls']) != files):
+        raise ValueError('Incomplete application XML consumer review')
+    for names in application['imports'].values():
+        if any(name == 'xml' or name.startswith('xml.') or name == 'pyexpat'
+               for name in names):
+            raise ValueError('Application imports an XML parser')
+    for names in application['calls'].values():
+        if any(name in {'__import__', 'eval', 'exec', 'import_module',
+                        'importlib.import_module', 'run_module', 'run_path',
+                        'runpy.run_module', 'runpy.run_path'}
+               or name.startswith(('xml.', 'pyexpat.')) for name in names):
+            raise ValueError('Application XML or dynamic import path requires reassessment')
+    expat_users = {entry['path'] for entry in native
+                   if 'libexpat.so.1' in entry['needed']}
+    if (len(expat_users) != 1 or not next(iter(expat_users)).startswith(
+            '/usr/lib/python3.15/lib-dynload/pyexpat.')):
+        raise ValueError('Unreviewed native libexpat consumer')
+    if not any(entry['path'].startswith('/usr/lib/libexpat.so.1.') for entry in native):
+        raise ValueError('Missing libexpat inventory')
 
 
 def verify_qurl(report, runtime, policy, advisories):
@@ -137,8 +164,11 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
         actual = digest((directory / name).read_bytes())
         if actual != observed['inputs_sha256'][name] or actual != expected['inputs_sha256'][name]:
             raise ValueError('Reviewed runtime, native binaries or application changed')
-    validate_runtime(json.loads((directory / 'runtime.json').read_text()), architecture)
-    verify_glibc_consumers(json.loads((directory / 'native.json').read_text()))
+    runtime = json.loads((directory / 'runtime.json').read_text())
+    native = json.loads((directory / 'native.json').read_text())
+    validate_runtime(runtime, architecture)
+    verify_glibc_consumers(native)
+    verify_expat_consumers(runtime, native)
     collectors = {'collect_applicability.py', 'runtime_applicability.py', 'verify_unreachable.py'}
     if set(observed['collector_sha256']) != collectors:
         raise ValueError('Incomplete collector provenance')
