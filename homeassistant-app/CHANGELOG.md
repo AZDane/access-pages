@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.179
+
+**Clearer TV remote volume layout**
+
+- Keep Volume down and Volume up together on the guest remote card, with navigation and playback in their own rows. A single approved key fills its row.
+
+## 0.1.178
+
+**Clearer TV remote setup and failures**
+
+- New remote cards require the page owner to choose the matching Home Assistant integration before saving; existing saved profiles remain selected.
+- If a remote command fails in owner preview, show whether Home Assistant rejected it and its HTTP status without exposing the upstream response. Guest errors remain generic.
+- Apple TV remotes can use their own command profile (`up`, `select`, `menu`, and the other approved keys), matching Home Assistant's Apple TV integration. Apple TV does not offer a mute key in this profile.
+
+## 0.1.177
+
+**TV remote command profiles**
+
+- Page owners can choose Android TV Remote or Sony Bravia TV for each approved remote entity. Guest buttons send the fixed command for that integration; guests still see only individually approved keys.
+- Existing pages keep Android TV Remote until their owner selects another profile and saves. Some commands depend on the TV model and integration.
+
 ## 0.1.176
 
 **Keep guest control failures readable**

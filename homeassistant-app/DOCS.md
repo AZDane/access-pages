@@ -204,11 +204,14 @@ entities, approve the actions the guest may perform.
 The guest page does not provide the regular Home Assistant dashboard,
 configuration, history, or unrelated entities.
 
-For an Android TV remote, add its `remote` entity and select each key guests
-may use. The guest card shows only those approved keys. An installation that
-already has a saved `include_domains` filter must add `remote` to that App
+For a TV remote, add its `remote` entity, choose **Android TV Remote**,
+**Sony Bravia TV**, or **Apple TV** under **Remote integration**, and select each key guests may
+use. The guest card shows only those approved keys. Existing pages use Android
+TV Remote until you choose a different integration and save. An installation
+that already has a saved `include_domains` filter must add `remote` to that App
 option before the entity appears in the picker. The remote integration and TV
-decide whether each key has an effect.
+decide whether each key has an effect; some commands vary by device and app.
+The Apple TV profile offers no mute key.
 
 Creating or saving a page does not itself create guest access. Access is
 created when a guest invitation is issued.

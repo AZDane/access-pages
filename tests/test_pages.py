@@ -131,6 +131,29 @@ class PageStoreTests(unittest.TestCase):
         with self.assertRaises(PageConfigError):
             validate_page({**VALID_PAGE, "resources": [resource]})
 
+    def test_remote_profile_is_validated_and_old_pages_keep_android_tv(self):
+        remote = {
+            "id": "sony", "name": "Sony TV", "entity_id": "remote.sony_tv",
+            "domain": "remote", "actions": [
+                {"id": "command_up", "name": "Up", "service": "command_up"}],
+        }
+        for profile in ("android_tv", "sony_bravia", "apple_tv"):
+            page = validate_page({**VALID_PAGE, "resources": [
+                {**remote, "remote_profile": profile}]})
+            self.assertEqual(page["resources"][0]["remote_profile"], profile)
+        old_page = validate_page({**VALID_PAGE, "resources": [remote]})
+        self.assertEqual(old_page["resources"][0]["remote_profile"], "android_tv")
+        with self.assertRaises(PageConfigError):
+            validate_page({**VALID_PAGE, "resources": [{**remote, "remote_profile": "apple_tv",
+                "actions": [{"id": "command_mute", "name": "Mute", "service": "command_mute"}]}]})
+        for profile in ("custom", None, [], 4):
+            with self.subTest(profile=profile), self.assertRaises(PageConfigError):
+                validate_page({**VALID_PAGE, "resources": [
+                    {**remote, "remote_profile": profile}]})
+        with self.assertRaises(PageConfigError):
+            validate_page({**VALID_PAGE, "resources": [
+                {**VALID_PAGE["resources"][0], "remote_profile": "sony_bravia"}]})
+
     def test_proximity_policy_defaults_and_round_trips(self):
         defaulted = validate_page(VALID_PAGE)
         self.assertEqual(

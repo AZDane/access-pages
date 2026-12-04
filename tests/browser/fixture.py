@@ -32,6 +32,8 @@ states = [{"entity_id": f"switch.{name}", "state": "off",
                               ("other", "Other light"))]
 states.append({"entity_id": "light.test_lamp", "state": "off",
                "attributes": {"friendly_name": "Test lamp"}})
+states.append({"entity_id": "remote.sony_tv", "state": "on",
+               "attributes": {"friendly_name": "Sony remote"}})
 
 
 class QuietHandler(BaseHTTPRequestHandler):
@@ -55,9 +57,12 @@ class SyntheticHA(QuietHandler):
         elif self.path == "/api/states":
             self.respond(states)
         elif self.path == "/api/services":
-            self.respond([{"domain": domain, "services": {
+            services = [{"domain": domain, "services": {
                 name: {"target": {}, "fields": {}} for name in ("turn_on", "turn_off")}}
-                for domain in ("switch", "light")])
+                for domain in ("switch", "light")]
+            services.append({"domain": "remote", "services": {
+                "send_command": {"target": {}, "fields": {"command": {}}}}})
+            self.respond(services)
         else:
             self.send_error(404)
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import RLock
 from upstream_cleanup import CleanupQueue
+from ha import REMOTE_COMMAND_PROFILES
 
 
 PAGE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -550,6 +551,13 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
         if widget == "toggle" and domain not in {"switch", "input_boolean"}:
             raise PageConfigError("Toggle widgets require a switch or input_boolean")
 
+        if domain == "remote":
+            remote_profile = raw_resource.get("remote_profile", "android_tv")
+            if not isinstance(remote_profile, str) or remote_profile not in REMOTE_COMMAND_PROFILES:
+                raise PageConfigError(f"Unsupported remote command profile for {entity_id}")
+        elif "remote_profile" in raw_resource:
+            raise PageConfigError("Remote command profiles require a remote entity")
+
         has_camera_interval = "camera_refresh_interval" in raw_resource
         if domain != "camera" and has_camera_interval:
             raise PageConfigError(
@@ -608,6 +616,10 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
                 raise PageConfigError(
                     f"Invalid service for {entity_id}: {service!r}"
                 )
+            if domain == "remote" and service not in {"view", *REMOTE_COMMAND_PROFILES[remote_profile]}:
+                raise PageConfigError(
+                    f"Unsupported remote control for {entity_id}: {service}"
+                )
 
             actions.append(
                 {
@@ -627,6 +639,8 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
         }
         if camera_refresh_interval is not None:
             resource["camera_refresh_interval"] = camera_refresh_interval
+        if domain == "remote":
+            resource["remote_profile"] = remote_profile
         resources.append(resource)
 
     return {

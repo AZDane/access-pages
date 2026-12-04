@@ -29,6 +29,53 @@ from verification import VerificationStore
 
 
 class HomeAssistantBrokerPolicyTests(unittest.TestCase):
+    def test_apple_tv_profile_matches_working_remote_commands(self):
+        resource = {"entity_id": "remote.living_room_3", "domain": "remote",
+                    "remote_profile": "apple_tv"}
+        commands = {
+            "command_up": "up", "command_down": "down",
+            "command_left": "left", "command_right": "right",
+            "command_select": "select", "command_back": "menu",
+            "command_home": "home", "command_play_pause": "play_pause",
+            "command_volume_up": "volume_up", "command_volume_down": "volume_down",
+        }
+        resource["actions"] = [{"id": service, "service": service, "name": service}
+                               for service in commands]
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [{"entity_id": "remote.living_room_3",
+                                               "state": "on", "attributes": {}}]
+            for service, command in commands.items():
+                with self.subTest(service=service):
+                    self.assertEqual(
+                        ha_broker._service_data(resource, {"service": service}, {}),
+                        {"command": command},
+                    )
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker._service_data(resource, {"service": "command_mute"}, {})
+
+    def test_sony_bravia_profile_uses_fixed_model_commands(self):
+        resource = {"id": "sony", "entity_id": "remote.sony_tv", "domain": "remote",
+                    "remote_profile": "sony_bravia", "actions": [
+                        {"id": service, "service": service, "name": service}
+                        for service in ("command_up", "command_select", "command_back",
+                                        "command_play_pause", "command_volume_up")
+                    ]}
+        state = {"entity_id": "remote.sony_tv", "state": "on", "attributes": {}}
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [state]
+            expected = {
+                "command_up": "Up", "command_select": "Confirm",
+                "command_back": "Return", "command_play_pause": "PlayPause",
+                "command_volume_up": "VolumeUp",
+            }
+            for service, command in expected.items():
+                action = next(item for item in resource["actions"] if item["service"] == service)
+                with self.subTest(service=service):
+                    self.assertEqual(ha_broker._service_data(resource, action, {}),
+                                     {"command": command})
+                    with self.assertRaises(ha_broker.BrokerPolicyError):
+                        ha_broker._service_data(resource, action, {"command": "HOME"})
+
     def test_remote_keys_are_fixed_and_each_requires_a_saved_grant(self):
         resource = {"id": "tv", "entity_id": "remote.tv", "domain": "remote",
                     "actions": [{"id": "command_up", "service": "command_up", "name": "Up"}]}
@@ -325,6 +372,31 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
                 client.get_selected_entity_areas.assert_called_once_with({"light.allowed"})
             finally:
                 listener.shutdown()
+                thread.join()
+
+    def test_admin_action_failure_exposes_status_but_not_upstream_body(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), ha_broker.Handler) as server:
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                with patch("ha_broker.execute_page_action", side_effect=HomeAssistantError(
+                    "private upstream text", status=400, detail="private-token",
+                )):
+                    connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
+                    connection.request("POST", "/v1/page-action", body="{}", headers={
+                        "X-Broker-Role": "admin",
+                        "X-Broker-Token": "synthetic-admin-broker-token",
+                    })
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 502)
+                    body = response.read()
+                    self.assertEqual(json.loads(body), {
+                        "error": "Home Assistant failed", "ha_status": 400,
+                    })
+                    self.assertNotIn(b"private-token", body)
+                    connection.close()
+            finally:
+                server.shutdown()
                 thread.join()
 
     def test_admin_cleanup_deletes_sessions_only_after_local_grant_removal(self):

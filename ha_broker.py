@@ -27,6 +27,7 @@ from ha import (
     CAMERA_IMAGE_MAX_BYTES,
     CURATED_ACTIONS,
     REMOTE_COMMANDS,
+    REMOTE_COMMAND_PROFILES,
     home_assistant_service,
     HomeAssistantClient,
     HomeAssistantError,
@@ -301,7 +302,12 @@ def _service_data(resource, action, supplied):
             raise BrokerPolicyError("Unsupported media source")
         result["source"] = value
     elif domain == "remote" and service in REMOTE_COMMANDS:
-        result["command"] = REMOTE_COMMANDS[service]
+        profile = REMOTE_COMMAND_PROFILES.get(resource.get("remote_profile", "android_tv"))
+        if profile is None:
+            raise BrokerPolicyError("Unsupported remote command profile")
+        if service not in profile:
+            raise BrokerPolicyError("Unsupported command for remote profile")
+        result["command"] = profile[service]
 
     if set(supplied) - allowed_keys:
         raise BrokerPolicyError("Unknown action parameters")
@@ -529,8 +535,14 @@ class Handler(BaseHTTPRequestHandler):
                 getattr(error, "status", HTTPStatus.BAD_REQUEST),
                 {"error": str(error) or "Invalid request"},
             )
-        except HomeAssistantError:
-            self._send(HTTPStatus.BAD_GATEWAY, {"error": "Home Assistant failed"})
+        except HomeAssistantError as error:
+            payload = {"error": "Home Assistant failed"}
+            # The TCP broker is admin-only. Expose only the upstream HTTP
+            # status so preview can distinguish an invalid remote command
+            # from a connectivity failure; never forward the HA response body.
+            if self.path == "/v1/page-action" and error.status is not None:
+                payload["ha_status"] = error.status
+            self._send(HTTPStatus.BAD_GATEWAY, payload)
 
 
 class GuestHandler(BaseHTTPRequestHandler):

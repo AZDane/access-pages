@@ -187,6 +187,7 @@ let selectedActivityGuest = null;
 const selections = new Map();
 const customNames = new Map();
 const cameraRefreshIntervals = new Map();
+const remoteProfiles = new Map();
 let selectionOrder = [];
 let pickerBrowseMode = "type";
 let activePickerCategory = null;
@@ -941,6 +942,7 @@ function loadSelections(page) {
   selections.clear();
   customNames.clear();
   cameraRefreshIntervals.clear();
+  remoteProfiles.clear();
   selectionOrder = [];
 
   page.resources.forEach((resource) => {
@@ -954,6 +956,9 @@ function loadSelections(page) {
         resource.entity_id,
         resource.camera_refresh_interval ?? 30,
       );
+    }
+    if (resource.domain === "remote") {
+      remoteProfiles.set(resource.entity_id, resource.remote_profile || "android_tv");
     }
     selectionOrder.push(resource.entity_id);
   });
@@ -1072,6 +1077,7 @@ function updateSelection(entityId, service, checked, defaultName = "") {
     selections.delete(entityId);
     customNames.delete(entityId);
     cameraRefreshIntervals.delete(entityId);
+    remoteProfiles.delete(entityId);
     selectionOrder = selectionOrder.filter((item) => item !== entityId);
   }
 
@@ -1215,7 +1221,11 @@ function renderCatalog() {
       const actionList = document.createElement("div");
       actionList.className = "action-list";
 
-      const availableServices = new Set(entity.actions.map((action) => action.service));
+      const availableServices = new Set(entity.actions
+        .filter((action) => !(entity.domain === "remote"
+          && remoteProfiles.get(entity.entity_id) === "apple_tv"
+          && action.service === "command_mute"))
+        .map((action) => action.service));
       const unsupported = [...(selections.get(entity.entity_id) || [])]
         .filter((service) => service !== "view" && !availableServices.has(service));
       if (!entityMap.has(entity.entity_id) || unsupported.length) {
@@ -1234,13 +1244,14 @@ function renderCatalog() {
           selections.delete(entity.entity_id);
           customNames.delete(entity.entity_id);
           cameraRefreshIntervals.delete(entity.entity_id);
+          remoteProfiles.delete(entity.entity_id);
           selectionOrder = selectionOrder.filter((id) => id !== entity.entity_id);
           updateSelectionSummary();
           renderCatalog();
         });
         card.appendChild(remove);
       }
-      const actions = [...entity.actions, ...unsupported.map((service) => ({
+      const actions = [...entity.actions.filter((action) => availableServices.has(action.service)), ...unsupported.map((service) => ({
         service, name: `${service} (unsupported)`,
       }))];
       if (selections.get(entity.entity_id)?.has("view") && !availableServices.has("view")) {
@@ -1328,6 +1339,40 @@ function renderCatalog() {
         cameraRefreshIntervals.delete(entity.entity_id);
       }
 
+      if (entity.domain === "remote") {
+        const profileEditor = document.createElement("label");
+        profileEditor.className = "custom-name-editor";
+        const profileLabel = document.createElement("span");
+        profileLabel.textContent = "Remote integration";
+        const profileSelect = document.createElement("select");
+        const chooseProfile = document.createElement("option");
+        chooseProfile.value = "";
+        chooseProfile.textContent = "Choose the matching integration";
+        profileSelect.appendChild(chooseProfile);
+        for (const [value, label] of [
+          ["android_tv", "Android TV Remote"],
+          ["sony_bravia", "Sony Bravia TV"],
+          ["apple_tv", "Apple TV"],
+        ]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          profileSelect.appendChild(option);
+        }
+        profileSelect.value = remoteProfiles.get(entity.entity_id) || "";
+        profileSelect.addEventListener("change", () => {
+          remoteProfiles.set(entity.entity_id, profileSelect.value);
+          if (profileSelect.value === "apple_tv") {
+            selections.get(entity.entity_id)?.delete("command_mute");
+          }
+          renderCatalog();
+        });
+        profileEditor.append(profileLabel, profileSelect);
+        card.appendChild(profileEditor);
+      } else {
+        remoteProfiles.delete(entity.entity_id);
+      }
+
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "remove-resource";
@@ -1336,6 +1381,7 @@ function renderCatalog() {
         selections.delete(entity.entity_id);
         customNames.delete(entity.entity_id);
         cameraRefreshIntervals.delete(entity.entity_id);
+        remoteProfiles.delete(entity.entity_id);
         selectionOrder = selectionOrder.filter(
           (item) => item !== entity.entity_id,
         );
@@ -1493,6 +1539,7 @@ function renderPicker() {
         selections.delete(entity.entity_id);
         customNames.delete(entity.entity_id);
         cameraRefreshIntervals.delete(entity.entity_id);
+        remoteProfiles.delete(entity.entity_id);
         selectionOrder = selectionOrder.filter(
           (item) => item !== entity.entity_id,
         );
@@ -1527,7 +1574,8 @@ let editorClosing = false;
 
 function resourceDraft() {
   return selectionOrder.map(id => [id, [...(selections.get(id) || [])].sort(),
-    customNames.get(id) || "", cameraRefreshIntervals.get(id) ?? null]);
+    customNames.get(id) || "", cameraRefreshIntervals.get(id) ?? null,
+    remoteProfiles.get(id) ?? null]);
 }
 
 function editorSnapshot() {
@@ -1563,10 +1611,11 @@ async function requestPickerClose() {
         "Your entity selections have not been applied to the page. Discard these selections and close?",
         {title: "Discard unsaved changes?", acceptLabel: "Discard changes", safeDefault: true},
       )) return;
-      selections.clear(); customNames.clear(); cameraRefreshIntervals.clear();
-      selectionOrder = pickerBaseline.map(([id, actions, name, interval]) => {
+      selections.clear(); customNames.clear(); cameraRefreshIntervals.clear(); remoteProfiles.clear();
+      selectionOrder = pickerBaseline.map(([id, actions, name, interval, profile]) => {
         selections.set(id, new Set(actions)); customNames.set(id, name);
         if (interval !== null) cameraRefreshIntervals.set(id, interval);
+        if (profile !== null) remoteProfiles.set(id, profile);
         return id;
       });
       updateSelectionSummary(); renderCatalog();
@@ -2812,7 +2861,11 @@ function buildPagePayload() {
     if (!entity) {
       throw new Error(`Saved entity ${entityId} is unavailable or excluded. Restore it or remove it before saving.`);
     }
-    const availableServices = new Set(entity.actions.map((action) => action.service));
+    const availableServices = new Set(entity.actions
+      .filter((action) => !(entity.domain === "remote"
+        && remoteProfiles.get(entityId) === "apple_tv"
+        && action.service === "command_mute"))
+      .map((action) => action.service));
     const unsupported = [...services].filter((service) => service !== "view" && !availableServices.has(service));
     if (unsupported.length) {
       throw new Error(`Remove unsupported controls for ${entityId}: ${unsupported.join(", ")}.`);
@@ -2846,6 +2899,13 @@ function buildPagePayload() {
     };
     if (entity.domain === "camera") {
       resource.camera_refresh_interval = cameraRefreshIntervals.get(entityId) ?? 30;
+    }
+    if (entity.domain === "remote") {
+      const profile = remoteProfiles.get(entityId);
+      if (!profile) {
+        throw new Error(`Choose the Remote integration for ${entityId} before saving.`);
+      }
+      resource.remote_profile = profile;
     }
     resources.push(resource);
   });

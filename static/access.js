@@ -1061,10 +1061,20 @@ function renderRemoteControls(page, resource, card) {
 
   const extras = document.createElement("div");
   extras.className = "remote-extras";
-  ["command_back", "command_home", "command_play_pause",
-    "command_volume_down", "command_volume_up", "command_mute"].forEach((service) => {
-    const action = approvedAction(resource, service);
-    if (action) extras.appendChild(createActionButton(page.id, resource, action, {}));
+  [
+    ["Navigation", "command_back", "command_home"],
+    ["Playback", "command_play_pause", "command_mute"],
+    ["Volume", "command_volume_down", "command_volume_up"],
+  ].forEach(([label, ...services]) => {
+    const group = document.createElement("div");
+    group.className = "remote-extra-group";
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", label);
+    services.forEach((service) => {
+      const action = approvedAction(resource, service);
+      if (action) group.appendChild(createActionButton(page.id, resource, action, {}));
+    });
+    if (group.childElementCount) extras.appendChild(group);
   });
   if (extras.childElementCount) card.appendChild(extras);
 }

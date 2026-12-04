@@ -65,6 +65,31 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   expect(escapedRequests).toEqual([]);
 });
 
+test('owner saves and reopens the Sony Bravia remote profile', async ({page}) => {
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  await app.getByRole('button', {name: '+ New page', exact: true}).click();
+  await app.getByLabel('Page name', {exact: true}).fill('Sony guest');
+  await app.locator('#open-picker').click();
+  await app.locator('#picker-search').fill('Sony remote');
+  await app.getByRole('checkbox', {name: /Sony remote/}).check();
+  await app.getByRole('button', {name: 'Apply selections', exact: true}).click();
+  await expect(app.getByLabel('Remote integration')).toHaveValue('');
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toContainText('Choose the Remote integration');
+  await app.getByLabel('Remote integration').selectOption('sony_bravia');
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('.page-card').filter({hasText: 'Sony guest'}).getByRole('button', {name: 'Edit', exact: true}).click();
+  await expect(app.getByLabel('Remote integration')).toHaveValue('sony_bravia');
+  await app.getByLabel('Remote integration').selectOption('apple_tv');
+  await expect(app.getByRole('checkbox', {name: /command_mute/})).toHaveCount(0);
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await app.locator('.page-card').filter({hasText: 'Sony guest'}).getByRole('button', {name: 'Edit', exact: true}).click();
+  await expect(app.getByLabel('Remote integration')).toHaveValue('apple_tv');
+});
+
 test('compact cards work with Areas on desktop and reduce mobile scrolling', async ({page, request}) => {
   await page.setViewportSize({width: 1280, height: 900});
   await page.goto('/ha');
@@ -326,8 +351,14 @@ test('guest TV remote renders only approved keys and sends no command payload', 
   const remote = {
     id: 'tv-remote', name: 'TV remote', domain: 'remote', state: 'on',
     state_attributes: {}, capabilities: {},
-    actions: ['command_up', 'command_select', 'command_back']
-      .map(id => ({id, name: id.replace('command_', '')})),
+    actions: [
+      {id: 'command_up', name: 'Up'},
+      {id: 'command_select', name: 'Select'},
+      {id: 'command_back', name: 'Back'},
+      {id: 'command_play_pause', name: 'Play / pause'},
+      {id: 'command_volume_down', name: 'Volume down'},
+      {id: 'command_volume_up', name: 'Volume up'},
+    ],
   };
   await page.route('**/api/access/page-a', async route => {
     const response = await route.fetch();
@@ -345,11 +376,24 @@ test('guest TV remote renders only approved keys and sends no command payload', 
   const card = page.locator('.remote-resource-card');
   await expect(card.getByRole('button', {name: 'TV remote: Up'})).toBeVisible();
   await expect(card.getByRole('button', {name: 'TV remote: Select'})).toBeVisible();
-  await expect(card.getByRole('button', {name: 'back'})).toBeVisible();
+  await expect(card.getByRole('button', {name: 'Back'})).toBeVisible();
   await expect(card.getByRole('button', {name: 'TV remote: Right'})).toHaveCount(0);
   await expect(card.getByRole('button', {name: 'home'})).toHaveCount(0);
+  const volume = card.getByRole('group', {name: 'Volume'});
+  const volumeDown = await volume.getByRole('button', {name: 'Volume down'}).boundingBox();
+  const volumeUp = await volume.getByRole('button', {name: 'Volume up'}).boundingBox();
+  const playback = await card.getByRole('group', {name: 'Playback'}).getByRole('button').boundingBox();
+  expect(volumeDown).not.toBeNull();
+  expect(volumeUp).not.toBeNull();
+  expect(playback).not.toBeNull();
+  expect(Math.abs(volumeDown.y - volumeUp.y)).toBeLessThan(2);
+  expect(volumeDown.x).toBeLessThan(volumeUp.x);
+  expect(volumeDown.y).toBeGreaterThan(playback.y);
+  expect(playback.width).toBeGreaterThan(volumeDown.width);
   await card.getByRole('button', {name: 'TV remote: Up'}).click();
   await expect.poll(() => calls.at(-1)).toEqual({action: 'command_up', payload: {}});
+  await volume.getByRole('button', {name: 'Volume up'}).click();
+  await expect.poll(() => calls.at(-1)).toEqual({action: 'command_volume_up', payload: {}});
 });
 
 test('failed remote command keeps the guest at the control with a readable error', async ({page}) => {
