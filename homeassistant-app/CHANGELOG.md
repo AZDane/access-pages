@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.180
+
+**Clearer fan speeds and compact TV remotes**
+
+- Keep Off, 33%, 66%, and 100% on one row in regular guest fan cards, including on narrow phones.
+- Give compact TV remote cards a full row on phones when they share an Area with other cards, so remote buttons remain readable.
+
 ## 0.1.179
 
 **Clearer TV remote volume layout**
