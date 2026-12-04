@@ -350,7 +350,7 @@ test('guest TV remote renders only approved keys and sends no command payload', 
   const calls = [];
   const remote = {
     id: 'tv-remote', name: 'TV remote', domain: 'remote', state: 'on',
-    state_attributes: {}, capabilities: {},
+    state_attributes: {}, capabilities: {}, area_id: 'tv', area_name: 'TV Room',
     actions: [
       {id: 'command_up', name: 'Up'},
       {id: 'command_select', name: 'Select'},
@@ -360,10 +360,16 @@ test('guest TV remote renders only approved keys and sends no command payload', 
       {id: 'command_volume_up', name: 'Volume up'},
     ],
   };
+  const light = {
+    id: 'light', name: 'China Light', domain: 'light', state: 'off',
+    state_attributes: {}, area_id: 'tv', area_name: 'TV Room',
+    actions: [{id: 'turn_on', name: 'Turn on'}],
+  };
   await page.route('**/api/access/page-a', async route => {
     const response = await route.fetch();
     const data = await response.json();
-    await route.fulfill({response, json: {...data, resources: [remote]}});
+    await route.fulfill({response, json: {...data, compact_cards: true,
+      group_by_area: true, resources: [remote, light]}});
   });
   await page.route('**/api/access/page-a/tv-remote/*', async route => {
     calls.push({
@@ -374,6 +380,9 @@ test('guest TV remote renders only approved keys and sends no command payload', 
   });
   await page.goto(invitation);
   const card = page.locator('.remote-resource-card');
+  const remoteBox = await card.boundingBox();
+  const lightBox = await page.locator('.resource-card').filter({hasText: 'China Light'}).boundingBox();
+  expect(remoteBox.width).toBeGreaterThan(lightBox.width + 100);
   await expect(card.getByRole('button', {name: 'TV remote: Up'})).toBeVisible();
   await expect(card.getByRole('button', {name: 'TV remote: Select'})).toBeVisible();
   await expect(card.getByRole('button', {name: 'Back'})).toBeVisible();
@@ -483,6 +492,35 @@ test('compact media neighbors keep their own height and Play preserves scroll po
   await expect(tvCard.locator('.entity-state')).toContainText('Playing');
   const after = await page.evaluate(() => window.scrollY);
   expect(Math.abs(after - before)).toBeLessThan(100);
+});
+
+test('regular fan card keeps four speed choices on one row', async ({page}) => {
+  await page.route('**/api/access/page-a', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({response, json: {...data, compact_cards: false,
+      resources: [{
+        id: 'fan', name: 'TV Room Fan', domain: 'fan', state: 'off',
+        state_attributes: {percentage: 0},
+        capabilities: {fan_percentage: {value: 0, values: [33, 66, 100]}},
+        actions: [
+          {id: 'turn_off', name: 'Turn off'},
+          {id: 'set_percentage', name: 'Set percentage'},
+        ],
+      }]}});
+  });
+  await page.goto(invitation);
+  const choices = page.locator('.resource-card .fan-speed-four-choices button');
+  await expect(choices).toHaveText(['Off', '33%', '66%', '100%']);
+  for (const width of [680, 390, 320]) {
+    await page.setViewportSize({width, height: 844});
+    const boxes = await choices.evaluateAll(buttons => buttons.map(button => {
+      const box = button.getBoundingClientRect();
+      return {top: box.top, right: box.right};
+    }));
+    expect(Math.max(...boxes.map(box => box.top)) - Math.min(...boxes.map(box => box.top))).toBeLessThan(2);
+    expect(boxes.at(-1).right).toBeLessThanOrEqual(width);
+  }
 });
 
 test('mobile guest can use only saved controls and loses access after owner revocation', async ({page, context, request}) => {

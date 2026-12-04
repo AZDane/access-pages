@@ -713,6 +713,10 @@ function renderParameterControls(page, resource, card) {
       choices.appendChild(button);
     });
 
+    if (resource.domain === "fan" && choices.childElementCount === 4) {
+      choices.classList.add("fan-speed-four-choices");
+    }
+
     group.append(label, choices);
     controls.appendChild(group);
   };
