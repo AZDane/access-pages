@@ -759,6 +759,17 @@ retirement before another grant is attempted. Local grants are denied directly
 on cancellation and need no LayerV broker. Email retries reuse the same link and
 Message-ID. SMTP can accept an email and lose its acknowledgement, so duplicate
 emails are possible. **Accepted by email server** does not confirm inbox delivery.
+If a guest deletes an accepted scheduled invitation, expand that scheduled guest,
+open **Activity and invitation history**, and choose **Send replacement email**
+on the accepted delivery. Confirming immediately revokes the old link and any
+sessions using it. The App then creates a fresh LayerV qURL or local HTTPS link
+and emails it to the same scheduled address. The original access start and end,
+permissions, and verification requirement remain in force; the replacement
+cannot extend a stay. The new email appears separately in the invitation
+history after the mail server accepts it. Replacement is available only for an
+active grant before its original end, at least one minute after the previous
+accepted email, and at most three times per access window. An interrupted or
+uncertain email send retries the same replacement link and Message-ID.
 Permanent failures or exhausted delivery windows revoke local access and retain
 durable LayerV cleanup where applicable. An ambiguously accepted email can consequently contain an
 already-ended invitation. Use **Refresh schedules** to see upcoming occurrences,

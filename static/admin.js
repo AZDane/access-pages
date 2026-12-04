@@ -3503,6 +3503,7 @@ function scheduleControl(label, callback) {
 
 function deliveryDescription(row) {
   if (["cancelled", "cancelling"].includes(row.state)) return row.state === "cancelling" ? "Canceling invitation; cleanup pending" : "Invitation canceled";
+  if (row.state === "replacing") return "Replacing invitation; old link revoked";
   if (row.accepted_at) {
     const now = Date.now() / 1000;
     const access = now >= row.end ? "Access ended" : now < row.start ? `Access starts ${scheduleTime(row.start, row.timezone)}` : "Access window open";
@@ -3541,6 +3542,20 @@ async function loadScheduledTimeline(state, more = false) {
           (event.due > Date.now() / 1000 ? ` · Retry: ${scheduleTime(event.due, event.timezone)}` : "")
         : [event.type === "action" ? activityParameters(event.details) : humanize(event.details?.reason || ""), event.error || ""].filter(Boolean).join(" · ");
       item.append(title, when, window, detail);
+      if (event.type === "delivery" && event.can_replace) {
+        const replace = scheduleControl("Send replacement email", async () => {
+          if (!await confirmAction(`Replace this scheduled invitation? The old link and any sessions using it will stop working. A new link will be emailed to the original recipient for this access window, who may differ from the guest's current contact. Access still ends ${scheduleTime(event.end, event.timezone)}.`, {
+            title: "Replace scheduled invitation?", acceptLabel: "Replace and email", safeDefault: true,
+          })) return;
+          replace.disabled = true;
+          try {
+            await scheduleRequest({action: "replace_invitation", occurrence_id: event.occurrence_id}, null);
+            await loadSchedules();
+            setStatus("Old access revoked. A replacement invitation is queued for email with the original end time.", "success");
+          } finally { replace.disabled = false; }
+        });
+        item.append(replace);
+      }
       if (!state.occurrence) item.append(scheduleControl("Show this access window", () => {
         state.occurrence = event.occurrence_id; state.clear.classList.remove("hidden");
         state.windowLabel.textContent = `Showing ${scheduleWindowText(event, event.timezone)}`;

@@ -32,6 +32,7 @@ MAX_SCHEDULES = 200
 # have a separate one-day provider limit; do not apply that to registered accounts.
 QURL_MAX_LIFETIME_DAYS = min(30, int(os.getenv("QURL_MAX_LIFETIME_DAYS", "30")))
 TERMINAL = {"accepted", "ended", "skipped", "failed", "cancelled"}
+MAX_REPLACEMENTS = 3
 
 
 def stamp(value):
@@ -389,6 +390,37 @@ class ScheduleStore:
                                  AND schedule IN (SELECT id FROM schedules WHERE page=? AND guest_id=?)""", (page, page, guest_id)).fetchall()
         return [{**dict(row), "record": json.loads(row["record"])} for row in rows]
 
+    def replace_invitation(self, page, occurrence_id, now, transport, active_grants):
+        """Reserve one replacement of an accepted email under the owner's page lock."""
+        if not isinstance(occurrence_id, str) or not re.fullmatch(r"occ_[0-9a-f]{32}", occurrence_id):
+            raise ValueError("Choose a scheduled invitation")
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("""SELECT o.*,s.status AS schedule_status FROM occurrences o
+                JOIN schedules s ON s.id=o.schedule WHERE o.id=? AND o.page=?""",
+                (occurrence_id, page)).fetchone()
+            if row is None or row["state"] != "accepted" or row["schedule_status"] not in {"enabled", "paused"}:
+                raise ValueError("This invitation is not available for replacement")
+            record = json.loads(row["record"])
+            if transport is None or record.get("transport", "layerv") != transport:
+                raise ValueError("Guest access mode changed; this invitation cannot be replaced")
+            if (row["end"] <= now + 60 or not record.get("accepted_at")
+                    or record.get("grant_id") not in active_grants):
+                raise ValueError("This invitation has ended or cannot be replaced")
+            count = record.get("replacement_count", 0)
+            if count >= MAX_REPLACEMENTS or now - record["accepted_at"] < 60:
+                raise ValueError("Wait before replacing this invitation, or use a new schedule")
+            record.setdefault("email_history", []).append({"accepted_at": record["accepted_at"],
+                "email_attempts": record["email_attempts"], "replacement_count": count})
+            record["replacement_count"] = count + 1
+            record["replacement"] = True
+            record["replacement_requested_at"] = now
+            record.pop("accepted_at")
+            record["reason"] = "Replacing accepted invitation; old access is being revoked"
+            db.execute("UPDATE occurrences SET state='replacing',due=0,record=? WHERE id=?",
+                       (json.dumps(record), occurrence_id))
+        return {**dict(row), "state": "replacing", "record": record}
+
     def pause_page(self, page, now, revoke=False):
         # Page locks are held by owner routes and workers, including reset.
         if not self.path.exists():
@@ -438,24 +470,44 @@ class ScheduleStore:
             if row["record"].get("grant_id"):
                 activity.link_scheduled_guest(row["page"], row["record"]["grant_id"], row["guest_id"], row)
 
-    def delivery_timeline(self, page, guest_id, occurrence_id, before, limit=51):
+    def delivery_timeline(self, page, guest_id, occurrence_id, before, limit=51, now=None):
+        now = time.time() if now is None else now
         with self.connect() as db:
             rows = db.execute(
                 """WITH deliveries AS (
-                    SELECT occurrences.*, COALESCE(json_extract(record,'$.accepted_at'),start) AS at,
-                           'delivery:' || occurrences.id AS key
+                    SELECT occurrences.*, COALESCE(json_extract(record,'$.accepted_at'),json_extract(record,'$.replacement_requested_at'),start) AS at,
+                           'delivery:' || occurrences.id AS key, NULL AS prior,
+                           schedules.status AS schedule_status
                     FROM occurrences JOIN schedules ON schedules.id=occurrences.schedule
+                    WHERE occurrences.page=? AND schedules.guest_id=?
+                    UNION ALL
+                    SELECT occurrences.*, json_extract(history.value,'$.accepted_at') AS at,
+                           'delivery:' || occurrences.id || ':' || json_extract(history.value,'$.replacement_count') AS key,
+                           history.value AS prior, schedules.status AS schedule_status
+                    FROM occurrences JOIN schedules ON schedules.id=occurrences.schedule
+                    JOIN json_each(occurrences.record,'$.email_history') AS history
                     WHERE occurrences.page=? AND schedules.guest_id=?
                 ) SELECT * FROM deliveries WHERE (? IS NULL OR id=?)
                     AND (at<? OR (at=? AND key<?)) ORDER BY at DESC,key DESC LIMIT ?""",
-                (page, guest_id, occurrence_id, occurrence_id, before[0], before[0], before[1], limit),
+                (page, guest_id, page, guest_id, occurrence_id, occurrence_id, before[0], before[0], before[1], limit),
             ).fetchall()
         result = []
         for row in rows:
             record = json.loads(row["record"])
-            result.append({key: row[key] for key in ("at", "key", "start", "end", "state", "due", "send_at")} |
-                          {"type": "delivery", "occurrence_id": row["id"]} |
-                          {key: record.get(key) for key in ("label", "reason", "attempts", "email_attempts", "accepted_at", "timezone")})
+            prior = json.loads(row["prior"]) if row["prior"] else None
+            event = {key: row[key] for key in ("at", "key", "start", "end", "state", "due", "send_at")}
+            event.update(type="delivery", occurrence_id=row["id"], label=record.get("label"),
+                         reason=record.get("reason"), attempts=record.get("attempts"),
+                         email_attempts=record.get("email_attempts"), accepted_at=record.get("accepted_at"),
+                         timezone=record.get("timezone"), can_replace=False)
+            if prior:
+                event.update(state="accepted", due=0, reason="Accepted by email server; link later replaced",
+                             email_attempts=prior["email_attempts"], accepted_at=prior["accepted_at"])
+            else:
+                event["can_replace"] = (row["state"] == "accepted" and row["schedule_status"] in {"enabled", "paused"}
+                    and row["end"] > now + 60 and record.get("replacement_count", 0) < MAX_REPLACEMENTS
+                    and record.get("accepted_at", 0) <= now - 60)
+            result.append(event)
         return result
 
     def needs_attention(self, page, guest_id):
@@ -468,7 +520,7 @@ class ScheduleStore:
                    LIMIT 1""", (page, guest_id),
             ).fetchone())
 
-    def timeline(self, activity, page, guest_id, *, occurrence_id=None, kind="all", cursor=None):
+    def timeline(self, activity, page, guest_id, *, occurrence_id=None, kind="all", cursor=None, now=None):
         self.guest(page, guest_id)
         if not isinstance(kind, str) or kind not in {"all", "activity", "delivery"}:
             raise ValueError("Unknown history filter")
@@ -483,7 +535,7 @@ class ScheduleStore:
                 raise ValueError("Invalid history cursor")
             before = (cursor["at"], cursor["key"])
         self.link_activity(activity, page)
-        rows = [] if kind == "activity" else self.delivery_timeline(page, guest_id, occurrence_id, before)
+        rows = [] if kind == "activity" else self.delivery_timeline(page, guest_id, occurrence_id, before, now=now)
         if kind != "delivery":
             rows += activity.scheduled_timeline(page, guest_id, occurrence_id, before)
         rows.sort(key=lambda row: (row["at"], row["key"]), reverse=True)
@@ -632,6 +684,14 @@ class Scheduler:
             self.retire(row)
             self.store.put(row, record.get("final_state", "cancelled"))
             return
+        if row["state"] == "replacing":
+            # Keep the old grant ID journaled until remote retirement succeeds.
+            # Owner handling already denied it locally before returning success.
+            self.retire(row)
+            record["attempts"] = 0
+            record["email_attempts"] = 0
+            self.store.put(row, "pending")
+            return
         if row["state"] == "accepted":
             if "grant" in record:
                 try:
@@ -644,10 +704,11 @@ class Scheduler:
                 self.abandon(row, "ended", "Access window ended")
             return
         schedule = self.store.get(row["schedule"])
-        if schedule["status"] != "enabled" or schedule["revision"] != record["revision"]:
+        valid_status = schedule["status"] == "enabled" or (record.get("replacement") and schedule["status"] == "paused")
+        if not valid_status or (schedule["revision"] != record["revision"] and not record.get("replacement")):
             self.abandon(row, "cancelled", "Schedule changed or paused before delivery")
             return
-        deadline = min(row["start"] + GRACE, row["end"] - 60)
+        deadline = row["end"] - 60 if record.get("replacement") else min(row["start"] + GRACE, row["end"] - 60)
         if now >= deadline:
             self.abandon(row, "failed", "Delivery deadline passed; original access end preserved")
             return
@@ -741,7 +802,8 @@ class Scheduler:
     def commit(self, row, now):
         record = row["record"]
         grant = record["grant"]
-        if now >= min(row["start"] + GRACE, row["end"] - 60) or datetime.fromisoformat(grant["expires_at"]).timestamp() <= now + 60:
+        deadline = row["end"] - 60 if record.get("replacement") else min(row["start"] + GRACE, row["end"] - 60)
+        if now >= deadline or datetime.fromisoformat(grant["expires_at"]).timestamp() <= now + 60:
             self.abandon(row, "failed", "Creation finished too late for delivery")
             return
         page = self.r.PAGE_STORE.load(row["page"])
@@ -771,8 +833,10 @@ class Scheduler:
             access_window=(start, end, record["timezone"]),
         )
         try:
+            message_id = (f'<{row["id"]}.r{record["replacement_count"]}@access-pages.invalid>'
+                          if record.get("replacement_count") else f'<{row["id"]}@access-pages.invalid>')
             send_email(self.r.SMTP_CONFIG_STORE.load(), record["email"], "Your scheduled Access Pages invitation", text, html_body=html,
-                       message_id=f'<{row["id"]}@access-pages.invalid>')
+                       message_id=message_id)
         except EmailConfigError as error:
             if getattr(error, "permanent", False):
                 self.abandon(row, "failed", "Email server rejected the invitation")
