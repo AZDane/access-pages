@@ -671,6 +671,17 @@ footer a:hover {
   width: 100%;
 }
 
+.choice-buttons.fan-speed-four-choices,
+.resources.compact-cards .choice-buttons.fan-speed-four-choices {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.choice-buttons.fan-speed-four-choices button {
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: clamp(.75rem, 3.5vw, 1rem);
+}
+
 .choice-buttons button {
   min-height: 48px;
   padding: 8px 12px;
