@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.181
+
+**Replace a deleted scheduled invitation**
+
+- Show accepted scheduled invitation emails and their replacements in the guest's invitation history.
+- Let the page owner send a replacement to the original recipient while the access window remains active. The old link and sessions are revoked before a fresh LayerV qURL or local HTTPS link is emailed.
+- Keep the original access start, end, permissions, and verification requirement. Allow up to three replacements per access window, at least one minute apart.
+
 ## 0.1.180
 
 **Clearer fan speeds and compact TV remotes**
