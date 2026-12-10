@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.182
+
+**Clearer guest cards on phones**
+
+- Keep the configured welcome message visible at phone widths.
+- Give compact cards a full row when two columns would crowd names, states, or controls; keep compact multi-column cards on wider pages with even row heights.
+- Let long names, sensor values, and climate controls wrap within cards without horizontal scrolling.
+
 ## 0.1.181
 
 **Replace a deleted scheduled invitation**
