@@ -303,7 +303,7 @@
   :root[data-theme="home_assistant"] .powered-by img { filter: none; }
 }
 
-@media (max-width: 520px) {
+@container (max-width: 520px) {
   :root[data-theme="home_assistant"] .brand-row { margin-bottom: 16px; }
   :root[data-theme="home_assistant"] .brand-row > img { height: 34px; }
   :root[data-theme="home_assistant"] .brand-row > .access-pages-wordmark { height: 22px; }
