@@ -25,6 +25,7 @@ body {
 .shell {
   width: min(100%, 680px);
   margin: 0 auto;
+  container-type: inline-size;
 }
 
 .hidden {
@@ -230,12 +231,12 @@ header p:last-child {
 .resources.compact-cards {
   --card-grid-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   grid-template-columns: var(--card-grid-columns);
-  align-items: start;
+  align-items: stretch;
   gap: 12px;
 }
 
 .resources.compact-cards .resource-area-grid {
-  align-items: start;
+  align-items: stretch;
 }
 
 .resources.compact-cards .resource-card:not(.compact-read-only-resource) {
@@ -842,10 +843,6 @@ footer a:hover {
     font-size: clamp(1.85rem, 8vw, 2.3rem);
   }
 
-  header p:last-child {
-    display: none;
-  }
-
   .status.connected {
     margin: 4px 0 14px;
     min-height: 0;
@@ -1142,19 +1139,32 @@ footer a:hover {
   }
 }
 
-@media (min-width: 360px) and (max-width: 520px) {
-  .resources.compact-cards,
-  .resources.compact-cards .resource-area-grid {
-    --card-grid-columns: repeat(2, minmax(0, 1fr));
-    grid-template-columns: var(--card-grid-columns);
+@container (max-width: 520px) {
+  .resource-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .resources.compact-cards .resource-card.media-player-resource-card,
-  .resources.compact-cards .resource-card.remote-resource-card,
-  .resources.compact-cards .resource-card.compact-mobile-wide-resource,
-  .resources.compact-cards > .resource-card:only-child,
-  .resources.compact-cards .resource-area-grid > .resource-card:only-child {
-    grid-column: 1 / -1;
+  .entity-state {
+    justify-self: end;
+    max-width: 100%;
+  }
+
+  .entity-state > div {
+    min-width: 0;
+  }
+
+  .entity-state strong {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  .entity-state span:not(.state-dot) {
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 

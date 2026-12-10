@@ -90,7 +90,7 @@ test('owner saves and reopens the Sony Bravia remote profile', async ({page}) =>
   await expect(app.getByLabel('Remote integration')).toHaveValue('apple_tv');
 });
 
-test('compact cards work with Areas on desktop and reduce mobile scrolling', async ({page, request}) => {
+test('compact cards work with Areas on desktop and remain usable on mobile', async ({page, request}) => {
   await page.setViewportSize({width: 1280, height: 900});
   await page.goto('/ha');
   const app = page.frameLocator('iframe[title="Access Pages"]');
@@ -121,8 +121,8 @@ test('compact cards work with Areas on desktop and reduce mobile scrolling', asy
   await page.setViewportSize({width: 390, height: 844});
   const mobileFirst = await cards.nth(0).boundingBox();
   const mobileSecond = await cards.nth(1).boundingBox();
-  expect(Math.abs(mobileSecond.y - mobileFirst.y)).toBeLessThan(3);
-  expect(mobileSecond.x).toBeGreaterThan(mobileFirst.x);
+  expect(mobileSecond.y).toBeGreaterThan(mobileFirst.y);
+  expect(Math.abs(mobileSecond.x - mobileFirst.x)).toBeLessThan(3);
   await app.locator('#resources').evaluate((element) => element.classList.remove('compact-cards'));
   const defaultMobileFirst = await cards.nth(0).boundingBox();
   const defaultMobileSecond = await cards.nth(1).boundingBox();
@@ -382,7 +382,7 @@ test('guest TV remote renders only approved keys and sends no command payload', 
   const card = page.locator('.remote-resource-card');
   const remoteBox = await card.boundingBox();
   const lightBox = await page.locator('.resource-card').filter({hasText: 'China Light'}).boundingBox();
-  expect(remoteBox.width).toBeGreaterThan(lightBox.width + 100);
+  expect(Math.abs(remoteBox.width - lightBox.width)).toBeLessThan(3);
   await expect(card.getByRole('button', {name: 'TV remote: Up'})).toBeVisible();
   await expect(card.getByRole('button', {name: 'TV remote: Select'})).toBeVisible();
   await expect(card.getByRole('button', {name: 'Back'})).toBeVisible();
@@ -438,7 +438,7 @@ test('failed remote command keeps the guest at the control with a readable error
   expect(Math.abs(after - before)).toBeLessThan(100);
 });
 
-test('compact media neighbors keep their own height and Play preserves scroll position', async ({page}) => {
+test('compact media neighbors align height and Play preserves scroll position', async ({page}) => {
   await page.setViewportSize({width: 1280, height: 900});
   const area = {area_id: 'tv', area_name: 'TV Room'};
   const sensors = Array.from({length: 16}, (_, index) => ({
@@ -478,13 +478,13 @@ test('compact media neighbors keep their own height and Play preserves scroll po
   const compactLight = await lightCard.boundingBox();
   const compactTv = await tvCard.boundingBox();
   expect(Math.abs(compactLight.y - compactTv.y)).toBeLessThan(3);
-  expect(compactTv.height - compactLight.height).toBeGreaterThan(150);
+  expect(Math.abs(compactTv.height - compactLight.height)).toBeLessThan(3);
 
   await page.setViewportSize({width: 390, height: 844});
   const mobileLight = await lightCard.boundingBox();
   const mobileTv = await tvCard.boundingBox();
   expect(mobileTv.y).toBeGreaterThan(mobileLight.y);
-  expect(mobileTv.width).toBeGreaterThan(mobileLight.width);
+  expect(Math.abs(mobileTv.width - mobileLight.width)).toBeLessThan(3);
   await tvCard.getByRole('button', {name: 'Play', exact: true}).scrollIntoViewIfNeeded();
   const before = await page.evaluate(() => window.scrollY);
   expect(before).toBeGreaterThan(100);
@@ -528,6 +528,8 @@ test('mobile guest can use only saved controls and loses access after owner revo
   await page.goto(invitation);
   await expect(page).toHaveURL(new RegExp(guestRoot + '$'));
   await expect(page.getByRole('heading', {name: 'Page A', exact: true})).toBeVisible();
+  await expect(page.locator('#description')).toBeVisible();
+  await expect(page.locator('#description')).toHaveText('Welcome! Use the approved guest controls below.');
   await expect(page.getByRole('button', {name: 'Turn off', exact: true})).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Turn on', exact: true})).toBeVisible();
   const cookie = (await context.cookies()).find(cookie => cookie.name === 'access_pages_guest');
