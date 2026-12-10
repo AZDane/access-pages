@@ -23,6 +23,13 @@ architecture; duplicate candidate builds have been removed.
 The existing weekly Dependabot schedule proposes Docker base, GitHub Actions,
 and browser dependency updates; each proposal must pass the same native gates.
 
+The December 10, 2026 publisher feed reassessment adds bounded application-path
+decisions for three newly reported Expat/libstdc++ CVEs and records SQLite's
+new fixed-version event. The exact-image review timestamp advances to December
+10; the February 26 deadline and all runtime, native, scanner, and control
+checks remain unchanged. See `minimal-applicability-review.txt` for the
+retained CI evidence, affected code paths, and remaining library exposure.
+
 ## Historical reviews
 
 One unfiltered Trivy vulnerability report per architecture is retained for 90

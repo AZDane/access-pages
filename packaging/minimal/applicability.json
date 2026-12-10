@@ -6,21 +6,45 @@
           "cve": "CVE-2026-137951",
           "sha256": "5947e250fa524c3d5c95e70bf4a6f14077f26b7d14e4997ee4e886f58b11f462"
         },
+        "CGA-4cjg-6276-qv2j": {
+          "cve": "CVE-2026-125709",
+          "sha256": "64a4f21879a9caa6116de320b562419d5ba6f4dfd195bfd396838ec259be73b6"
+        },
+        "CGA-63cx-pp5h-g7v3": {
+          "cve": "CVE-2026-137951",
+          "sha256": "9c6e4c9e20ec1b1b2adec4b912e56c008c54ecbe5dfffbc81fafec6cecafd03f"
+        },
         "CGA-fg25-xqx2-4xhv": {
           "cve": "CVE-2026-19552",
           "sha256": "49c180d867cd835017859b2d5772bb7daf6ba6fb7f74a7a597e381c22379d289"
         },
+        "CGA-gprm-jj6v-qrhg": {
+          "cve": "CVE-2026-139881",
+          "sha256": "6b1d9f4c2c139caba2a7eaeed3296b344934c43d83022e71d4c9eb60e59a1f83"
+        },
         "CGA-j5rh-j6r4-4cgf": {
           "cve": "CVE-2026-119586",
-          "sha256": "9456736297d98d217a55404d210f96f0e84e61710b2866a073f593ad0c15c79c"
+          "sha256": "c8ce63416d303e593c8b505255880ae186201ec8883b0c4d7dd25ac56563b8b6"
         },
         "CGA-mj98-xvc8-76m8": {
           "cve": "CVE-2026-16052",
           "sha256": "1b6c252c8b67f5bda123d48f95f0ef5c5d45bccf59d4a3612da5d8b3e5bfc077"
         },
+        "CGA-mxrq-8359-fj56": {
+          "cve": "CVE-2026-115456",
+          "sha256": "bc23e313adda0a9202aab53259861d2c8f6841ed445dd4ea85b33c5e347d8f32"
+        },
+        "CGA-v8pw-cvpg-43wc": {
+          "cve": "CVE-2026-137992",
+          "sha256": "99556222b1451f22ae0487e03a9358e0b44cc0879b7077c421475f5f3e9cc0eb"
+        },
         "CGA-vhgq-gjxj-mxx9": {
           "cve": "CVE-2026-137992",
           "sha256": "f2b775ece814371e08a52f58adfab0a336cd677fc7c5315a1a260dd90cb3cc7b"
+        },
+        "CGA-xj93-rrvr-mvww": {
+          "cve": "CVE-2026-139881",
+          "sha256": "2170456189a43829290a1aef6c842164309c8c517f51d93591c16ba7d9f4eb31"
         }
       },
       "collector_sha256": {
@@ -35,6 +59,18 @@
     },
     "arm64": {
       "advisories": {
+        "CGA-396v-7vrh-xr27": {
+          "cve": "CVE-2026-125709",
+          "sha256": "5cec11d4417c637d44a07a1824f38078b54c3040e587e3c134ce3d6284664a13"
+        },
+        "CGA-5976-p7p8-8p7v": {
+          "cve": "CVE-2026-139881",
+          "sha256": "7d2d56fd9de39add317a2afe008f8cbd57204aa5319de9bcb963bcccfa55d34e"
+        },
+        "CGA-7277-4rgw-f2cf": {
+          "cve": "CVE-2026-139881",
+          "sha256": "8ce3123b3e973139604e72bfbf251988573270d215dda2124855eac0ca6b5514"
+        },
         "CGA-74hh-3h7m-hwp2": {
           "cve": "CVE-2026-19552",
           "sha256": "f4910dea36fd6da8820be886a7c568c07aa58b557a65bb0f55aafc90d7a32536"
@@ -51,9 +87,21 @@
           "cve": "CVE-2026-16052",
           "sha256": "7a6c5c34897195b9cab622b932dc4d133bf137f5490cd3bc75edd883ef20d211"
         },
+        "CGA-jjp2-fcfv-6qhw": {
+          "cve": "CVE-2026-137951",
+          "sha256": "202a9006e138d21afbe21d296c8eb60ecf71b46d718897745801a5ae29890de1"
+        },
+        "CGA-jx85-7mw9-46f9": {
+          "cve": "CVE-2026-137992",
+          "sha256": "d3b286e4b824df2cffbb2e349afda80691304c27e8f5f4016caa8e231a5c7f15"
+        },
+        "CGA-m498-2mcj-cwcc": {
+          "cve": "CVE-2026-115456",
+          "sha256": "14057340581b6e1751986099041aeb55ffb0b8a75f4c78e9336e15317038e33e"
+        },
         "CGA-xmmp-2vwg-4g92": {
           "cve": "CVE-2026-119586",
-          "sha256": "6afba3d4766ac1a45b99cdbc087e581c81c0456f26e58251efa1995db29b1f77"
+          "sha256": "f5225fddb286d50aa64271ac07aaba7efe623908543b42c138e35b6f47647ce0"
         }
       },
       "collector_sha256": {
@@ -80,15 +128,27 @@
     "tests/packaged_local_worker_probe.py": "f394888234fcaf88ead31b480b9a5d55a7c3a6de9a8a07d126c6c37b3c82b9b7"
   },
   "decisions": {
+    "CVE-2026-115456": {
+      "disposition": "unreachable",
+      "reason": "No packaged consumer loads libmpdec++ or libstdc++; std::from_chars has no application path."
+    },
     "CVE-2026-119586": {
       "disposition": "component_absent",
       "reason": "Affected SQLite .recover command-line shell is absent."
+    },
+    "CVE-2026-125709": {
+      "disposition": "unreachable",
+      "reason": "No packaged consumer loads libmpdec++ or libstdc++; affected C++ stream writes have no application path."
     },
     "CVE-2026-137951": {
       "disposition": "unreachable",
       "reason": "Packaged application does not import or call an XML parser; pyexpat is the sole native libexpat consumer."
     },
     "CVE-2026-137992": {
+      "disposition": "unreachable",
+      "reason": "Packaged application does not import or call an XML parser; pyexpat is the sole native libexpat consumer."
+    },
+    "CVE-2026-139881": {
       "disposition": "unreachable",
       "reason": "Packaged application does not import or call an XML parser; pyexpat is the sole native libexpat consumer."
     },
@@ -115,6 +175,6 @@
     }
   },
   "review_before": "2027-02-26T00:00:00+00:00",
-  "reviewed_at": "2026-12-04T02:08:00+00:00",
+  "reviewed_at": "2026-12-10T22:26:00+00:00",
   "schema": 1
 }

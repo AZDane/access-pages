@@ -149,6 +149,7 @@ def main():
         guest.setUp()
         stack.callback(guest.tearDown)
         page = broker.pages.load("page-a")
+        page["description"] = "Welcome! Use the approved guest controls below."
         page["resources"] = [item for item in page["resources"] if item["id"] == "garden"]
         page["resources"][0]["actions"] = [
             {"id": "turn_on", "name": "Turn on", "service": "turn_on"}]

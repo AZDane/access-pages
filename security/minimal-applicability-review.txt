@@ -1,5 +1,56 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+Publisher feed reassessment — 2026-12-10 UTC
+
+PR #157 package run 48658764066 retained the complete publisher records and
+exact-image observations for amd64 and arm64 before the gate rejected an old
+SQLite advisory fingerprint. Compared with the last passing main package run
+47279656957, the only scope change in that advisory is Chainguard's addition
+of a fixed event at SQLite 3.55.0-r0 and a fixed status for the recorded
+3.54.1-r0 package. The packaged sqlite3 CLI remains absent, so the earlier
+CVE-2026-119586 .recover disposition still applies. The gate now pins the
+changed records; this does not claim that the image acquired the fix.
+
+The same failed run revealed six new publisher records on each architecture.
+Two extend the already reviewed Expat CVE-2026-137951 and CVE-2026-137992
+to libexpat1. Two report Expat CVE-2026-139881 for the expat source and
+libexpat1 packages; the upstream defect concerns weak XML parser hash salt
+after short /dev/urandom reads, which can permit hash flooding. The exact
+image has libexpat1 2.11.0-r0 and pyexpat is its sole native importer. The
+33 packaged application files have no XML/pyexpat import or dynamic import
+path. The existing exact runtime and native evidence and
+verify_expat_consumers check therefore bound all three Expat CVEs to an
+unreachable application path. The vulnerable library remains installed.
+
+The other two new records per architecture concern libstdc++ 16.2.0-r5:
+CVE-2026-115456 is an out-of-bounds read in std::from_chars for certain
+non-null-terminated inputs; CVE-2026-125709 concerns an overflowing C++
+stream buffer after repeated single-byte writes fail. The only inventoried
+native file needing libstdc++.so.6 is libmpdec++.so.4.0.1, and no native file
+needs libmpdec++.so.4. The application has no native or dynamic-loading
+bridge. The already enforced dependency-closure check in
+verify_glibc_consumers rejects a new libstdc++ or libmpdec++ consumer. These
+two affected library paths are unreachable from packaged application inputs;
+the installed library is not asserted to be fixed.
+
+Both image-bound runtime/native hashes match the existing policy exactly.
+The amd64 image is sha256:31aad9bb6c717a29c3fb65fa9067c5e4124e5de17417c8b24a4ce1c3712a612d;
+the arm64 image is sha256:65b37ad7f7bc85d238422e6f6a477d88cbc05aa557c01eede23d6a8c62aa94c4.
+The unfiltered Trivy reports contain no findings for the three newly
+reviewed CVEs. Only the changed SQLite fingerprint, the 12 new publisher
+fingerprints, the three bounded decisions and the reviewed-at timestamp are
+updated. The February 26, 2027 00:00 UTC deadline is unchanged. Any changed
+source, runtime, native binary, advisory scope or consumer still fails closed.
+Fresh native package jobs on the final PR commit must validate the decision.
+
+Evidence and upstream descriptions:
+https://github.com/AZDane/access-pages/actions/runs/48658764066
+https://github.com/AZDane/access-pages/actions/runs/47279656957
+https://github.com/libexpat/libexpat/pull/1542
+https://access.redhat.com/security/cve/CVE-2026-115456
+https://access.redhat.com/security/cve/CVE-2026-125709
+https://sqlite.org/draft/cves.html
+
 Patched base candidate — 2026-12-03 UTC
 
 PR #135's first package jobs found four newly HIGH Trivy records per
