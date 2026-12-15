@@ -538,7 +538,7 @@ footer a:hover {
   font-size: .8rem;
 }
 
-@media (max-width: 520px) {
+@container (max-width: 520px) {
   .resource-header {
     display: grid;
   }
@@ -799,7 +799,10 @@ footer a:hover {
   .shell {
     width: 100%;
   }
+}
 
+/* The guest pane can be narrow even when Home Assistant's viewport is wide. */
+@container (max-width: 520px) {
   .preview-toolbar {
     align-items: stretch;
     gap: 12px;
@@ -1168,7 +1171,7 @@ footer a:hover {
   }
 }
 
-@media (max-width: 350px) {
+@container (max-width: 350px) {
   /* Keep two-action controls in the equal-width mobile columns. */
   .action-grid:not(:has(> button:nth-child(2):last-child)),
   .parameter-actions {
