@@ -1,5 +1,48 @@
 Hardened runtime applicability review — 2026-11-19 UTC
 
+Expat advisory reassessment — 2026-12-15 UTC
+
+Scheduled Security run 49470538502 rejected four new publisher records on
+both architectures, covering CVE-2026-141595 and CVE-2026-141596 in expat
+and libexpat1. Fresh official publisher records have the same material scope
+as those retained in the failed run and still report pending_upstream_fix;
+no fixed package version is published in their affected ranges.
+
+CVE-2026-141595 concerns excessive work in XML start-tag processing with
+many valueless default attribute declarations. CVE-2026-141596 concerns a
+null-pointer dereference when suspending XML parsing in entity-based CDATA.
+The upstream fixes are merged for Expat 2.12.0, but the installed vendor
+library remains 2.11.0-r0. Neither decision claims that library is patched.
+
+The retained image-bound runtime and native inventories on both architectures
+match every existing policy hash. All 33 packaged application source files
+remain unchanged, with no XML/pyexpat import, parser call or dynamic import
+path. Among 144 ELF files, pyexpat is the sole libexpat.so.1 consumer. The
+existing verify_expat_consumers gate therefore bounds both new parser defects
+to unreachable application paths. This assessment covers the exact packaged
+application, not arbitrary Python programs using the installed library.
+
+Evidence image identities:
+amd64 sha256:f23ae05e67308db3757c029da61675ea40242858965cc77be599df1285e65024
+arm64 sha256:f4254e2195569a50e01a07d4f41df4e330aef49d1898d762742eee89960f0e0a
+
+Add only the eight architecture-specific publisher fingerprints, the two
+bounded decisions and their watch entries. Preserve all source, collector,
+runtime/native pins and the February 26, 2027 00:00 UTC expiry. Neither CVE
+appears in the retained unfiltered Trivy reports. The independent HIGH/CRITICAL
+gate remains unchanged and will still reject a new matching scanner finding.
+Changed advisory scope, missing watch records, altered native consumers,
+XML imports and dynamic import paths continue to fail closed. Regression
+coverage also checks parser/dynamic-import rejection after evidence hashes
+are re-bound. Fresh package jobs must validate both final PR images.
+
+Sources and retained evidence:
+https://github.com/AZDane/access-pages/actions/runs/49470538502
+https://github.com/libexpat/libexpat/pull/1535
+https://github.com/libexpat/libexpat/pull/1545
+https://advisories.cgr.dev/chainguard/v3/osv/CGA-q5jg-3m24-m822.json
+https://advisories.cgr.dev/chainguard/v3/osv/CGA-9w7c-fxr5-8gfq.json
+
 Publisher feed reassessment — 2026-12-10 UTC
 
 PR #157 package run 48658764066 retained the complete publisher records and
