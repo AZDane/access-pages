@@ -14,6 +14,10 @@
           "cve": "CVE-2026-137951",
           "sha256": "9c6e4c9e20ec1b1b2adec4b912e56c008c54ecbe5dfffbc81fafec6cecafd03f"
         },
+        "CGA-9w7c-fxr5-8gfq": {
+          "cve": "CVE-2026-141596",
+          "sha256": "8a406c224a40451cae4b0010a5915b2aa43a61a662bbc5ce1ce787192c2d406b"
+        },
         "CGA-fg25-xqx2-4xhv": {
           "cve": "CVE-2026-19552",
           "sha256": "49c180d867cd835017859b2d5772bb7daf6ba6fb7f74a7a597e381c22379d289"
@@ -34,6 +38,14 @@
           "cve": "CVE-2026-115456",
           "sha256": "bc23e313adda0a9202aab53259861d2c8f6841ed445dd4ea85b33c5e347d8f32"
         },
+        "CGA-q5jg-3m24-m822": {
+          "cve": "CVE-2026-141595",
+          "sha256": "5e778ab51098dffbee95ca6f03888dc331987b72103595b1ad43a1a2f7ee426d"
+        },
+        "CGA-rx9x-336j-gvcq": {
+          "cve": "CVE-2026-141595",
+          "sha256": "d51bd5db9d984a164010a273285d50543a68920fb3394293ef4fd7a44926a7e8"
+        },
         "CGA-v8pw-cvpg-43wc": {
           "cve": "CVE-2026-137992",
           "sha256": "99556222b1451f22ae0487e03a9358e0b44cc0879b7077c421475f5f3e9cc0eb"
@@ -41,6 +53,10 @@
         "CGA-vhgq-gjxj-mxx9": {
           "cve": "CVE-2026-137992",
           "sha256": "f2b775ece814371e08a52f58adfab0a336cd677fc7c5315a1a260dd90cb3cc7b"
+        },
+        "CGA-wq9c-p8g2-w4q7": {
+          "cve": "CVE-2026-141596",
+          "sha256": "c60d4cb73b517fdc695926f616033aa61019f05f8a065bd843bd56349e6435a5"
         },
         "CGA-xj93-rrvr-mvww": {
           "cve": "CVE-2026-139881",
@@ -87,6 +103,14 @@
           "cve": "CVE-2026-16052",
           "sha256": "7a6c5c34897195b9cab622b932dc4d133bf137f5490cd3bc75edd883ef20d211"
         },
+        "CGA-9q42-pjc3-4q8c": {
+          "cve": "CVE-2026-141595",
+          "sha256": "6a1ea8a57f5d0b558201d5f72d410b815687b8c90b906d2dc3315184c5e46791"
+        },
+        "CGA-fv7m-fp5x-f847": {
+          "cve": "CVE-2026-141595",
+          "sha256": "3de4cbaa4b89f4d970ba8db7a6ca1180a5780505a277a3ab0ce64752069c8d5c"
+        },
         "CGA-jjp2-fcfv-6qhw": {
           "cve": "CVE-2026-137951",
           "sha256": "202a9006e138d21afbe21d296c8eb60ecf71b46d718897745801a5ae29890de1"
@@ -98,6 +122,14 @@
         "CGA-m498-2mcj-cwcc": {
           "cve": "CVE-2026-115456",
           "sha256": "14057340581b6e1751986099041aeb55ffb0b8a75f4c78e9336e15317038e33e"
+        },
+        "CGA-mq4f-5m3j-4g4p": {
+          "cve": "CVE-2026-141596",
+          "sha256": "088e60097a91c846aeaf233e9e70ee7ac6cf497fdd2989071fdf611d78fcfaeb"
+        },
+        "CGA-q348-w5mw-47xj": {
+          "cve": "CVE-2026-141596",
+          "sha256": "be7374b810c10e344de2aac801023e1b82dbe136672c2adcf1e544db8beb95c7"
         },
         "CGA-xmmp-2vwg-4g92": {
           "cve": "CVE-2026-119586",
@@ -152,6 +184,14 @@
       "disposition": "unreachable",
       "reason": "Packaged application does not import or call an XML parser; pyexpat is the sole native libexpat consumer."
     },
+    "CVE-2026-141595": {
+      "disposition": "unreachable",
+      "reason": "Packaged application does not import or call an XML parser; pyexpat is the sole native libexpat consumer."
+    },
+    "CVE-2026-141596": {
+      "disposition": "unreachable",
+      "reason": "Packaged application does not import or call an XML parser; pyexpat is the sole native libexpat consumer."
+    },
     "CVE-2026-16052": {
       "disposition": "unreachable",
       "reason": "Inbound cookie parsing only; no Morsel output consumer."
@@ -175,6 +215,6 @@
     }
   },
   "review_before": "2027-02-26T00:00:00+00:00",
-  "reviewed_at": "2026-12-10T22:26:00+00:00",
+  "reviewed_at": "2026-12-15T05:30:00+00:00",
   "schema": 1
 }

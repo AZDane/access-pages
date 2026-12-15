@@ -169,6 +169,26 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_expat_consumers(runtime, native)
 
+    def test_expat_decisions_reject_rebound_xml_and_dynamic_import_paths(self):
+        # Even a re-pinned source inventory cannot approve a new parser path.
+        original = json.loads((self.evidence / 'runtime.json').read_text())
+        for field, name in (
+            ('imports', 'xml.parsers.expat'), ('imports', 'pyexpat'),
+            ('calls', 'xml.parsers.expat.ParserCreate'),
+            ('calls', 'pyexpat.ParserCreate'), ('calls', '__import__'),
+            ('calls', 'importlib.import_module'),
+        ):
+            with self.subTest(field=field, name=name):
+                runtime = deepcopy(original)
+                runtime['application'][field]['/app/0.py'] = [name]
+                self.write('runtime.json', runtime)
+                new_hash = digest((self.evidence / 'runtime.json').read_bytes())
+                self.observed['inputs_sha256']['runtime.json'] = new_hash
+                self.policy['architectures']['amd64']['inputs_sha256']['runtime.json'] = new_hash
+                self.save()
+                with self.assertRaisesRegex(ValueError, 'XML'):
+                    self.check()
+
     def test_glibc_aliases_internal_entrypoints_and_loaded_forms_require_review(self):
         for symbol in ('__isoc23_vswscanf', '__nldbl_vfwscanf', 'rpmatch', 'advance',
                        'step', '__re_compile_pattern', 're_search_2', 'regexec',

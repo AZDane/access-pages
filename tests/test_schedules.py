@@ -76,6 +76,11 @@ class SchedulerFixture:
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.now = instant("2026-11-14T08:59:00+00:00")
+        # Scheduling and activity retention must advance on the same test clock.
+        self.enterContext(patch(
+            "activity._now",
+            side_effect=lambda: datetime.fromtimestamp(self.now, timezone.utc),
+        ))
         pages = PageStore(self.root / "pages")
         pages.create(VALID_PAGE)
         self.store = ScheduleStore(self.root / "admin" / "schedules.sqlite3")
