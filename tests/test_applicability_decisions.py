@@ -8,10 +8,10 @@ import tempfile
 import unittest
 
 from security.applicability_decisions import (
-    QURL_ADVISORIES, REVIEWED_CVES, digest, verify, verify_expat_consumers,
+    REVIEWED_CVES, digest, verify, verify_expat_consumers,
     verify_glibc_consumers, verify_qurl,
 )
-from security.advisory_scope import advisory_fingerprint, finding_fingerprint
+from security.advisory_scope import advisory_fingerprint
 
 
 class ApplicabilityDecisionTests(unittest.TestCase):
@@ -217,66 +217,38 @@ class ApplicabilityDecisionTests(unittest.TestCase):
                                    'undefined': [], 'needed': ['libstdc++.so.6']}])
 
 
-class QurlApplicabilityTests(unittest.TestCase):
+class QurlInventoryTests(unittest.TestCase):
     def setUp(self):
-        self.runtime = {'qurl': {'html_functions': [], 'openpgp_functions': [], 'function_count': 2000}}
-        self.advisories = {key: {'id': key, 'aliases': [value], 'affected': []}
-                           for key, value in QURL_ADVISORIES.items()}
-        findings = [{'VulnerabilityID': value, 'Severity': 'HIGH', 'PkgName': 'reviewed-fixture'}
-                    for value in QURL_ADVISORIES.values()]
-        self.policy = {'advisories': {key: advisory_fingerprint(value) for key, value in self.advisories.items()},
-                       'findings': {v['VulnerabilityID']: finding_fingerprint(v) for v in findings}}
-        targets = ['usr/local/bin/qurl', 'app/third_party_licenses/qurl-4.2.0-linux-amd64.spdx.json',
-                   'app/third_party_licenses/qurl-4.2.0-linux-arm64.spdx.json']
-        self.report = {'Results': [{'Type': 'gobinary', 'Target': target,
-                                   'Vulnerabilities': deepcopy(findings)} for target in targets]}
+        self.report = {'Results': []}
+        for path in ['usr/local/bin/qurl', 'app/third_party_licenses/qurl-4.11.0-linux-amd64.spdx.json',
+                     'app/third_party_licenses/qurl-4.11.0-linux-arm64.spdx.json']:
+            version = 'v4.11.0' if path.endswith('/qurl') else 'v1.8.1-0.20261218011935-b1be136c2376'
+            packages = {'stdlib': 'v1.27.5', 'github.com/layervai/qurl-connector': 'v0.14.12',
+                        'golang.org/x/net': 'v0.64.0', 'github.com/layervai/qurl-integrations': version}
+            self.report['Results'].append({'Type': 'gobinary', 'Target': path,
+                'Packages': [{'Name': k, 'Version': v} for k, v in packages.items()]})
 
-    def check(self):
-        return verify_qurl(self.report, self.runtime, self.policy, self.advisories)
-
-    def test_only_exact_reviewed_target_findings_are_assessed(self):
-        self.report['Results'].append({'Type': 'gobinary', 'Target': 'new-binary',
-                                      'Vulnerabilities': deepcopy(self.report['Results'][0]['Vulnerabilities'])})
-        result = self.check()
-        self.assertEqual(len(result['finding_targets']), 9)
-        self.assertNotIn('new-binary', {row[0] for row in result['finding_targets']})
-
-    def test_changed_linkage_or_incomplete_function_table_fails(self):
-        for field, value in [('html_functions', ['golang.org/x/net/html.Render']),
-                             ('openpgp_functions', ['golang.org/x/crypto/openpgp.ReadMessage']),
-                             ('function_count', 2)]:
-            with self.subTest(field=field):
-                original = self.runtime['qurl'][field]
-                self.runtime['qurl'][field] = value
-                with self.assertRaises(ValueError):
-                    self.check()
-                self.runtime['qurl'][field] = original
-
-    def test_changed_official_scope_fails_even_when_scanner_is_unchanged(self):
-        self.advisories['GO-2026-6860']['new_scope'] = 'expanded'
-        with self.assertRaises(ValueError):
-            self.check()
-
-    def test_official_advisory_metadata_does_not_require_reapproval(self):
-        self.advisories['GO-2026-6860']['references'] = [{'url': 'https://example.com'}]
-        self.check()
-
-    def test_missing_duplicate_and_changed_findings_fail(self):
-        original = deepcopy(self.report)
-        for operation in ('missing', 'duplicate', 'changed', 'changed_duplicate'):
-            with self.subTest(operation=operation):
-                self.report = deepcopy(original)
-                findings = self.report['Results'][0]['Vulnerabilities']
-                if operation == 'missing':
-                    findings.pop()
-                elif operation == 'duplicate':
-                    findings.append(deepcopy(findings[0]))
-                elif operation == 'changed':
-                    findings[0]['Severity'] = 'CRITICAL'
-                else:
-                    findings.append({**findings[0], 'Severity': 'CRITICAL'})
-                with self.assertRaises(ValueError):
-                    self.check()
+    def test_requires_both_inventories_and_executable(self):
+        self.assertEqual(verify_qurl(self.report)['version'], '4.11.0')
+        for index in range(3):
+            for change in ('missing', 'duplicate', 'downgrade', 'wrong_type', 'mismatch', 'wrong_release'):
+                with self.subTest(index=index, change=change), self.assertRaises(ValueError):
+                    report = deepcopy(self.report)
+                    rows = report['Results']
+                    row = rows[index]
+                    if change == 'missing':
+                        rows.pop(index)
+                    elif change == 'duplicate':
+                        rows.append(row)
+                    elif change == 'downgrade':
+                        row['Packages'][0]['Version'] = 'v1.26.11'
+                    elif change == 'wrong_type':
+                        row['Type'] = 'unknown'
+                    elif change == 'wrong_release':
+                        row['Packages'][-1]['Version'] = 'v4.2.0'
+                    else:
+                        row['Packages'].append({'Name': 'extra', 'Version': 'v1'})
+                    verify_qurl(report)
 
 
 if __name__ == '__main__':

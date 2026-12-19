@@ -28,8 +28,6 @@ def hardened_reviews(directory):
 
     for cve in sorted(policy['decisions']):
         entries.append(entry(cve, 'hardened-runtime', policy, 'hardened runtime', 'pinned inventory'))
-    for finding in sorted(policy['qurl']['findings']):
-        entries.append(entry(finding, 'qurl', policy, 'qURL', '4.2.0'))
     for variant, path in (('hardened', 'minimal/patches/manifest.json'),
                           ('standalone', 'standalone/manifest.json')):
         manifest = json.loads((directory / path).read_text())

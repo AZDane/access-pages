@@ -82,8 +82,8 @@ class MinimalAdvisoryTests(unittest.TestCase):
             {'Type': 'os-pkgs', 'Vulnerabilities': [
                 {'VulnerabilityID': 'CVE-new', 'Severity': 'HIGH'}]},
         ]}
-        unresolved = unresolved_high_findings(report, {('usr/local/bin/qurl', 'GO-reviewed')})
-        self.assertEqual({row['VulnerabilityID'] for row in unresolved}, {'GO-new', 'CVE-new'})
+        unresolved = unresolved_high_findings(report)
+        self.assertEqual({row['VulnerabilityID'] for row in unresolved}, {'GO-new', 'CVE-new', 'GO-reviewed'})
 
 
 if __name__ == '__main__':

@@ -1,7 +1,12 @@
-# Hardened Home Assistant runtime; kept identical to the evaluated recipe.
-# Reuse only the unchanged official qURL binary from our signed public release.
-# packaging/minimal/verify-base.sh verifies its signature and architecture map.
-FROM ghcr.io/azdane/access-pages-app:0.1.163@sha256:99259c306ff6b918249d5304202e7a64acd0e0c4a9a01eb7dba93cab9a9bd2cd AS qurl
+# Only the archive signed by LayerV is used. CI verifies its Sigstore bundle,
+# SPDX inventory, license and the extracted executable on both architectures.
+ARG TARGETARCH
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS qurl-amd64
+ADD --checksum=sha256:440f5fd0c031a12efff86462e8924695ab43b06d623f3d8ec5c51886d73c5ce7 https://github.com/layervai/qurl-integrations/releases/download/v4.11.0/qurl_4.11.0_linux_amd64.tar.gz /qurl.tar.gz
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS qurl-arm64
+ADD --checksum=sha256:02529085a52819b083ba83b3af0552b3ec15810a665b626f7b7d6bef92a00926 https://github.com/layervai/qurl-integrations/releases/download/v4.11.0/qurl_4.11.0_linux_arm64.tar.gz /qurl.tar.gz
+FROM qurl-${TARGETARCH} AS qurl
+RUN mkdir -p /usr/local/bin && tar -xzf /qurl.tar.gz -C /usr/local/bin qurl
 
 FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d1bc0f00c05a24cd683dedbfc646002be4721ad993f09ea3f3188e55c2bfe319 AS guest-endpoint
 WORKDIR /src
@@ -74,7 +79,7 @@ COPY homeassistant-app/local_listener.py /usr/local/bin/local_listener.py
 COPY --from=lego /out/lego /usr/local/bin/lego
 COPY --from=qurl /usr/local/bin/qurl /usr/local/bin/qurl
 ARG TARGETARCH
-RUN ["python", "-c", "import hashlib, os, pathlib; expected = {'amd64': '07e53ea1301531b4f873776f08cd02bcbe36ae728a71049a8b7f74b8840c84d9', 'arm64': '78eb88774f2b05bfab0f3afa7963e6fa70ea5e82a64d5032e9ee0a37b34f45e7'}; actual = hashlib.sha256(pathlib.Path('/usr/local/bin/qurl').read_bytes()).hexdigest(); assert actual == expected[os.environ['TARGETARCH']], 'qURL binary differs from reviewed 4.2.0 release'"]
+RUN ["python", "-c", "import hashlib, os, pathlib; expected = {'amd64': 'eee8425aa97d3e7b0b1bf6dd39779f308a82f395223b1dc3295becfa8b33a704', 'arm64': 'a2ec8aa0959d44bf956a105de46048bae819126bb697b053f6af94fded50157b'}; actual = hashlib.sha256(pathlib.Path('/usr/local/bin/qurl').read_bytes()).hexdigest(); assert actual == expected[os.environ['TARGETARCH']], 'qURL binary differs from reviewed 4.11.0 release'"]
 COPY --from=guest-endpoint /out/access-pages-guest-endpoint /usr/local/bin/access-pages-guest-endpoint
 
 EXPOSE 8080 8099 8443

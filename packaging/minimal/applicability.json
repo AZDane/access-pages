@@ -69,8 +69,8 @@
         "verify_unreachable.py": "4f7bfffc89cf99cd5c776428482611084bba82fd2bd7252071edf21cd2665f0b"
       },
       "inputs_sha256": {
-        "native.json": "a77f80ce5950b850404617d410d8045634d96ebd4031ba9a138dfed22e87ffb4",
-        "runtime.json": "12797f33f0501240f7b61a882c8976687bdfacf4edc353f6f4b031607039a0fd"
+        "native.json": "8f8f6687c0e6ca2466f05b3e72b4c587adc16513684a1bcd79e339c93ea84bbe",
+        "runtime.json": "d28349f6120bc77034ad2f276f6bba34f7c510c35d613c8b0f358644eb13c09c"
       }
     },
     "arm64": {
@@ -142,16 +142,16 @@
         "verify_unreachable.py": "4f7bfffc89cf99cd5c776428482611084bba82fd2bd7252071edf21cd2665f0b"
       },
       "inputs_sha256": {
-        "native.json": "b7a5302422e8de0102f7d7bf747e9a1329fdf5afb08117e9b4e638b86b88b99d",
-        "runtime.json": "aa8c6e4e2a52c0a002f95836de3db0f21f9874be42f3c433e7b30d62e7c1fbd7"
+        "native.json": "884297a60e17ae97a4a900181fa7111f2023a149742733ad10e596bac6cb5c9b",
+        "runtime.json": "54dfcceeb7cbdca37743b28d3810afe832edafe658a5319ba3b1642dd07e9731"
       }
     }
   },
   "controls_sha256": {
     ".dockerignore": "0d263ae8a9e03d59745c88a6713e0aea3925955235102b2283cdd38a0b8bbc6d",
-    "Dockerfile.ha-app": "190488d326b91067c1708868601fed599ba2caf88d2217bb4e8fca4129fc277d",
-    "homeassistant-app/apparmor.txt": "87f566591f49c734bfce0ece0ba160fa79a8f706980b8f8afdea6a9bb78a0a99",
-    "packaging/minimal/apparmor.txt": "70043b6d8355a9f40c9ec48e2076457ee08352ceafd98cf0b6bf01936702be5c",
+    "Dockerfile.ha-app": "f9ec58480127594d70d6b7383ee4d12135b5247edfbe2fa590ef3bd1656703ee",
+    "homeassistant-app/apparmor.txt": "f165e5d20e9fe09fee832e0db992f36a8ae5b2d0b5683e280a0c2463eda3943b",
+    "packaging/minimal/apparmor.txt": "86575aaa3ac4663461155f74f04da9dca01ce1fbe07d05e98b437fac9cb639d7",
     "packaging/minimal/patches/CVE-2026-115559.patch": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
     "packaging/minimal/patches/manifest.json": "ad876d1e7227fbc00706cc96b5c75fff130f364e27db3d1bc0abade6a9be3538",
     "packaging/minimal/prepare.py": "0b11b8a3b6a4e1f7305a45a090febf0f155fbd440f8427ec508cb5e7083e5aec",
@@ -202,18 +202,6 @@
     }
   },
   "owner": "Access Pages maintainer",
-  "qurl": {
-    "advisories": {
-      "GO-2026-5932": "cebb4eb34a65029e2a196b28b75cdab072f156c8c8a36fc797f43a2f1436db34",
-      "GO-2026-6860": "0cfe972a9eabfca612349259760f13fad5b31d52666cd9990e83997b3bfb4554",
-      "GO-2026-6866": "0427cf73e83cd781fbead91e519f53da9d1a6c7bdbb82f418ad5ce45927afdea"
-    },
-    "findings": {
-      "CVE-2026-78661": "7734d7a92749e1720c475375ffe9debe5482c5e9ccb7b7debc4dd5fb015f855b",
-      "CVE-2026-97045": "27ded8db2fb556717dc92425b6527641cac60753ddcfa54eef063551e1aeded3",
-      "GO-2026-5932": "215abbea202b0fe367523782077b0e735f680a6e49cad2e693c86e144d77dd5f"
-    }
-  },
   "review_before": "2027-02-26T00:00:00+00:00",
   "reviewed_at": "2026-12-15T05:30:00+00:00",
   "schema": 1

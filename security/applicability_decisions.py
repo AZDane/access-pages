@@ -12,19 +12,16 @@ import re
 
 try:
     from .collect_applicability import validate_runtime
-    from .advisory_scope import advisory_fingerprint, finding_fingerprint
+    from .advisory_scope import advisory_fingerprint
 except ImportError:
     from collect_applicability import validate_runtime
-    from advisory_scope import advisory_fingerprint, finding_fingerprint
+    from advisory_scope import advisory_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
 REVIEWED_CVES = {'CVE-2026-119586', 'CVE-2026-16052', 'CVE-2026-19552',
                  'CVE-2026-137951', 'CVE-2026-137992', 'CVE-2026-139881',
                  'CVE-2026-115456', 'CVE-2026-125709',
                  'CVE-2026-141595', 'CVE-2026-141596'}
-
-QURL_ADVISORIES = {'GO-2026-6860': 'CVE-2026-78661', 'GO-2026-6866': 'CVE-2026-97045',
-                   'GO-2026-5932': 'GO-2026-5932'}
 
 
 def digest(data):
@@ -92,38 +89,34 @@ def verify_expat_consumers(runtime, native):
         raise ValueError('Missing libexpat inventory')
 
 
-def verify_qurl(report, runtime, policy, advisories):
-    """Called only after verify binds this runtime/policy to fresh image evidence."""
-    if set(advisories) != set(QURL_ADVISORIES) or set(policy['advisories']) != set(QURL_ADVISORIES):
-        raise ValueError('Incomplete official qURL advisory review')
-    for key, finding in QURL_ADVISORIES.items():
-        record = advisories[key]
-        if (record['id'] != key or advisory_fingerprint(record) != policy['advisories'][key]
-                or (finding != key and finding not in record.get('aliases', []))):
-            raise ValueError('Official qURL advisory changed; reassess')
-    if (runtime['qurl']['html_functions'] != [] or runtime['qurl']['openpgp_functions'] != []
-            or runtime['qurl']['function_count'] < 1000):
-        raise ValueError('Affected qURL functions are linked or evidence is incomplete')
-    expected_targets = {'usr/local/bin/qurl',
-                        'app/third_party_licenses/qurl-4.2.0-linux-amd64.spdx.json',
-                        'app/third_party_licenses/qurl-4.2.0-linux-arm64.spdx.json'}
-    if set(policy['findings']) != set(QURL_ADVISORIES.values()):
-        raise ValueError('Unreviewed qURL finding set')
-    matches = []
-    for result in report['Results']:
-        for row in result.get('Vulnerabilities', []):
-            key = row['VulnerabilityID']
-            if (key in policy['findings'] and result['Type'] == 'gobinary'
-                    and result['Target'] in expected_targets):
-                if finding_fingerprint(row) != policy['findings'][key]:
-                    raise ValueError('qURL finding scope or severity changed; reassess')
-                matches.append((result['Target'], key))
-    expected = {(target, key) for target in expected_targets for key in QURL_ADVISORIES.values()}
-    if len(matches) != len(expected) or set(matches) != expected:
-        raise ValueError('Reviewed qURL findings changed or disappeared; reassess')
-    return {'disposition': 'component_absent', 'finding_targets': sorted(matches),
-            'official_advisory_ids': sorted(advisories),
-            'reason': 'Affected HTML/OpenPGP packages are not linked in the exact verified qURL binary'}
+def verify_qurl(report):
+    """Require the signed release's executable and both matching SPDX inventories.
+
+    No 4.2.0 finding or package-absence decision carries over. Trivy records the
+    root module by the release tag in the executable and by commit in SPDX.
+    """
+    executable = 'usr/local/bin/qurl'
+    targets = {executable, 'app/third_party_licenses/qurl-4.11.0-linux-amd64.spdx.json',
+               'app/third_party_licenses/qurl-4.11.0-linux-arm64.spdx.json'}
+    expected = {'stdlib': '1.27.5', 'github.com/layervai/qurl-connector': '0.14.12',
+                'golang.org/x/net': '0.64.0'}
+    inventories = {}
+    for row in report['Results']:
+        target = row.get('Target', '').lstrip('/')
+        if target not in targets:
+            continue
+        if row.get('Type') != 'gobinary' or target in inventories:
+            raise ValueError('Unexpected or duplicate qURL scan')
+        modules = {p['Name']: p['Version'].removeprefix('v') for p in row['Packages']}
+        if len(modules) != len(row['Packages']) or not expected.items() <= modules.items():
+            raise ValueError('Missing or stale qURL dependencies')
+        version = '4.11.0' if target == executable else '1.8.1-0.20261218011935-b1be136c2376'
+        if modules.pop('github.com/layervai/qurl-integrations', None) != version:
+            raise ValueError('Wrong qURL build')
+        inventories[target] = modules
+    if set(inventories) != targets or any(m != inventories[executable] for m in inventories.values()):
+        raise ValueError('Missing or mismatched qURL scan inventory')
+    return {'version': '4.11.0', 'targets': sorted(targets), 'module_count': len(inventories[executable])}
 
 
 def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT):
@@ -192,6 +185,5 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
     if cves != REVIEWED_CVES:
         raise ValueError('Incomplete reviewed advisory set')
     return {'advisory_ids': sorted(covered), 'cves': sorted(cves), 'decisions': decisions,
-            'qurl_policy': policy['qurl'],
             'policy_sha256': digest(raw_policy), 'review_before': policy['review_before'],
             'evidence_sha256': digest((directory / 'evidence.json').read_bytes())}
