@@ -13,8 +13,9 @@ from unittest.mock import patch
 from security.advisory_scope import advisory_fingerprint
 from security.backport_evidence import PATCHED_IDS, PATCHED_PUBLISHER_SHA256, ROOT, VENDOR_FIXED_HTTP_SHA256, verify
 from security.check_runtime_advisories import EXPECTED
+from security.runtime_backports import VENDOR_FIXED_IMAP_SHA256
 
-NOW = datetime(2026, 11, 28, 18, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 19, 18, tzinfo=timezone.utc)
 IMAGE = 'sha256:' + 'a' * 64
 
 
@@ -27,12 +28,11 @@ class BackportEvidenceTests(unittest.TestCase):
         manifest = json.loads(raw)
         self.inventory = {'runtime_backports': {'manifest': manifest,
             'manifest_sha256': hashlib.sha256(raw).hexdigest()},
-            'files': {**{p['installed_path']: p['after_sha256'] for p in manifest['patches']},
+            'files': {'/usr/lib/python3.15/imaplib.py': VENDOR_FIXED_IMAP_SHA256,
                       '/usr/lib/python3.15/http/client.py': VENDOR_FIXED_HTTP_SHA256}}
-        modules = {'CVE-2026-103995': 'http.client', 'CVE-2026-115559': 'imaplib'}
-        self.observations = {'schema': 1, 'machine': 'x86_64', 'python': '3.15.2',
-            'checks': dict.fromkeys(EXPECTED, True),
-            'library_sha256': {**{modules[p['cve']]: p['after_sha256'] for p in manifest['patches']},
+        self.observations = {'schema': 1, 'machine': 'x86_64', 'python': '3.15.3',
+            'checks': dict.fromkeys(EXPECTED, True), 'http_length_consistency': True,
+            'library_sha256': {'imaplib': VENDOR_FIXED_IMAP_SHA256,
                                'http.client': VENDOR_FIXED_HTTP_SHA256}}
         self.decision = {'image_id': IMAGE, 'architecture': 'amd64', 'complete': True,
             'promotion_allowed': True, 'failed_checks': [], 'collected_at': NOW.isoformat(),
@@ -95,6 +95,17 @@ class BackportEvidenceTests(unittest.TestCase):
         self.write_evidence()
         with self.assertRaises(ValueError):
             self.verify()
+
+    def test_conflicting_lengths_need_independent_runtime_proof(self):
+        del self.observations['http_length_consistency']
+        self.write_evidence()
+        with self.assertRaisesRegex(ValueError, 'Content-Length'):
+            self.verify()
+        for invalid in (False, 'true', 1, None):
+            self.observations['http_length_consistency'] = invalid
+            self.write_evidence()
+            with self.assertRaisesRegex(ValueError, 'Content-Length'):
+                self.verify()
 
     def test_publisher_scope_changes_require_new_review(self):
         for key in self.publisher:
