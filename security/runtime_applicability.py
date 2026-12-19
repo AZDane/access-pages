@@ -62,6 +62,23 @@ def expat_controls():
     return {'single_byte_control': decoded == ['\u00e9'], 'multibyte_rejected': rejected}
 
 
+def glibc_provenance():
+    """Read the individual SPDX documents shipped by the base image."""
+    result = {}
+    for package in ('glibc-2.44', 'glibc-2.44-locale-posix', 'ld-linux-2.44'):
+        path = Path('/var/lib/db/sbom') / f'{package}-2.44-r38.spdx.json'
+        if path.is_symlink() or not path.is_file():
+            raise ValueError('Missing glibc package provenance')
+        raw = path.read_bytes()
+        components = json.loads(raw)['packages']
+        result[package] = {
+            'sha256': hashlib.sha256(raw).hexdigest(),
+            'components': sorted([[item['name'], item['versionInfo']] for item in components
+                                  if item['name'] in {package, 'glibc-2.44.yaml', 'gnutools/glibc'}]),
+        }
+    return result
+
+
 def collect():
     binary = Path('/usr/local/bin/qurl').read_bytes()
     functions = go_functions(binary)
@@ -79,6 +96,7 @@ def collect():
         'scope': 'Observations only; source review and an explicit bounded decision remain required',
         'application': source_evidence(paths),
         'library_and_config_sha256': configurations,
+        'glibc_provenance': glibc_provenance(),
         'commands': {name: shutil.which(name) for name in ('sqlite3', 'xmlwf', 'sh', 'bash', 'openssl')},
         'qurl': {
             'sha256': hashlib.sha256(binary).hexdigest(), 'function_count': len(functions),

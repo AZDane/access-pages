@@ -2,21 +2,33 @@
   "amd64": [
     "CGA-9w7c-fxr5-8gfq",
     "CGA-fg25-xqx2-4xhv",
-    "CGA-j5rh-j6r4-4cgf",
+    "CGA-j2fc-7pmf-m8vx",
     "CGA-m8px-jh69-pj3g",
     "CGA-mj98-xvc8-76m8",
+    "CGA-mx57-2j7q-2rhp",
+    "CGA-p76g-c237-jqf3",
+    "CGA-q5f8-h633-w9r7",
     "CGA-q5jg-3m24-m822",
+    "CGA-qr4r-229h-87g5",
     "CGA-rx9x-336j-gvcq",
-    "CGA-wq9c-p8g2-w4q7"
+    "CGA-wq9c-p8g2-w4q7",
+    "CGA-xhm5-5mwj-gpg9",
+    "CGA-xmhc-x696-2775"
   ],
   "arm64": [
+    "CGA-6m32-3xmq-q2fw",
     "CGA-6xgj-68hx-crr2",
     "CGA-74hh-3h7m-hwp2",
+    "CGA-8w8c-h2fm-635f",
     "CGA-9m3c-7g25-798x",
     "CGA-9q42-pjc3-4q8c",
+    "CGA-fh8c-8553-wx8j",
     "CGA-fv7m-fp5x-f847",
+    "CGA-h638-88cj-g268",
+    "CGA-m62m-76qq-qxqh",
     "CGA-mq4f-5m3j-4g4p",
     "CGA-q348-w5mw-47xj",
-    "CGA-xmmp-2vwg-4g92"
+    "CGA-qhpf-j4c6-m43f",
+    "CGA-w692-fvpv-j2jv"
   ]
 }
