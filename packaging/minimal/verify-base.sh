@@ -5,9 +5,9 @@ mkdir -p "$destination"
 issuer=https://token.actions.githubusercontent.com
 identity=https://github.com/chainguard-images/images/.github/workflows/release.yaml@refs/heads/main
 repository=cgr.dev/chainguard/python
-index=sha256:54479ac01996bc9a46d6766cbc7986d7f33f53cd57b1d50fba7b288ee7f06a2d
-amd64=sha256:000481dc8c0792af1b8f1d6ef8d75acc95bda5f716e03c86f77d9ce3d6870fb0
-arm64=sha256:cfb227eb174d77d8e48e02cb8b84036b62eeba646e8842883b323ea4cb8126aa
+index=sha256:1dca1874f8172e0dcd241189a0677e59295b9615983dd29eed68a012d33d3613
+amd64=sha256:e13f9443a1d9627cb25af659ac554ec5c67b2144ef6f0b1b30e175c70e4e20f9
+arm64=sha256:d92d42a04bcb04fea81f32691c331fcdfd0f05ef3c13cae974e873fd393a9dbf
 # A pin update must update the reviewed manifest mapping as well.
 grep -Fx "FROM $repository:latest@$index" Dockerfile.ha-app
 docker buildx imagetools inspect --raw "$repository@$index" > "$destination/index.json"

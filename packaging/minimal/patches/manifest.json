@@ -1,21 +1,21 @@
 {
-  "base_index": "sha256:54479ac01996bc9a46d6766cbc7986d7f33f53cd57b1d50fba7b288ee7f06a2d",
+  "base_index": "sha256:1dca1874f8172e0dcd241189a0677e59295b9615983dd29eed68a012d33d3613",
   "owner": "Access Pages maintainer",
-  "patches": [
+  "patches": [],
+  "replacement": "Check the unmodified HTTP and IMAP modules and their behavior against the reviewed upstream fixes until the corresponding publisher records close.",
+  "review_before": "2027-02-26T00:00:00+00:00",
+  "reviewed_at": "2026-12-19T00:00:00+00:00",
+  "schema": 1,
+  "vendor_fixes": [
     {
-      "after_sha256": "18b47ca17656420e36eeaddcfb172751a6b88478d5761a7b4d733c590a274de9",
-      "before_sha256": "ebb09bab21dbabf7414aca19d8334aea67fa1c21b1cefa83149ad3ae14957570",
       "cve": "CVE-2026-115559",
       "installed_path": "/usr/lib/python3.15/imaplib.py",
-      "patch_file": "CVE-2026-115559.patch",
-      "patch_sha256": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
-      "source_file": "Lib/imaplib.py",
-      "upstream_commit": "2f0e294d85c905691e360586ebd1d1f7e7a1f5df",
-      "upstream_url": "https://github.com/python/cpython/commit/2f0e294d85c905691e360586ebd1d1f7e7a1f5df"
+      "sha256": "dfeb79a229189a75fc14c9d22bc544f3930dd48dd7543508d57c32b3b8a0305e"
+    },
+    {
+      "cve": "CVE-2026-147483",
+      "installed_path": "/usr/lib/python3.15/http/client.py",
+      "sha256": "3fb24aa27018252f986a06f1269b8c8d237d502f6607299efb86d48b136382d5"
     }
-  ],
-  "replacement": "Remove backports when an official vendor image passes the same regression tests; do not extend the review without new evidence.",
-  "review_before": "2027-02-26T00:00:00+00:00",
-  "reviewed_at": "2026-11-28T00:00:00+00:00",
-  "schema": 1
+  ]
 }

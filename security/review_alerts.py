@@ -31,6 +31,9 @@ def hardened_reviews(directory):
     for variant, path in (('hardened', 'minimal/patches/manifest.json'),
                           ('standalone', 'standalone/manifest.json')):
         manifest = json.loads((directory / path).read_text())
+        for fix in manifest.get('vendor_fixes', []):
+            entries.append(entry(fix['cve'], variant + '-vendor-fix', manifest,
+                                 variant + ' Python vendor fix', '3.15.3'))
         for patch in manifest['patches']:
             entries.append(entry(patch['cve'], variant + '-backport', manifest,
                                  variant + ' Python backport', '3.15.2'))

@@ -1,7 +1,7 @@
 """Verify bounded candidate applicability reviews without filtering raw findings.
 
 The owner adopts these proposed assessments through the protected PR workflow.
-This is not a claim that the installed libraries are patched.
+Vendor fixes require separate package and upstream source evidence.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -18,7 +18,11 @@ except ImportError:
     from advisory_scope import advisory_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
-REVIEWED_CVES = {'CVE-2026-119586', 'CVE-2026-16052', 'CVE-2026-19552',
+GLIBC_FIXES = {'CVE-2026-145112', 'CVE-2026-146837'}
+GLIBC_PACKAGES = {'glibc-2.44', 'glibc-2.44-locale-posix', 'ld-linux-2.44'}
+GLIBC_SOURCE = 'ee48e27846ae649d15d995b2acd74449ee697138'
+GLIBC_RECIPE = '90dac8124b4045b40fd63e3cbd7ea5e506cd8d5b'
+REVIEWED_CVES = GLIBC_FIXES | {'CVE-2026-16052', 'CVE-2026-19552',
                  'CVE-2026-137951', 'CVE-2026-137992', 'CVE-2026-139881',
                  'CVE-2026-115456', 'CVE-2026-125709',
                  'CVE-2026-141595', 'CVE-2026-141596'}
@@ -30,6 +34,22 @@ def digest(data):
 
 def fingerprint(data):
     return digest(json.dumps(data, sort_keys=True, separators=(',', ':')).encode())
+
+
+def verify_glibc_fixes(runtime, native, architecture):
+    # Full SPDX and ELF identities are also covered by the architecture-specific
+    # runtime.json and native.json pins. Never infer a fix from an APK version.
+    sources = runtime.get('glibc_provenance', {})
+    if set(sources) != GLIBC_PACKAGES:
+        raise ValueError('Incomplete glibc provenance')
+    for package, info in sources.items():
+        expected = sorted([[package, '2.44-r38'], ['glibc-2.44.yaml', GLIBC_RECIPE],
+                           ['gnutools/glibc', GLIBC_SOURCE]])
+        if info.get('components') != expected or not re.fullmatch('[0-9a-f]{64}', info.get('sha256', '')):
+            raise ValueError('Unreviewed glibc package, recipe or source')
+    loader = {'amd64': 'ld-linux-x86-64.so.2', 'arm64': 'ld-linux-aarch64.so.1'}[architecture]
+    if not {'/usr/lib/libc.so.6', '/usr/lib/' + loader} <= {entry['path'] for entry in native}:
+        raise ValueError('Missing glibc native inventory')
 
 
 def verify_glibc_consumers(native):
@@ -132,8 +152,9 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
         raise ValueError('Invalid, future or expired applicability review')
     decisions = policy['decisions']
     if set(decisions) != REVIEWED_CVES or any(
-            row['disposition'] not in {'component_absent', 'unreachable'} or not row['reason']
-            for row in decisions.values()):
+            row['disposition'] not in ({'vendor_fixed'} if cve in GLIBC_FIXES
+                                       else {'component_absent', 'unreachable'}) or not row['reason']
+            for cve, row in decisions.items()):
         raise ValueError('Unreviewed applicability decision set')
     for name, expected in policy['controls_sha256'].items():
         path = Path(name)
@@ -162,6 +183,7 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
     runtime = json.loads((directory / 'runtime.json').read_text())
     native = json.loads((directory / 'native.json').read_text())
     validate_runtime(runtime, architecture)
+    verify_glibc_fixes(runtime, native, architecture)
     verify_glibc_consumers(native)
     verify_expat_consumers(runtime, native)
     collectors = {'collect_applicability.py', 'runtime_applicability.py', 'verify_unreachable.py'}
@@ -172,6 +194,7 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
         if actual != observed['collector_sha256'][name] or actual != expected['collector_sha256'][name]:
             raise ValueError('Applicability collector changed')
     covered, cves = [], set()
+    glibc_packages = {cve: set() for cve in GLIBC_FIXES}
     for advisory_id, reviewed_advisory in expected['advisories'].items():
         record = publisher.get(advisory_id)
         if record is None or advisory_fingerprint(record) != reviewed_advisory['sha256']:
@@ -180,8 +203,15 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
         upstream_cves = {value for value in record.get('upstream', []) if value.startswith('CVE-')}
         if record['id'] != advisory_id or upstream_cves != {cve} or cve not in REVIEWED_CVES:
             raise ValueError('Applicability advisory scope mismatch')
+        if cve in GLIBC_FIXES:
+            packages = {item['package']['name'] for item in record['affected']}
+            if len(packages) != 1 or not packages <= GLIBC_PACKAGES or packages & glibc_packages[cve]:
+                raise ValueError('Unexpected glibc advisory scope')
+            glibc_packages[cve].update(packages)
         covered.append(advisory_id)
         cves.add(cve)
+    if any(packages != GLIBC_PACKAGES for packages in glibc_packages.values()):
+        raise ValueError('Missing glibc package advisory')
     if cves != REVIEWED_CVES:
         raise ValueError('Incomplete reviewed advisory set')
     return {'advisory_ids': sorted(covered), 'cves': sorted(cves), 'decisions': decisions,

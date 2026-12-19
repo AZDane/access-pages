@@ -14,13 +14,13 @@ import sys
 import sysconfig
 from zoneinfo import ZoneInfo
 
-assert sys.version_info[:3] == (3, 15, 2), sys.version
+assert sys.version_info[:3] == (3, 15, 3), sys.version
 assert sys.version_info.releaselevel == 'final', sys.version
 assert platform.freedesktop_os_release()['ID'] == 'wolfi'
 assert platform.freedesktop_os_release()['VERSION_ID'] == '20230201'
 for executable in (sys.executable, '/usr/local/bin/python', '/usr/local/bin/python3'):
     assert Path(executable).resolve() == Path('/usr/bin/python3.15')
-assert sqlite3.sqlite_version_info == (3, 54, 1), sqlite3.sqlite_version
+assert sqlite3.sqlite_version_info == (3, 55, 0), sqlite3.sqlite_version
 assert ssl.OPENSSL_VERSION.startswith('OpenSSL 4.0.4 '), ssl.OPENSSL_VERSION
 packages = {}
 for record in Path('/lib/apk/db/installed').read_text().strip().split('\n\n'):
@@ -28,13 +28,14 @@ for record in Path('/lib/apk/db/installed').read_text().strip().split('\n\n'):
     if fields:
         assert fields['P'] not in packages
         packages[fields['P']] = fields['V']
-assert len(packages) == 30, packages
+assert len(packages) == 35, packages
 for package, version in {
-    'python-3.15': '3.15.2_git20261127-r0',
-    'sqlite-libs': '3.54.1-r1',
-    'openssl-4.0-libssl': '4.0.4-r0',
-    'openssl-4.0-libcrypto': '4.0.4-r0',
-    'ca-certificates-bundle': '20261020-r1',
+    'python-3.15': '3.15.3_git20261218-r0',
+    'glibc-2.44': '2.44-r38',
+    'sqlite-libs': '3.55.0-r0',
+    'openssl-4.0-libssl': '4.0.4-r6',
+    'openssl-4.0-libcrypto': '4.0.4-r6',
+    'ca-certificates-bundle': '20261118-r0',
 }.items():
     assert packages[package] == version, (package, packages.get(package))
 for command in ('sh', 'bash', 'apk', 'apt', 'dpkg', 'pip', 'mount', 'umount', 'nsenter', 'infocmp', 'perl'):

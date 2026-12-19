@@ -8,7 +8,8 @@ import tempfile
 import unittest
 
 from security.applicability_decisions import (
-    REVIEWED_CVES, digest, verify, verify_expat_consumers,
+    GLIBC_FIXES, GLIBC_PACKAGES, GLIBC_RECIPE, GLIBC_SOURCE, REVIEWED_CVES,
+    digest, verify, verify_expat_consumers, verify_glibc_fixes,
     verify_glibc_consumers, verify_qurl,
 )
 from security.advisory_scope import advisory_fingerprint
@@ -24,8 +25,6 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         self.image = 'sha256:' + 'a' * 64
         self.policy = json.loads(Path('packaging/minimal/applicability.json').read_text())
         self.now = datetime.fromisoformat(self.policy['reviewed_at']) + timedelta(hours=12)
-        self.policy['decisions'] = {cve: {'disposition': 'unreachable', 'reason': 'fixture'}
-                                    for cve in REVIEWED_CVES}
         for name in self.policy['controls_sha256']:
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -38,9 +37,15 @@ class ApplicabilityDecisionTests(unittest.TestCase):
                    'qurl': {'sha256': 'c' * 64, 'function_count': 2000},
                    'commands': dict.fromkeys(('sqlite3', 'xmlwf', 'sh', 'bash', 'openssl')),
                    'library_and_config_sha256': {'ssl.py': 'd' * 64},
+                   'glibc_provenance': {
+                       name: {'sha256': 'd' * 64, 'components': sorted([
+                           [name, '2.44-r38'], ['glibc-2.44.yaml', GLIBC_RECIPE],
+                           ['gnutools/glibc', GLIBC_SOURCE]])} for name in GLIBC_PACKAGES},
                    'python_tls': {'default_ciphers': ['TLS_AES_256_GCM_SHA384']}}
         self.write('runtime.json', runtime)
         self.write('native.json', [
+            {'path': '/usr/lib/libc.so.6', 'sha256': 'e' * 64, 'undefined': [], 'needed': []},
+            {'path': '/usr/lib/ld-linux-x86-64.so.2', 'sha256': 'd' * 64, 'undefined': [], 'needed': []},
             {'path': '/usr/lib/libexpat.so.1.14.0', 'sha256': 'e' * 64,
              'undefined': [], 'needed': []},
             {'path': '/usr/lib/python3.15/lib-dynload/pyexpat.cpython-315-x86_64-linux-gnu.so',
@@ -54,7 +59,12 @@ class ApplicabilityDecisionTests(unittest.TestCase):
             path.write_bytes(b'reviewed collector')
             collectors[name] = digest(path.read_bytes())
         self.publisher = {f'CGA-test-{i}': {'id': f'CGA-test-{i}', 'upstream': [cve], 'affected': []}
-                          for i, cve in enumerate(sorted(REVIEWED_CVES))}
+                          for i, cve in enumerate(sorted(REVIEWED_CVES - GLIBC_FIXES))}
+        for cve in GLIBC_FIXES:
+            for package in GLIBC_PACKAGES:
+                key = f'CGA-test-{package}-{cve}'
+                self.publisher[key] = {'id': key, 'upstream': [cve],
+                                       'affected': [{'package': {'name': package}}]}
         self.policy['architectures']['amd64'] = {
             'inputs_sha256': inputs, 'collector_sha256': collectors,
             'advisories': {key: {'cve': value['upstream'][0], 'sha256': advisory_fingerprint(value)}
@@ -188,6 +198,32 @@ class ApplicabilityDecisionTests(unittest.TestCase):
                 self.save()
                 with self.assertRaisesRegex(ValueError, 'XML'):
                     self.check()
+
+    def test_vendor_fix_needs_every_glibc_component_and_matching_loader(self):
+        runtime = json.loads((self.evidence / 'runtime.json').read_text())
+        native = json.loads((self.evidence / 'native.json').read_text())
+        with self.assertRaisesRegex(ValueError, 'native inventory'):
+            verify_glibc_fixes(runtime, native, 'arm64')
+        for name in GLIBC_PACKAGES:
+            altered = deepcopy(runtime)
+            altered['glibc_provenance'][name]['components'][-1][1] = 'different source'
+            with self.assertRaisesRegex(ValueError, 'Unreviewed glibc'):
+                verify_glibc_fixes(altered, native, 'amd64')
+            del altered['glibc_provenance'][name]
+            with self.assertRaisesRegex(ValueError, 'Incomplete glibc'):
+                verify_glibc_fixes(altered, native, 'amd64')
+
+    def test_glibc_records_cannot_be_dropped_or_reclassified(self):
+        cve = 'CVE-2026-145112'
+        self.policy['decisions'][cve]['disposition'] = 'unreachable'
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'Unreviewed applicability'):
+            self.check()
+        self.policy['decisions'][cve]['disposition'] = 'vendor_fixed'
+        del self.policy['architectures']['amd64']['advisories']['CGA-test-ld-linux-2.44-' + cve]
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'Missing glibc'):
+            self.check()
 
     def test_glibc_aliases_internal_entrypoints_and_loaded_forms_require_review(self):
         for symbol in ('__isoc23_vswscanf', '__nldbl_vfwscanf', 'rpmatch', 'advance',

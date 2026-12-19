@@ -39,6 +39,15 @@ its Debian baseline remain as historical policy for the older runtime.
 Image secret/configuration checks and repository/history checks remain separate.
 No finding is deleted, hidden, or assigned a lower severity by this policy.
 
+## Candidate runtime refresh (2026-12-19)
+
+The [qURL 4.11.0 review](qurl-4.11.0-review.md) retires the 4.2.0 decisions.
+All HIGH and CRITICAL scanner findings block the candidate. The
+[runtime review](minimal-applicability-review.txt) covers the signed Chainguard
+refresh and distinguishes unchanged application-path decisions from upstream
+fixes in the installed packages. The February 26 deadline stays in effect.
+Both native container jobs must reproduce the inventories and behavior.
+
 ## Production runtime refresh in PR #109 (2026-11-28)
 
 The merged maintenance PR pins a newer official Chainguard Python runtime. Its

@@ -53,6 +53,19 @@ def content_length(value, response_class=http.client.HTTPResponse):
         response.close()
 
 
+def consistent_lengths():
+    """Check both separate and comma-separated fields on the hardened runtime."""
+    for separator in (', ', '\r\nContent-Length: '):
+        if content_length('5' + separator + '5') != 5:
+            return False
+        try:
+            content_length('5' + separator + '6')
+        except http.client.HTTPException:
+            continue
+        return False
+    return True
+
+
 def valid_chunk(response_class=http.client.HTTPResponse):
     response = response_class(MemorySocket(
         b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n'
@@ -106,6 +119,9 @@ def collect():
         'library_sha256': {m.__name__: hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest()
                            for m in (http.client, imaplib)},
         'checks': checks,
+        # Required by the hardened vendor-fix gate. The standalone image
+        # retains a separate Python build and its own reviewed patch set.
+        'http_length_consistency': consistent_lengths(),
         'scope': 'Installed-library behavior, not an end-to-end application exploit or waiver',
     }
 

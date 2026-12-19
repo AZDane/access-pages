@@ -24,13 +24,11 @@ Its exact pinned Source Code Form, including the license, is supplied in
 `third_party_licenses/yamux-source/` in both the source distribution and
 container image. Access Pages has not modified that source.
 
-The final Home Assistant base image is Python 3.15.2 on Debian Trixie. Its exact license is retained
-at `/usr/local/lib/python3.15/LICENSE.txt` in the image and copied to
-`third_party_licenses/Python-3.15.2-LICENSE` in this source distribution.
-The runtime removes pip and ensurepip, including their vendored dependencies;
-the application uses only the Python standard library.
-Debian base-image package license/copyright records remain under
-`/usr/share/doc` in the final image. The locally served
+The Home Assistant runtime uses Chainguard Python 3.15.3 on Wolfi.
+Its license at `/usr/lib/python3.15/LICENSE.txt` is byte-identical to
+`third_party_licenses/Python-3.15.2-LICENSE`. The runtime removes pip
+and ensurepip. The application uses the Python standard library.
+The locally served
 `static/vendor/qrcodegen.js` retains its complete MIT notice in its header.
 
 | Embedded module | Version | SPDX license(s) | Supplied license/notice files |
