@@ -275,6 +275,7 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
+          bash tests/check_upstream_glibc.sh "access-pages-app:$ARCH" "$ARCH" upstream-glibc
           bash tests/check_upstream_python.sh access-pages:standalone-test "$ARCH" upstream-standalone
           bash tests/check_upstream_python.sh "access-pages-app:$ARCH" "$ARCH" upstream-app
           python3 security/collect_applicability.py "access-pages-app:$ARCH" --architecture "$ARCH" --output applicability-app
@@ -292,6 +293,7 @@ jobs:
             applicability-app/
             upstream-app/
             upstream-standalone/
+            upstream-glibc/
             base-verification/
             runtime-standalone/
             runtime-app/
