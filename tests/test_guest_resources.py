@@ -27,7 +27,7 @@ class DeviceRecoveryTests(unittest.TestCase):
 
     def test_status_requires_exact_protocol_binary_mode_and_owned_pid(self):
         with tempfile.TemporaryDirectory() as temp:
-            for mode, expected in (("per-share", "6/4.11.0/per-share"), ("single", "6/4.11.0")):
+            for mode, expected in (("per-share", "6/4.11.2/per-share"), ("single", "6/4.11.2")):
                 publisher = ConnectorPublisher(Path(temp) / "state", api_base_url="https://api.invalid", enrollment_key="key", mode=mode)
                 publisher.daemon = Mock(pid=1234)
                 socket_path = publisher.state / "daemon.sock"
@@ -38,10 +38,12 @@ class DeviceRecoveryTests(unittest.TestCase):
                     ("5/3.5.0/per-share", 1234, False),
                     ("5/3.5.0-access-pages.1/per-share", 1234, False),
                     ("5/2.6.0/per-share", 1234, False),
-                    ("4/4.11.0/per-share", 1234, False),
+                    ("4/4.11.2/per-share", 1234, False),
                     ("6/4.2.0/per-share", 1234, False),
                     ("6/4.2.0", 1234, False),
-                    ("6/4.11.0" if mode == "per-share" else "6/4.11.0/per-share", 1234, False),
+                    ("6/4.11.0/per-share", 1234, False),
+                    ("6/4.11.0", 1234, False),
+                    ("6/4.11.2" if mode == "per-share" else "6/4.11.2/per-share", 1234, False),
                     (expected, 5678, False),
                     (expected, 0, False),
                     (expected, None, False),
@@ -517,7 +519,7 @@ class DeviceRecoveryTests(unittest.TestCase):
             publisher = ConnectorPublisher(Path(temp) / "state", api_base_url="https://api.invalid", enrollment_key="retained-secret")
             self._enroll_fixture(publisher, shares=True)
             popen.return_value.poll.return_value = None
-            with patch.object(publisher, "_ipc", return_value={"job_version": "6/4.11.0/per-share"}):
+            with patch.object(publisher, "_ipc", return_value={"job_version": "6/4.11.2/per-share"}):
                 publisher._start()
             args = popen.call_args.args[0]
             self.assertIn("--supervision", args)

@@ -42,6 +42,8 @@ No finding is deleted, hidden, or assigned a lower severity by this policy.
 ## Candidate runtime refresh (2026-12-19)
 
 The [qURL 4.11.0 review](qurl-4.11.0-review.md) retires the 4.2.0 decisions.
+The [qURL 4.11.2 review](qurl-4.11.2-review.md) verifies the subsequent
+controller-recovery update and preserves the bounded runtime assessments.
 All HIGH and CRITICAL scanner findings block the candidate. The
 [runtime review](minimal-applicability-review.txt) covers the signed Chainguard
 refresh and distinguishes unchanged application-path decisions from upstream

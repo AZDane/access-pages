@@ -13,10 +13,10 @@ class PackagingTests(unittest.TestCase):
         dockerfile = (ROOT / "Dockerfile.ha-app").read_text()
         for arch in ("amd64", "arm64"):
             self.assertRegex(dockerfile, r"ADD --checksum=sha256:[a-f0-9]{64} https://github.com/"
-                             rf"layervai/qurl-integrations/releases/download/v4\.11\.0/qurl_4\.11\.0_linux_{arch}\.tar\.gz ")
+                             rf"layervai/qurl-integrations/releases/download/v4\.11\.2/qurl_4\.11\.2_linux_{arch}\.tar\.gz ")
         self.assertIn("verify-qurl.sh", (ROOT / "packaging/minimal/verify-base.sh").read_text())
-        for checksum in ('eee8425aa97d3e7b0b1bf6dd39779f308a82f395223b1dc3295becfa8b33a704',
-                         'a2ec8aa0959d44bf956a105de46048bae819126bb697b053f6af94fded50157b'):
+        for checksum in ('f377ca9f9ffffe6995124b9bf6e2ae96c476f742d2b846244f4a8dac646274e5',
+                         '19ea3c57810312d30bff14e17331a8584106fa25d7e208356cff8c31e240b250'):
             self.assertIn(checksum, dockerfile)
         self.assertNotIn("LEGACY_PUBLIC_PUBLISH", (ROOT / "guest_resources.py").read_text())
 
@@ -36,14 +36,14 @@ class PackagingTests(unittest.TestCase):
         go_license = (directory / "Go-1.26.11-and-1.27.3-LICENSE").read_text(encoding="utf-8")
         self.assertIn("Copyright 2009 The Go Authors", go_license)
         self.assertIn("Redistributions in binary form must reproduce", go_license)
-        self.assertIn("LayerV", (directory / "qurl-4.11.0-LICENSE").read_text(encoding="utf-8"))
+        self.assertIn("LayerV", (directory / "qurl-4.11.2-LICENSE").read_text(encoding="utf-8"))
         self.assertIn("PYTHON SOFTWARE FOUNDATION", (directory / "Python-3.15.2-LICENSE").read_text(encoding="utf-8"))
         self.assertTrue((directory / "yamux-source" / "session.go").is_file())
         for arch in ("amd64", "arm64"):
-            packages = json.loads((directory / f"qurl-4.11.0-linux-{arch}.spdx.json").read_text())["packages"]
+            packages = json.loads((directory / f"qurl-4.11.2-linux-{arch}.spdx.json").read_text())["packages"]
             for package in packages:
                 name = package["name"]
-                if name == "stdlib" or name.startswith("qurl_4.11.0_"):
+                if name == "stdlib" or name.startswith("qurl_4.11.2_"):
                     continue
                 module = directory / "qurl-modules" / f"{name}@{package['versionInfo']}"
                 self.assertTrue(module.is_dir(), name)

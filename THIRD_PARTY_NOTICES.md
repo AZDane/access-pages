@@ -1,19 +1,19 @@
 # Third-party notices
 
-This distribution includes the official qURL 4.11.0 binary (embedded Connector
-0.14.12), the Access Pages Go guest endpoint, the lego v5.10.3 ACME client, the
+This distribution includes the official qURL 4.11.2 binary (embedded Connector
+0.14.13), the Access Pages Go guest endpoint, the lego v5.10.3 ACME client, the
 Go standard library, Python 3.15, the local QR code library, and base-image
 operating-system packages. The lego client is used only for optional
 local-only TLS certificate provisioning. Its MIT license is supplied as
 `third_party_licenses/lego-v5.8.1-LICENSE` and is unchanged in v5.10.3.
 
 The complete license text shipped in the qURL release archive is
-`third_party_licenses/qurl-4.11.0-LICENSE` (MIT). The qURL binary, guest endpoint
+`third_party_licenses/qurl-4.11.2-LICENSE` (MIT). The qURL binary, guest endpoint
 and lego all use Go 1.27.5. The BSD-3-Clause license is byte-identical to
 the text in `third_party_licenses/Go-1.26.11-and-1.27.3-LICENSE`.
 
 The unmodified upstream SPDX inventories for both shipped architectures are
-`third_party_licenses/qurl-4.11.0-linux-{amd64,arm64}.spdx.json`. Their
+`third_party_licenses/qurl-4.11.2-linux-{amd64,arm64}.spdx.json`. Their
 module/version/license sets are identical. The archives and inventories were
 checked against the release's signed checksums. The exact license and NOTICE
 files from the corresponding pinned module archives follow below. These files
@@ -74,9 +74,9 @@ The locally served
 | `github.com/klauspost/cpuid/v2` | `v2.3.0` | `MIT` | `LICENSE` |
 | `github.com/klauspost/reedsolomon` | `v1.12.0` | `MIT` | `LICENSE` |
 | `github.com/layervai/frp` | `v1.0.12` | `Apache-2.0` | `LICENSE` |
-| `github.com/layervai/qurl-connector` | `v0.14.12` | `Apache-2.0` | `LICENSE` |
+| `github.com/layervai/qurl-connector` | `v0.14.13` | `Apache-2.0` | `LICENSE` |
 | `github.com/layervai/qurl-go` | `v0.32.0` | `MIT` | `LICENSE` |
-| `github.com/layervai/qurl-integrations` | `v1.8.1-0.20261218011935-b1be136c2376` | `MIT` | `LICENSE` |
+| `github.com/layervai/qurl-integrations` | `v1.8.1-0.20261219090131-893c572fcac3` | `MIT` | `LICENSE` |
 | `github.com/pelletier/go-toml/v2` | `v2.4.3` | `MIT` | `LICENSE` |
 | `github.com/pires/go-proxyproto` | `v0.15.0` | `Apache-2.0` | `LICENSE` |
 | `github.com/pkg/errors` | `v0.9.1` | `BSD-2-Clause` | `LICENSE` |

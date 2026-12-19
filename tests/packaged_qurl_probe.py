@@ -20,7 +20,7 @@ from layerv import LayerVError
 
 assert os.getuid() == 2103, "Run as the packaged access-pages-broker identity"
 assert ssl.create_default_context().cert_store_stats()["x509_ca"] > 0
-assert subprocess.check_output(["/usr/local/bin/qurl", "--version"], text=True).strip() == "qurl version 4.11.0"
+assert subprocess.check_output(["/usr/local/bin/qurl", "--version"], text=True).strip() == "qurl version 4.11.2"
 
 
 def publisher_at(directory, mode="per-share"):
@@ -188,7 +188,7 @@ with tempfile.TemporaryDirectory(prefix="qurl-single-probe-") as directory:
         publisher.restore()
         assert publisher.healthy()
         first_pid = publisher._ipc()["pid"]
-        assert publisher._ipc()["job_version"] == "6/4.11.0"
+        assert publisher._ipc()["job_version"] == "6/4.11.2"
         publisher.close()
         assert publisher.daemon.returncode == 130
         publisher = publisher_at(directory, mode="single")

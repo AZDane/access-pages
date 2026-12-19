@@ -58,8 +58,8 @@ assert preparation['removed_files']
 for removed in preparation['removed_files']:
     assert not Path(removed).exists(), removed
 notices = Path('/app/third_party_licenses')
-for name in ('qurl-4.11.0-LICENSE', 'Go-1.26.11-and-1.27.3-LICENSE', 'Python-3.15.2-LICENSE',
-             'qurl-modules/github.com/layervai/qurl-connector@v0.14.12/LICENSE',
+for name in ('qurl-4.11.2-LICENSE', 'Go-1.26.11-and-1.27.3-LICENSE', 'Python-3.15.2-LICENSE',
+             'qurl-modules/github.com/layervai/qurl-connector@v0.14.13/LICENSE',
              'qurl-modules/github.com/fatedier/yamux@v0.2.0/LICENSE', 'yamux-source/session.go'):
     assert (notices / name).stat().st_size > 0, name
 assert (notices / 'Python-3.15.2-LICENSE').read_bytes() == (
