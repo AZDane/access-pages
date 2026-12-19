@@ -160,6 +160,10 @@ def collect(image, report_path, architecture, output, runtime_evidence, applicab
     # Never silently accept a watch record disappearing from the matching feed.
     # A new fix or applicability decision needs a review of the watch list too.
     missing_watch = sorted(set(watch[architecture]) - set(records))
+    # Keep the runtime proof alongside the advisory decision, including when
+    # validation fails. Release reviewers must be able to inspect its inputs.
+    for filename in ('evidence.json', 'observations.json'):
+        (output / ('runtime-' + filename)).write_bytes((runtime_evidence / filename).read_bytes())
     backports = verify_backports(inventory, image_id, architecture, runtime_evidence, publisher)
     applicability = verify_applicability(image_id, architecture, applicability_evidence, publisher)
     qurl = verify_qurl(report)
