@@ -116,9 +116,9 @@ def verify_qurl(report):
     root module by the release tag in the executable and by commit in SPDX.
     """
     executable = 'usr/local/bin/qurl'
-    targets = {executable, 'app/third_party_licenses/qurl-4.11.0-linux-amd64.spdx.json',
-               'app/third_party_licenses/qurl-4.11.0-linux-arm64.spdx.json'}
-    expected = {'stdlib': '1.27.5', 'github.com/layervai/qurl-connector': '0.14.12',
+    targets = {executable, 'app/third_party_licenses/qurl-4.11.2-linux-amd64.spdx.json',
+               'app/third_party_licenses/qurl-4.11.2-linux-arm64.spdx.json'}
+    expected = {'stdlib': '1.27.5', 'github.com/layervai/qurl-connector': '0.14.13',
                 'golang.org/x/net': '0.64.0'}
     inventories = {}
     for row in report['Results']:
@@ -130,13 +130,13 @@ def verify_qurl(report):
         modules = {p['Name']: p['Version'].removeprefix('v') for p in row['Packages']}
         if len(modules) != len(row['Packages']) or not expected.items() <= modules.items():
             raise ValueError('Missing or stale qURL dependencies')
-        version = '4.11.0' if target == executable else '1.8.1-0.20261218011935-b1be136c2376'
+        version = '4.11.2' if target == executable else '1.8.1-0.20261219090131-893c572fcac3'
         if modules.pop('github.com/layervai/qurl-integrations', None) != version:
             raise ValueError('Wrong qURL build')
         inventories[target] = modules
     if set(inventories) != targets or any(m != inventories[executable] for m in inventories.values()):
         raise ValueError('Missing or mismatched qURL scan inventory')
-    return {'version': '4.11.0', 'targets': sorted(targets), 'module_count': len(inventories[executable])}
+    return {'version': '4.11.2', 'targets': sorted(targets), 'module_count': len(inventories[executable])}
 
 
 def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT):

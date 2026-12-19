@@ -256,16 +256,16 @@ class ApplicabilityDecisionTests(unittest.TestCase):
 class QurlInventoryTests(unittest.TestCase):
     def setUp(self):
         self.report = {'Results': []}
-        for path in ['usr/local/bin/qurl', 'app/third_party_licenses/qurl-4.11.0-linux-amd64.spdx.json',
-                     'app/third_party_licenses/qurl-4.11.0-linux-arm64.spdx.json']:
-            version = 'v4.11.0' if path.endswith('/qurl') else 'v1.8.1-0.20261218011935-b1be136c2376'
-            packages = {'stdlib': 'v1.27.5', 'github.com/layervai/qurl-connector': 'v0.14.12',
+        for path in ['usr/local/bin/qurl', 'app/third_party_licenses/qurl-4.11.2-linux-amd64.spdx.json',
+                     'app/third_party_licenses/qurl-4.11.2-linux-arm64.spdx.json']:
+            version = 'v4.11.2' if path.endswith('/qurl') else 'v1.8.1-0.20261219090131-893c572fcac3'
+            packages = {'stdlib': 'v1.27.5', 'github.com/layervai/qurl-connector': 'v0.14.13',
                         'golang.org/x/net': 'v0.64.0', 'github.com/layervai/qurl-integrations': version}
             self.report['Results'].append({'Type': 'gobinary', 'Target': path,
                 'Packages': [{'Name': k, 'Version': v} for k, v in packages.items()]})
 
     def test_requires_both_inventories_and_executable(self):
-        self.assertEqual(verify_qurl(self.report)['version'], '4.11.0')
+        self.assertEqual(verify_qurl(self.report)['version'], '4.11.2')
         for index in range(3):
             for change in ('missing', 'duplicate', 'downgrade', 'wrong_type', 'mismatch', 'wrong_release'):
                 with self.subTest(index=index, change=change), self.assertRaises(ValueError):
