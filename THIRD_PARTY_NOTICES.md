@@ -1,18 +1,18 @@
 # Third-party notices
 
 This distribution includes the official qURL 4.2.0 binary (embedded Connector
-0.14.5), the Access Pages Go guest endpoint, the lego v5.8.1 ACME client, the
+0.14.5), the Access Pages Go guest endpoint, the lego v5.10.3 ACME client, the
 Go standard library, Python 3.15, the local QR code library, and base-image
 operating-system packages. The lego client is used only for optional
 local-only TLS certificate provisioning. Its MIT license is supplied as
-`third_party_licenses/lego-v5.8.1-LICENSE`.
+`third_party_licenses/lego-v5.8.1-LICENSE` and is unchanged in v5.10.3.
 
 The complete license text shipped in the qURL release archive is
-`third_party_licenses/qurl-4.2.0-LICENSE` (MIT). The Go 1.26.11 and 1.27.3
+`third_party_licenses/qurl-4.2.0-LICENSE` (MIT). The Go 1.26.11 and 1.27.5
 standard-library/toolchain license text is
 `third_party_licenses/Go-1.26.11-and-1.27.3-LICENSE` (BSD-3-Clause).
 The two Go versions have byte-identical license files. The qURL binary uses
-Go 1.26.11; our guest endpoint uses Go 1.27.3.
+Go 1.26.11; our guest endpoint and lego use Go 1.27.5.
 
 The unmodified upstream SPDX inventories for both shipped architectures are
 `third_party_licenses/qurl-4.2.0-linux-{amd64,arm64}.spdx.json`. Their
