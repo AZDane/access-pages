@@ -119,8 +119,7 @@ def collect():
         'library_sha256': {m.__name__: hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest()
                            for m in (http.client, imaplib)},
         'checks': checks,
-        # Required by the hardened vendor-fix gate. The standalone image
-        # retains a separate Python build and its own reviewed patch set.
+        # Required for both images, independently of scanner or publisher feeds.
         'http_length_consistency': consistent_lengths(),
         'scope': 'Installed-library behavior, not an end-to-end application exploit or waiver',
     }

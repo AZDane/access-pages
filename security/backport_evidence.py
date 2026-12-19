@@ -52,6 +52,8 @@ def verify(inventory, image_id, architecture, runtime_directory, publisher, now=
     probe = ROOT / 'tests/packaged_advisory_observations.py'
     if decision['probe_sha256'] != hashlib.sha256(probe.read_bytes()).hexdigest():
         raise ValueError('Runtime probe changed since validation')
+    if observations.get('http_length_consistency') is not True:
+        raise ValueError('Missing or failed HTTP Content-Length consistency check')
     if validate_runtime(observations, architecture):
         raise ValueError('Runtime backport regression failed')
     if (inventory['files']['/usr/lib/python3.15/http/client.py'] != VENDOR_FIXED_HTTP_SHA256
@@ -60,8 +62,6 @@ def verify(inventory, image_id, architecture, runtime_directory, publisher, now=
     if (inventory['files']['/usr/lib/python3.15/imaplib.py'] != VENDOR_FIXED_IMAP_SHA256
             or observations['library_sha256']['imaplib'] != VENDOR_FIXED_IMAP_SHA256):
         raise ValueError('Vendor IMAP fix missing or changed')
-    if observations.get('http_length_consistency') is not True:
-        raise ValueError('Missing or failed HTTP Content-Length consistency check')
     matches = []
     for advisory_id, cve in PATCHED_IDS[architecture].items():
         if advisory_id not in publisher:

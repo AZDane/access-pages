@@ -29,11 +29,11 @@ class ReviewAlertTests(unittest.TestCase):
 
     def test_hardened_and_both_backport_reviews_follow_approved_dates(self):
         entries = hardened_reviews(Path('packaging'))
-        self.assertEqual(len(entries), len(REVIEWED_CVES) + 5)
+        self.assertEqual(len(entries), len(REVIEWED_CVES) + 6)
         self.assertEqual({e['id'] for e in entries if e['type'] == 'hardened-runtime'},
                          REVIEWED_CVES)
         self.assertEqual({e['review_due'] for e in entries}, {'2027-02-26'})
-        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 3)
+        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 4)
         self.assertEqual([e['id'] for e in entries if e['type'] == 'hardened-vendor-fix'],
                          ['CVE-2026-115559', 'CVE-2026-147483'])
         planned = alerts({'dispositions': entries}, date(2027, 2, 12))

@@ -195,7 +195,7 @@
     "packaging/minimal/patches/CVE-2026-115559.patch": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
     "packaging/minimal/patches/manifest.json": "852a1f8e7b008fc0b596842a8059670160fcd4483fe13c3c6ed801cf5c7eadf5",
     "packaging/minimal/prepare.py": "0b11b8a3b6a4e1f7305a45a090febf0f155fbd440f8427ec508cb5e7083e5aec",
-    "security/runtime_backports.py": "fba0c65f2eb6f8f9c4d2081d88fc41fe1ca01919fa9deae93816123c5fce8d43",
+    "security/runtime_backports.py": "72fa74b6242e0fafb0d99dd73aa4cf4b6d34d7415343c0a7e4693857d3d63ff4",
     "tests/check_packaged_image.sh": "919c90e5394bb85759d872cc036faf78ea2eb04fd2e69d88ca98ab1f26bde4ee",
     "tests/packaged_local_worker_probe.py": "f394888234fcaf88ead31b480b9a5d55a7c3a6de9a8a07d126c6c37b3c82b9b7"
   },

@@ -17,6 +17,7 @@ class RuntimeAdvisoryTests(unittest.TestCase):
             'schema': 1, 'python': 'test runtime', 'machine': 'x86_64',
             'library_sha256': {'http.client': 'a' * 64, 'imaplib': 'b' * 64},
             'checks': dict.fromkeys(EXPECTED, True),
+            'http_length_consistency': True,
         }
 
     def test_complete_fixed_runtime_passes_on_each_architecture(self):
@@ -30,6 +31,20 @@ class RuntimeAdvisoryTests(unittest.TestCase):
                 observation = deepcopy(self.observation)
                 observation['checks'][name] = False
                 self.assertEqual(validate(observation, 'amd64'), [name])
+
+    def test_content_length_consistency_is_required_for_both_architectures(self):
+        for arch, machine in (('amd64', 'x86_64'), ('arm64', 'aarch64')):
+            observation = deepcopy(self.observation)
+            observation['machine'] = machine
+            observation['http_length_consistency'] = False
+            self.assertEqual(validate(observation, arch), ['http.content_length_consistency'])
+            for value in ('true', 1, None):
+                observation['http_length_consistency'] = value
+                with self.assertRaisesRegex(ValueError, 'Content-Length'):
+                    validate(observation, arch)
+            del observation['http_length_consistency']
+            with self.assertRaisesRegex(ValueError, 'Content-Length'):
+                validate(observation, arch)
 
     def test_missing_check_and_truthy_strings_cannot_pass(self):
         for name in EXPECTED:

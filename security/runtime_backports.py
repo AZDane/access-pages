@@ -80,7 +80,7 @@ def validate_manifest(manifest, now=None, *, expected_base=HARDENED_BASE):
     if manifest.get('vendor_fixes', []) != fixed:
         raise ValueError('Unexpected vendor fix scope')
     scope = (set() if expected_base == HARDENED_BASE
-             else {'CVE-2026-103995', 'CVE-2026-115559', 'GH-161104'})
+             else {'CVE-2026-103995', 'CVE-2026-115559', 'GH-161104', 'CVE-2026-147483'})
     if {e['cve'] for e in entries} != scope or len(entries) != len(scope):
         raise ValueError('Unexpected backport scope')
     for entry in entries:

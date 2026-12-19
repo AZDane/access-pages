@@ -12,7 +12,9 @@ evidence directory. Add a real single-session daemon startup/restart check
 beside the existing per-share, lifetime-lock and signal-interruption probes.
 Add both upstream glibc regression programs to the native package jobs. These
 checks retain image-bound results and run against the installed libc, with
-no application data or network access.
+no application data or network access. A subsequent native artifact review
+also identified and corrected a standalone HTTP defect; see the
+[separate evidence and exact backport](standalone-review-2026-12-19.md).
 
 Independent local checks passed all 664 application Python tests, the pinned
 Go 1.27.5 race suite, and 391 upstream Python tests (five skips). The rebuilt
@@ -34,8 +36,11 @@ The installed HTTP module is byte-identical to CPython commit
 the upstream STARTTLS buffer rejection and reset. Its entire file differs
 from the development-branch fix because that branch also contains unrelated
 APIs; the installed behavior and pinned upstream suites pass. The hardened
-runtime requires no local IMAP patch. The standalone Alpine patch series is
-unchanged.
+runtime requires no local IMAP patch. The standalone Alpine base and its three
+pre-existing patches are preserved; one exact upstream HTTP fix is appended
+after independently reproducing the defect. The common gate now enforces
+Content-Length consistency for both variants. The expanded upstream suite
+adds the two official HTTP regressions.
 
 All three installed glibc SPDX documents bind their packages to recipe
 `90dac8124b4045b40fd63e3cbd7ea5e506cd8d5b` and source

@@ -25,6 +25,7 @@ EXPECTED = {
 }
 ADVISORIES = {
     'http': 'CVE-2026-103995',
+    'http_content_length': 'CVE-2026-147483',
     'imap': 'CVE-2026-115559',
 }
 
@@ -45,7 +46,12 @@ def validate(observation, architecture):
     checks = observation.get('checks', {})
     if not isinstance(checks, dict) or set(checks) != EXPECTED or any(type(value) is not bool for value in checks.values()):
         raise ValueError('Missing, unknown or non-boolean runtime checks')
-    return sorted(name for name, passed in checks.items() if not passed)
+    if type(observation.get('http_length_consistency')) is not bool:
+        raise ValueError('Missing or non-boolean HTTP Content-Length consistency check')
+    failures = [name for name, passed in checks.items() if not passed]
+    if not observation['http_length_consistency']:
+        failures.append('http.content_length_consistency')
+    return sorted(failures)
 
 
 def check(image, architecture, output):
