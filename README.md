@@ -1,5 +1,7 @@
 # Access Pages for Home Assistant
 
+[![Discord](https://img.shields.io/badge/Discord-Join%20Community-5865F2?logo=discord&logoColor=white)](https://discord.gg/564bFF3wak)
+
 Access Pages gives temporary guests access to a small, explicitly
 approved part of Home Assistant without making Home Assistant or the
 home network publicly reachable.
