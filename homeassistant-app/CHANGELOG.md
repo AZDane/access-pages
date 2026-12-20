@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.183
+
+**Security updates and LayerV connection recovery**
+
+- Upgrade the signed LayerV qURL runtime from 4.2.0 to 4.11.2, including improved recovery after controller connection loss and bounded retries for temporary connection-readiness errors.
+- Refresh the signed Chainguard runtime, build the guest endpoint and LEGO with Go 1.27.5, and update LEGO to v5.10.3. Verify installed Python and glibc fixes and reject invalid HTTP content lengths in the standalone runtime.
+- Preserve saved pages, settings, and existing LayerV enrollment. A native backup rollback continues to revoke restored guest grants and sessions.
+- Keep both architecture images subject to fresh, image-bound security evidence. Nine application-specific non-applicability assessments remain bounded through February 25, 2027 and must be reassessed before February 26, 2027; these assessments are not package fixes.
+
 ## 0.1.182
 
 **Clearer guest cards on phones**
