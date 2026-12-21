@@ -229,6 +229,18 @@ function configurePreviewToolbar() {
   });
 }
 
+let previewLayout = {apply: page => page, decorate: () => {}, active: false, dragging: false};
+let lastLayoutPage = null;
+async function initializePreviewLayout() {
+  if (!new URLSearchParams(window.location.search).has("preview_token")) return;
+  const {createPreviewLayout} = await import("./preview-layout.js");
+  previewLayout = createPreviewLayout({
+    rootUrl: adminRootUrl(),
+    pageId: pageIdFromPath(),
+    redraw: () => { if (lastLayoutPage) render(lastLayoutPage); },
+    refresh: () => fetchPage(),
+  });
+}
 configurePreviewToolbar();
 
 
@@ -1508,7 +1520,9 @@ function arrangeCardStacks() {
 }
 
 function render(page) {
-  page = translatedPage(page);
+  lastLayoutPage = page;
+  if (previewLayout.dragging) return;
+  page = translatedPage(previewLayout.apply(page));
   const focused = document.activeElement;
   const focusedCard = focused?.closest(".resource-card");
   const focusKey = focusedCard ? [focusedCard.dataset.resourceId,
@@ -1570,6 +1584,7 @@ function render(page) {
     if (!group) {
       group = document.createElement("section");
       group.className = "resource-area";
+      group.dataset.areaId = key;
       const heading = document.createElement("h2");
       heading.textContent = resource.area_name || t("Unassigned");
       const grid = document.createElement("div");
@@ -1712,6 +1727,7 @@ function render(page) {
   const previousHeight = resources.offsetHeight;
   resources.style.minHeight = `${previousHeight}px`;
   replaceKeepingSourcePicker(resources, cards);
+  previewLayout.decorate(resources);
   arrangeCardStacks();
   refreshDeviceDetails();
   if (focusKey && !deviceDetails.open) {
@@ -1900,7 +1916,7 @@ async function runAction(
   payload = {},
   {onSuccess = null} = {},
 ) {
-  if (accessEnded || !controlsFresh || connectionUnavailable || commandInProgress || document.hidden || !navigator.onLine) return;
+  if (previewLayout.active || accessEnded || !controlsFresh || connectionUnavailable || commandInProgress || document.hidden || !navigator.onLine) return;
   const detailsFocusLabel = deviceDetailsContent.contains(document.activeElement)
     ? document.activeElement.getAttribute("aria-label") : null;
   invalidateState({clear: false});
@@ -2163,6 +2179,7 @@ async function load() {
   }
 
   try {
+    await initializePreviewLayout();
     await fetchPage({showLoading: true});
     schedulePoll();
   } catch (error) {

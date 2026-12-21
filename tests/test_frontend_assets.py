@@ -266,6 +266,8 @@ class FrontendAssetTests(unittest.TestCase):
                 (STATIC / f"{stem}.{suffix}").read_text(encoding="utf-8")
                 for suffix in ("html", "js")
             )
+            if stem == "access":
+                markup_and_javascript += (STATIC / "preview-layout.js").read_text(encoding="utf-8")
             css = (STATIC / f"{stem}.css").read_text(encoding="utf-8")
             classes = set(
                 re.findall(r"(?<![\w-])\.([A-Za-z_][\w-]*)", css)

@@ -276,6 +276,57 @@ def handle_post(handler, path, payload, runtime):
             )
         return
 
+    if path.startswith("/api/admin/pages/") and path.endswith("/layout"):
+        if not handler._require_admin():
+            return
+        page_id = path.removeprefix("/api/admin/pages/").removesuffix("/layout")
+        if not page_id or "/" in page_id:
+            handler._send_json(404, {"error": "not found"})
+            return
+        try:
+            with runtime.page_action_lock(page_id):
+                previous = runtime.PAGE_STORE.load(page_id)
+                view = runtime.page_admin_view(previous)
+                expected = {key: view[key] for key in (
+                    "resources", "group_by_area", "columns", "compact_cards",
+                )}
+                if not isinstance(payload, dict) or set(payload) != {
+                    "expected", "order", "columns", "compact_cards",
+                }:
+                    raise runtime.PageConfigError("Invalid layout change")
+                if payload["expected"] != expected:
+                    handler._send_json(409, {"error": (
+                        "The page layout or controls changed elsewhere. "
+                        "Cancel and reopen Arrange layout before saving."
+                    )})
+                    return
+                order = payload["order"]
+                by_id = {resource["id"]: resource for resource in previous["resources"]}
+                if (not isinstance(order, list) or not all(isinstance(item, str) for item in order)
+                        or len(order) != len(by_id) or set(order) != set(by_id)):
+                    raise runtime.PageConfigError("Layout must contain each existing control once")
+                if payload["columns"] not in ("auto", "1", "2", "3", "4") or not isinstance(
+                    payload["compact_cards"], bool,
+                ):
+                    raise runtime.PageConfigError("Invalid layout settings")
+                updated = {**previous, "resources": [by_id[item] for item in order],
+                           "columns": payload["columns"], "compact_cards": payload["compact_cards"]}
+                runtime.POLICY_PUBLISHER.prepare(page_id)
+                page = runtime.PAGE_STORE.update(page_id, updated)
+                try:
+                    runtime.POLICY_PUBLISHER.publish(page)
+                except runtime.PolicyPublishError:
+                    runtime.PAGE_STORE.replace(page_id, previous)
+                    raise
+            handler._send_json(200, runtime.page_admin_view(page))
+        except (runtime.PageConfigError, runtime.PageNotFoundError) as error:
+            handler._send_page_error(error)
+        except runtime.PolicyPublishError as error:
+            handler._send_json(502, {"error": str(error)})
+        except OSError:
+            handler._send_json(500, {"error": "Could not save layout. Reload before retrying."})
+        return
+
     if path.startswith("/api/admin/pages/"):
         page_id = path.removeprefix("/api/admin/pages/").strip("/")
         if page_id and "/" not in page_id:

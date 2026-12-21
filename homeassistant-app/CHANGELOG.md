@@ -1,3 +1,10 @@
+## 0.1.188
+
+- Add owner preview layout arrangement: drag cards within areas, reorder whole areas, and adjust columns and compact cards with Save/Cancel.
+- Preview phone and tablet orientations at their actual viewport sizes; pause device commands while arranging.
+- Enclose grouped areas in subtle boxes and preserve current permissions and guest access when saving layouts.
+- Detect conflicting layout/resource edits before saving.
+
 # Changelog
 
 ## 0.1.187

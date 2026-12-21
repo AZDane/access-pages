@@ -980,3 +980,18 @@ configured in Home Assistant.
 Choose **Invitation language** for a manual invitation or **Email language** for
 a schedule. Existing invitations default to English. Translations in Preview
 still need fluent-speaker review, particularly device terminology and Thai tone.
+
+
+## Arrange layout in Preview
+
+Open a saved page's Preview and select **Arrange layout**. Drag cards within
+an area, move whole area sections, or use the arrow buttons. Adjust Columns
+and Compact cards, and check Phone, Tablet portrait, or Tablet landscape.
+These sizes preview the same responsive layout; they do not create separate
+layouts per device. Device controls pause while arranging. **Save layout**
+applies your changes; **Cancel** discards them. Other page settings and guest
+access stay intact. If another editor changes the layout or controls, cancel
+and reopen before saving. Device selection and permissions stay in the main
+editor. The owner session is required; a preview link alone cannot save.
+
+Turn off **Show arrange handles** to check the final guest spacing before saving.
