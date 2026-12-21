@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.185
+
+**Open LayerV setup when switching from local-only mode**
+
+- When no LayerV API key has been configured, switching from local-only mode now opens the API-key setup form directly inside the current Home Assistant view.
+- Handle brief interruptions while the App changes modes without requiring the owner to reopen Open Web UI. Existing guest revocation and schedule pausing are unchanged.
+- Retain the Item 1 guest layout improvements from Preview 0.1.184.
+
+## 0.1.184
+
+**Guest layout preview — Item 1**
+
+- Pack cards into responsive columns without leaving large gaps below shorter cards. Choose automatic layout or up to four columns, with fewer columns on narrow screens.
+- Use a smaller header, hide empty descriptions, and let owners choose whether to show Access Pages branding.
+- Keep supplementary controls in an optional settings dialog that works on phones and tablets.
+- This preview contains Item 1 only; additional device controls, guest languages, and Wall Tablet features are not included.
+
 ## 0.1.183
 
 **Security updates and LayerV connection recovery**

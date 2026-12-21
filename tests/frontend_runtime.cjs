@@ -258,6 +258,49 @@ async function testAdminModeTransition() {
   assert.match(confirmation, /disable the 8443\/tcp mapping/);
 }
 
+async function testLocalToLayerVOnboarding() {
+  for (const postStatus of [202, 401, 404, 503, "interrupted"]) {
+    let healthReads = 0;
+    const fixture = harness("admin", {
+      async fetch(route, options = {}) {
+        if (route === "api/admin/guest-access/mode") {
+          assert.equal(options.method, "POST");
+          assert.deepEqual(JSON.parse(options.body), {mode: "layerv", confirmation: "SWITCH"});
+          if (postStatus === "interrupted") throw new Error("Upstream switched");
+          return jsonResponse(postStatus, {success: postStatus === 202});
+        }
+        assert.ok(route.startsWith("health?mode-transition="));
+        healthReads++;
+        // Neither a stale local gateway nor an unsuccessful setup response is ready.
+        if (healthReads === 1) return jsonResponse(200, {status: "ok", guest_mode: "local"});
+        if (healthReads === 2) return jsonResponse(503, {status: "setup_required"});
+        return jsonResponse(200, {status: "setup_required"});
+      },
+    });
+    vm.runInContext("activeGuestMode = 'local'", fixture.context);
+    fixture.context.confirmAction = async () => true;
+    const switching = fixture.elements.get("switch-guest-access").listeners.get("click")();
+    await settle();
+    assert.equal(fixture.navigations.length, 0);
+    await fixture.clock.advance(500);
+    assert.equal(fixture.navigations.length, 0);
+    await fixture.clock.advance(500);
+    assert.equal(fixture.navigations.length, 1, `Setup must open after POST ${postStatus}`);
+    await switching;
+    const destination = new URL(fixture.navigations[0]);
+    assert.equal(destination.pathname, "/api/hassio_ingress/session/admin");
+    assert.ok(destination.searchParams.has("mode"));
+  }
+
+  const local = harness("admin", {async fetch() {
+    return jsonResponse(200, {status: "setup_required"});
+  }});
+  const waiting = vm.runInContext("waitForGuestMode('local', 1000)", local.context);
+  await settle();
+  await local.clock.advance(1000);
+  assert.equal(await waiting, false, "LayerV setup must not complete a switch to local mode");
+}
+
 async function testGuestVisibility() {
   const stateRequests = [];
   const cameraRequests = [];
@@ -1318,6 +1361,7 @@ async function testEntityUnsavedChanges() {
   await assertBodyTimeoutKeepsRequestId();
   await testAdminReset();
   await testAdminModeTransition();
+  await testLocalToLayerVOnboarding();
   await testGuestVisibility();
   await testRevocationOnReturn();
   await testUnavailableOnReturn();
