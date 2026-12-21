@@ -1015,3 +1015,9 @@ choice to show the selector is preserved.
 These settings change the interface language. Add translated titles, welcome
 messages and device names under **Optional guest translations** when needed;
 otherwise the original owner wording is used.
+
+## Wall Tablet mode (Preview)
+
+Local-only pages can pair a dedicated wall tablet and show a shared guest QR during calendar visits, plus an optional Wi-Fi QR card. Each tablet has separate revocable authorization; phones use ordinary guest sessions. Tablets and phones must reach the local Access Pages HTTPS endpoint. Intended for trusted environments. Existing 2-minute to 24-hour calendar windows remain unchanged.
+
+See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/codex/wall-tablet-local-preview/docs/wall-tablet.md).

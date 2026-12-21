@@ -10,6 +10,9 @@ import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 import json
+import time
+import secrets
+from hashlib import sha256
 import os
 from pathlib import Path
 import signal
@@ -193,8 +196,31 @@ def main():
         spec.loader.exec_module(ingress)
         ingress_port = serve(stack, ThreadingHTTPServer(("127.0.0.1", 0), ingress.Handler))
 
+        from guest_access import GuestAccessState
+        from wall_tablet import TabletStore
+        wall_template = broker.pages.load("page-a")
+        wall_store = TabletStore(broker.pages.directory)
+        wall_state = GuestAccessState(broker.pages.directory)
+        stack.enter_context(patch.object(server, "GUEST_ACCESS", wall_state))
+        saved_managed_mode, saved_guest_mode = server.MANAGED_GUEST_MODE, server.GUEST_MODE
+        stack.enter_context(patch.object(ha_broker, "local_dns_allowed", return_value=True))
+        stack.enter_context(patch.object(ha_broker, "local_certificate_allowed", return_value=True))
+        wall_cap = "wall-room-fixture-capability-123456"
+        wall_projection = None
+        wall_tablet = None
+        wall_refresh = True
+        stop_wall = threading.Event()
+        def refresh_wall():
+            while not stop_wall.wait(2):
+                if wall_projection and wall_refresh:
+                    wall_store.publish('wall-room', {**wall_projection, 'issued_at': time.time(), 'valid_until': time.time() + 15})
+        thread = threading.Thread(target=refresh_wall, daemon=True)
+        thread.start()
+        stack.callback(stop_wall.set)
+
         class Frontend(QuietHandler):
             def proxy(self):
+                nonlocal wall_projection, wall_tablet, wall_refresh
                 path = urlsplit(self.path).path
                 if self.command == "GET" and path == "/__ready":
                     self.respond({"ready": True})
@@ -215,6 +241,55 @@ def main():
                                  'style="width:100%;height:calc(100dvh - 16px);border:0"></iframe></body></html>'.encode(),
                                  "text/html")
                     return
+                if self.command == 'POST' and path.startswith('/__wall/'):
+                    if path.endswith('/setup'):
+                        wall_state.set_local_config(dict(hostname='test.duckdns.org', private_ip='192.168.1.5', host_port=8443,
+                            source_networks=['192.168.1.0/24'], acme_email='owner@example.test', accept_lets_encrypt_terms=True))
+                        wall_state.set_mode('local')
+                        guest_service.GUEST_MODE = 'local'
+                        server.MANAGED_GUEST_MODE, server.GUEST_MODE = True, 'local'
+                        page = json.loads(json.dumps(wall_template))
+                        page.update(id='wall-room', title='Guestroom', wall_tablet=True, tablet_wifi_enabled=True,
+                                    tablet_wifi_between_visits=True, columns='3')
+                        secret = secrets.token_urlsafe(32)
+                        grant = dict(page['access_grants'][0], transport='local', wall_tablet=True,
+                                     token_hash=sha256(secret.encode()).hexdigest(), one_time_use=False, verification_required=False)
+                        page['access_grants'] = [grant]
+                        if broker.pages._path('wall-room').exists():
+                            broker.pages.replace('wall-room', page)
+                        else:
+                            broker.pages.create(page)
+                        publish(page)
+                        registry = json.loads(broker.registry.read_text())
+                        registry['wall-room'] = {'hash': sha256(wall_cap.encode()).hexdigest(), 'transport': 'local'}
+                        broker.registry.write_text(json.dumps(registry))
+                        wall_store.revoke('wall-room')
+                        wall_tablet, pair = wall_store.enroll('wall-room', 'Browser tablet', time.time())
+                        wall_store.wifi('wall-room', dict(ssid='Room Wi-Fi', password='synthetic-password', security='WPA', hidden=False))
+                        wall_projection = dict(visit='browser-visit', grant_id=grant['id'], token_hash=grant['token_hash'],
+                            start=time.time()-1, end=time.time()+3600, url=f'https://127.0.0.1:18765/g/wall-room/{grant["id"]}/?bootstrap={secret}',
+                            issued_at=time.time(), valid_until=time.time()+15)
+                        wall_store.publish('wall-room', wall_projection)
+                        wall_refresh = True
+                        self.respond({'url': f'/t/wall-room/{wall_tablet}/#pair={pair}', 'guest_url': wall_projection['url']})
+                    elif path.endswith('/inactive'):
+                        wall_refresh = False
+                        wall_store.publish('wall-room', None)
+                        self.respond({'ok': True})
+                    elif path.endswith('/revoke'):
+                        wall_store.revoke('wall-room', wall_tablet)
+                        self.respond({'ok': True})
+                    elif path.endswith('/stop-refresh'):
+                        wall_refresh = False
+                        self.respond({'ok': True})
+                    else:
+                        wall_refresh = False
+                        wall_projection = None
+                        wall_state.set_mode('layerv')
+                        guest_service.GUEST_MODE = 'layerv'
+                        server.MANAGED_GUEST_MODE, server.GUEST_MODE = saved_managed_mode, saved_guest_mode
+                        self.respond({'ok': True})
+                    return
                 headers = {key: value for key, value in self.headers.items()
                            if key.lower() in {"content-type", "cookie", "x-guest-request"}}
                 target = self.path
@@ -222,9 +297,9 @@ def main():
                     connection = http.client.HTTPConnection("127.0.0.1", ingress_port, timeout=10)
                     target = self.path[len(PREFIX):]
                     headers["X-Ingress-Path"] = PREFIX
-                elif path.startswith(("/g/", "/static/")):
+                elif path.startswith(("/g/", "/t/", "/static/")):
                     connection = test_guest_cutover.UnixHTTPConnection(guest.socket_path)
-                    headers.update({"X-Access-Pages-Page-ID": "page-a", "X-Page-Capability": broker.cap_a,
+                    headers.update({"X-Access-Pages-Page-ID": "wall-room" if path.startswith(("/t/wall-room/", "/g/wall-room/")) else "page-a", "X-Page-Capability": wall_cap if path.startswith(("/t/wall-room/", "/g/wall-room/")) else broker.cap_a,
                                     "X-Access-Pages-Request-ID": "a" * 32})
                     import guest_request
                     headers[guest_request.STARTED_NS] = str(guest_request.clock_ns())

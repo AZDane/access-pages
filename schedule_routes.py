@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo, available_timezones
 
 from email_delivery import EmailConfigError
 from schedules import Scheduler, schedule_mode, validate_schedule
+from wall_tablet import check_schedules
 
 
 def handle(handler, path, runtime, payload=None):
@@ -61,6 +62,7 @@ def handle(handler, path, runtime, payload=None):
             # Sending/creation can hold this lock across network calls. Classify
             # future versus active access at mutation time, not request arrival.
             now = time.time()
+            page = runtime.PAGE_STORE.load(page_id)
             if schedule_id:
                 current = store.get(schedule_id)
                 if current["page"] != page_id or current["status"] == "deleted":
@@ -88,17 +90,23 @@ def handle(handler, path, runtime, payload=None):
             elif action in {"pause", "resume", "delete"}:
                 if not schedule_id:
                     raise ValueError("Choose a schedule")
-                if action == "resume" and (schedule_mode(runtime) is None or not runtime.SMTP_CONFIG_STORE.configured()):
+                if action == "resume" and (schedule_mode(runtime) is None or (current["definition"].get("channel", "email") == "email" and not runtime.SMTP_CONFIG_STORE.configured())):
                     raise ValueError("Configure SMTP and guest access before resuming")
+                if action == "resume" and page.get("wall_tablet"):
+                    check_schedules(store, page_id, now, current["definition"], schedule_id)
                 status = {"pause": "paused", "resume": "enabled", "delete": "deleted"}[action]
                 if action == "pause" and current["status"] == "revoked":
                     status = "revoked"
                 store.status(schedule_id, status, now,
-                             revoke=payload.get("revoke_active") is True)
+                             revoke=payload.get("revoke_active") is True or page.get("wall_tablet", False))
             elif action == "pause_all":
-                store.pause_page(page_id, now, revoke=payload.get("revoke_active") is True)
+                store.pause_page(page_id, now, revoke=payload.get("revoke_active") is True or page.get("wall_tablet", False))
             elif action == "preview":
                 definition = validate_schedule(payload.get("definition"), default_delivery=current["definition"].get("delivery", "at_start") if schedule_id else "day_before", now=now)
+                if definition.get("channel") == "tablet" and (not page.get("wall_tablet") or schedule_mode(runtime) != "local"):
+                    raise ValueError("Enable Wall Tablet mode with local-only access before scheduling tablet visits")
+                if page.get("wall_tablet"):
+                    check_schedules(store, page_id, now, definition, schedule_id)
                 overlaps = [s for s in store.schedules(page_id)
                             if s["id"] != schedule_id and s["status"] == "enabled"
                             and s["definition"]["email"].casefold() == definition["email"].casefold()]
@@ -109,9 +117,13 @@ def handle(handler, path, runtime, payload=None):
             elif action == "save":
                 if schedule_mode(runtime) is None:
                     raise ValueError("Configure the Home Assistant App guest access mode before scheduling")
-                if not schedule_id and not runtime.SMTP_CONFIG_STORE.configured():
+                if not schedule_id and payload.get("definition", {}).get("channel", "email") == "email" and not runtime.SMTP_CONFIG_STORE.configured():
                     raise ValueError("Configure SMTP before scheduling invitations")
                 definition = validate_schedule(payload.get("definition"), default_delivery=current["definition"].get("delivery", "at_start") if schedule_id else "day_before", now=now)
+                if definition.get("channel") == "tablet" and (not page.get("wall_tablet") or schedule_mode(runtime) != "local"):
+                    raise ValueError("Enable Wall Tablet mode with local-only access before scheduling tablet visits")
+                if page.get("wall_tablet"):
+                    check_schedules(store, page_id, now, definition, schedule_id)
                 if definition["kind"] == "once" and not store.upcoming(definition, now, schedule_id, editing=True):
                     raise ValueError("Choose a future unprocessed date, or duplicate the schedule for another invitation")
                 available = set(runtime.NOTIFICATION_TARGET_STORE.load())
@@ -125,6 +137,9 @@ def handle(handler, path, runtime, payload=None):
                 schedule_id = store.save(page_id, definition, now, schedule_id, guest_id)
             else:
                 raise ValueError("Unknown schedule action")
+            if page.get("wall_tablet"):
+                from wall_tablet import TabletStore
+                TabletStore(runtime.PAGE_STORE.directory).publish(page_id, None)
             if action in {"save", "pause", "delete", "pause_all"} or payload.get("revoke_active") is True:
                 worker = Scheduler(runtime, store)
                 for row in store.work():

@@ -71,6 +71,8 @@ class Element {
   }
   setAttribute(name, value) { this.attributes.set(name, value); }
   contains(element) { return this === element || this.children.some(child => child?.contains?.(element)); }
+  querySelector() { return new Element(); }
+  closest() { return new Element(); }
   querySelectorAll() { return []; }
   getAttribute(name) { return name === "src" ? this.src || null : this.attributes.get(name) || null; }
   removeAttribute(name) { this.attributes.delete(name); if (name === "src") this.src = ""; }
@@ -129,7 +131,7 @@ function harness(name, api) {
   class FakeDate extends Date { static now() { return clock.now; } }
   const context = vm.createContext({
     document, window, navigator: {onLine: true}, URL, URLSearchParams, structuredClone,
-    Date: FakeDate, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
+    Date: FakeDate, performance: {now: () => clock.now}, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     sessionStorage: {getItem() { return null; }, setItem() {}},
     history: {replaceState() {}},
     MutationObserver: class MutationObserver { observe() {} },

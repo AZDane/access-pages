@@ -27,6 +27,37 @@ const verificationStatus = document.getElementById("verification-status");
 const sendVerificationButton = document.getElementById("send-verification");
 const pasteVerificationButton = document.getElementById("paste-verification");
 
+const isWallTablet = document.documentElement.dataset.wallTablet === "true";
+let tabletVisit = "", tabletFreshTimer = null;
+function clearTabletQr() {
+  if (!isWallTablet) return;
+  clearTimeout(tabletFreshTimer);
+  tabletVisit = "";
+  resources.querySelectorAll(".wall-qr-content").forEach(node => node.replaceChildren());
+  if (lastLayoutPage) lastLayoutPage = null;
+}
+function renderQrCard(card, resource) {
+  card.classList.add("wall-qr-card");
+  const title = document.createElement("h2"); title.textContent = t(resource.name);
+  const content = document.createElement("div"); content.className = "wall-qr-content";
+  const note = document.createElement("p"); note.textContent = resource.id === "wall-wifi" && resource.qr ? resource.message : t(resource.message);
+  if (resource.qr) {
+    const qr = window.qrcodegen.QrCode.encodeText(resource.qr, window.qrcodegen.QrCode.Ecc.MEDIUM);
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", `0 0 ${qr.size + 8} ${qr.size + 8}`);
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", t(resource.name));
+    let pathData = "";
+    for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) {
+      if (qr.getModule(x, y)) pathData += `M${x + 4},${y + 4}h1v1h-1z `;
+    }
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path"); path.setAttribute("d", pathData); path.setAttribute("fill", "black");
+    svg.append(path); content.append(svg);
+  } else {
+    content.classList.add("wall-qr-placeholder");
+    content.textContent = resource.message === "QR appears on the paired tablet" ? "▦" : "";
+  }
+  content.append(note); card.append(title, content);
+}
 const POLL_INTERVAL_MS = 3000;
 const accessApi = createAccessApi(undefined, guestLanguage);
 
@@ -164,6 +195,7 @@ function resumeCameraRefresh() {
 }
 
 function invalidateState({clear = true} = {}) {
+  clearTabletQr();
   stateGeneration++;
   statusRequest = null;
   controlsFresh = false;
@@ -1587,7 +1619,7 @@ function render(page) {
       group.className = "resource-area";
       group.dataset.areaId = key;
       const heading = document.createElement("h2");
-      heading.textContent = resource.area_name || t("Unassigned");
+      heading.textContent = resource.area_id === "wall-tablet" ? t("Wall Tablet") : resource.area_name || t("Unassigned");
       const grid = document.createElement("div");
       grid.className = "resource-area-grid";
       group.append(heading, grid);
@@ -1606,6 +1638,7 @@ function render(page) {
     const card = document.createElement("article");
     card.className = "resource-card";
     card.dataset.resourceId = resource.id;
+    if (resource.domain === "wall_qr") { renderQrCard(card, resource); container.appendChild(card); return; }
     if (resource.domain === "media_player") card.classList.add("media-player-resource-card");
     if (resource.domain === "remote") card.classList.add("remote-resource-card");
     if (homeAssistantAppearance) card.dataset.domain = resource.domain;
@@ -1863,6 +1896,7 @@ async function fetchPageSnapshot({showLoading, generation, onFresh}) {
     statusBox.textContent = t("Loading available controls…");
   }
 
+  const requestStarted = performance.now();
   const response = await accessApi.fetchPage(currentPageId);
   const data = await responseData(response);
   if (!stateIsCurrent(generation)) return false;
@@ -1894,6 +1928,13 @@ async function fetchPageSnapshot({showLoading, generation, onFresh}) {
   // A command acknowledgement alone is not fresh, authorized page state.
   onFresh?.();
   render(data);
+  if (isWallTablet) {
+    clearTimeout(tabletFreshTimer);
+    tabletVisit = data.wall_tablet?.visit || "";
+    const remaining = Math.min(15000, Number(data.wall_tablet?.fresh_for || 0) * 1000) - (performance.now() - requestStarted);
+    if (!(remaining > 0)) { invalidateState(); return false; }
+    tabletFreshTimer = setTimeout(() => { invalidateState(); statusBox.textContent = t("Waiting for a fresh tablet connection…"); }, remaining);
+  }
   if (commandInProgress) setPageButtonsDisabled(true);
   else {
     setPageButtonsDisabled(false);
@@ -1945,7 +1986,7 @@ async function runAction(
       pageId,
       resourceId,
       actionId,
-      requestPayload,
+      isWallTablet ? {...requestPayload, visit: tabletVisit} : requestPayload,
     );
 
     const data = await responseData(response);

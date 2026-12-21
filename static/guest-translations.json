@@ -268,7 +268,13 @@
     "Set swing mode": "Set swing mode",
     "Set temperature": "Set temperature",
     "Set value": "Set value",
-    "Set volume": "Set volume"
+    "Set volume": "Set volume",
+    "Open room controls": "Open room controls",
+    "Join Wi-Fi": "Join Wi-Fi",
+    "No active visit": "No active visit",
+    "QR appears on the paired tablet": "QR appears on the paired tablet",
+    "Waiting for a fresh tablet connection…": "Waiting for a fresh tablet connection…",
+    "Wall Tablet": "Wall Tablet"
   },
   "th": {
     "Language": "ภาษา",
@@ -539,7 +545,13 @@
     "Set swing mode": "ตั้งค่าโหมดส่าย",
     "Set temperature": "ตั้งค่าอุณหภูมิ",
     "Set value": "ตั้งค่า",
-    "Set volume": "ตั้งค่าระดับเสียง"
+    "Set volume": "ตั้งค่าระดับเสียง",
+    "Open room controls": "เปิดการควบคุมห้อง",
+    "Join Wi-Fi": "เชื่อมต่อ Wi-Fi",
+    "No active visit": "ไม่มีการเข้าพักที่ใช้งานอยู่",
+    "QR appears on the paired tablet": "รหัส QR จะแสดงบนแท็บเล็ตที่จับคู่แล้ว",
+    "Waiting for a fresh tablet connection…": "กำลังรอการเชื่อมต่อแท็บเล็ตล่าสุด…",
+    "Wall Tablet": "แท็บเล็ตติดผนัง"
   },
   "nl": {
     "Language": "Taal",
@@ -810,7 +822,13 @@
     "Set swing mode": "Zwenkmodus instellen",
     "Set temperature": "Temperatuur instellen",
     "Set value": "Waarde instellen",
-    "Set volume": "Volume instellen"
+    "Set volume": "Volume instellen",
+    "Open room controls": "Kamerbediening openen",
+    "Join Wi-Fi": "Verbinden met wifi",
+    "No active visit": "Geen actief bezoek",
+    "QR appears on the paired tablet": "De QR-code verschijnt op de gekoppelde tablet",
+    "Waiting for a fresh tablet connection…": "Wachten op een actuele tabletverbinding…",
+    "Wall Tablet": "Wandtablet"
   },
   "es": {
     "Language": "Idioma",
@@ -1081,7 +1099,13 @@
     "Set swing mode": "Establecer modo de oscilación",
     "Set temperature": "Establecer temperatura",
     "Set value": "Establecer valor",
-    "Set volume": "Establecer volumen"
+    "Set volume": "Establecer volumen",
+    "Open room controls": "Abrir controles de la habitación",
+    "Join Wi-Fi": "Conectarse al Wi-Fi",
+    "No active visit": "No hay visita activa",
+    "QR appears on the paired tablet": "El QR aparece en la tableta vinculada",
+    "Waiting for a fresh tablet connection…": "Esperando una conexión actualizada de la tableta…",
+    "Wall Tablet": "Tableta de pared"
   },
   "fr": {
     "Language": "Langue",
@@ -1352,7 +1376,13 @@
     "Set swing mode": "Régler le mode d’oscillation",
     "Set temperature": "Régler la température",
     "Set value": "Définir la valeur",
-    "Set volume": "Régler le volume"
+    "Set volume": "Régler le volume",
+    "Open room controls": "Ouvrir les commandes de la chambre",
+    "Join Wi-Fi": "Rejoindre le Wi-Fi",
+    "No active visit": "Aucune visite en cours",
+    "QR appears on the paired tablet": "Le code QR apparaît sur la tablette associée",
+    "Waiting for a fresh tablet connection…": "En attente de reconnexion de la tablette…",
+    "Wall Tablet": "Tablette murale"
   },
   "de": {
     "Language": "Sprache",
@@ -1623,7 +1653,13 @@
     "Set swing mode": "Schwenkmodus einstellen",
     "Set temperature": "Temperatur einstellen",
     "Set value": "Wert einstellen",
-    "Set volume": "Lautstärke einstellen"
+    "Set volume": "Lautstärke einstellen",
+    "Open room controls": "Raumsteuerung öffnen",
+    "Join Wi-Fi": "Mit WLAN verbinden",
+    "No active visit": "Kein aktiver Besuch",
+    "QR appears on the paired tablet": "QR-Code erscheint auf dem gekoppelten Tablet",
+    "Waiting for a fresh tablet connection…": "Warten auf eine aktuelle Tablet-Verbindung…",
+    "Wall Tablet": "Wandtablet"
   },
   "da": {
     "Language": "Sprog",
@@ -1894,6 +1930,12 @@
     "Set swing mode": "Indstil svingtilstand",
     "Set temperature": "Indstil temperatur",
     "Set value": "Indstil værdi",
-    "Set volume": "Indstil lydstyrke"
+    "Set volume": "Indstil lydstyrke",
+    "Open room controls": "Åbn rummets kontrolpanel",
+    "Join Wi-Fi": "Tilslut Wi-Fi",
+    "No active visit": "Intet aktivt besøg",
+    "QR appears on the paired tablet": "QR-koden vises på den tilknyttede tablet",
+    "Waiting for a fresh tablet connection…": "Venter på en opdateret tabletforbindelse…",
+    "Wall Tablet": "Vægtablet"
   }
 }

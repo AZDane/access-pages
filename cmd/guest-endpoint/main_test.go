@@ -585,3 +585,23 @@ func TestDeadlineSummaryRequiresPositiveNoDispatchEvidence(t *testing.T) {
 		}
 	}
 }
+
+func TestTabletPathsAreBoundToTheirPage(t *testing.T) {
+	root := "/t/room/tablet_aaaaaaaaaaaaaaaa/"
+	for _, suffix := range []string{"", "pair", "static/tablet-pair.js", "static/vendor/qrcodegen.js", "static/access.js", "api/access/room", "api/access/room/lamp/turn_on"} {
+		if !allowedGuestServicePath("room", root+suffix) {
+			t.Fatalf("tablet route rejected: %s", suffix)
+		}
+		if allowedGuestServicePath("other", root+suffix) {
+			t.Fatalf("cross-page route accepted: %s", suffix)
+		}
+	}
+	for _, suffix := range []string{"api/admin/pages", "api/access/other", "static/admin.js", "../", "%2e%2e/"} {
+		if allowedGuestServicePath("room", root+suffix) {
+			t.Fatalf("privileged or malformed route accepted: %s", suffix)
+		}
+	}
+	if guestOperation("POST", root+"api/access/room/lamp/turn_on", false) != "action" {
+		t.Fatal("tablet action lost deadline classification")
+	}
+}

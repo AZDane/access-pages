@@ -1326,3 +1326,8 @@ body.layout-frame-mode #preview-toolbar { display: none !important; }
   border: 1px solid var(--line); color: var(--text); }
 
 .layout-save-actions { display: flex; gap: 10px; margin-left: auto; }
+
+.wall-qr-card { min-width: 0; text-align: center; }
+.wall-qr-content svg { display: block; width: 100%; max-width: 320px; aspect-ratio: 1; margin: 14px auto; background: white; border-radius: 8px; }
+.wall-qr-content p { overflow-wrap: anywhere; }
+.wall-qr-placeholder { padding: 20px 0; color: var(--muted, #aec0d9); }

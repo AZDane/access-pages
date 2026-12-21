@@ -16,6 +16,8 @@ import stat
 import struct
 import threading
 import time
+import sys
+import wall_tablet
 from pathlib import Path
 from contextvars import ContextVar
 import guest_diagnostics as diagnostics
@@ -58,6 +60,7 @@ GUEST_CAPABILITY_REGISTRY = Path(os.getenv(
 GUEST_GRANT_STORE = PageStore(Path(os.getenv(
     "HA_GUEST_GRANTS_DIR", "/data/pages"
 )))
+TABLET_CONTEXT = ContextVar("tablet_context", default=None)
 GUEST_TRANSPORT = ContextVar("guest_transport", default="layerv")
 LOCAL_DNS_STATUS = Path(os.getenv("HA_GUEST_DNS_STATUS", "/data/local-guest/dns-status.json"))
 LOCAL_CERT_STATUS = Path(os.getenv("HA_GUEST_CERT_STATUS", "/data/local-guest/certificate-status.json"))
@@ -629,7 +632,7 @@ class GuestHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        operation = "action" if self.path == "/guest/v1/action" else "other"
+        operation = "action" if self.path in {"/guest/v1/action", "/guest/v1/tablet-action"} else "other"
         try:
             timing = lifetime.timing_from_headers(
                 self.headers, operation, required=operation == "action", internal_rpc=True,
@@ -665,6 +668,7 @@ class GuestHandler(BaseHTTPRequestHandler):
 
     def _scoped_POST(self):
         if self.path not in {
+            "/guest/v1/tablet", "/guest/v1/tablet-action",
             "/guest/v1/page-identity",
             "/guest/v1/bootstrap",
             "/guest/v1/bootstrap-resume",
@@ -710,6 +714,20 @@ class GuestHandler(BaseHTTPRequestHandler):
             payload = json.loads(
                 self.rfile.read(length), object_pairs_hook=_unique_object_pairs,
             )
+            if self.path in {"/guest/v1/tablet", "/guest/v1/tablet-action"}:
+                if not isinstance(payload, dict) or (payload.get("operation") == "action") != (self.path == "/guest/v1/tablet-action"):
+                    raise ValueError("Invalid tablet request")
+                try:
+                    result = wall_tablet.tablet_dispatch(sys.modules[__name__], page_id, payload)
+                    if result is None:
+                        self._send_denial(HTTPStatus.UNAUTHORIZED, "access_ended")
+                    else:
+                        self._send_result(result)
+                except (OSError, sqlite3.Error, HomeAssistantError):
+                    self._send_denial(HTTPStatus.SERVICE_UNAVAILABLE, "temporarily_unavailable")
+                except (ValueError, PageNotFoundError):
+                    self._send_denial(HTTPStatus.FORBIDDEN, "access_denied")
+                return
             fields = {
                 "/guest/v1/bootstrap": {"grant_id", "bootstrap"},
                 "/guest/v1/bootstrap-resume": {"grant_id", "session", "bootstrap"},
@@ -914,6 +932,12 @@ def _current_guest_grant(page_id, grant_id):
                 or grant.get("credential_flow") != "bootstrap-v1"
                 or grant.get("transport", "layerv") != transport):
             continue
+        if grant.get("wall_tablet"):
+            if not page.get("wall_tablet"):
+                return None
+            projected = wall_tablet.active_projection(wall_tablet.TabletStore(GUEST_GRANT_STORE.directory).load(page_id), page, time.time())
+            if not projected or projected["grant_id"] != grant_id:
+                return None
         expiry = int(datetime.fromisoformat(
             grant["expires_at"].replace("Z", "+00:00")
         ).timestamp())
@@ -973,6 +997,18 @@ def _exchange_guest_bootstrap(page_id, grant_id, bootstrap):
 
 
 def _guest_session_status(page_id, grant_id, session):
+    if TABLET_CONTEXT.get() is not None:
+        tablet, visit = TABLET_CONTEXT.get()
+        context = wall_tablet.tablet_context(sys.modules[__name__], page_id, tablet, session)
+        if not context:
+            return None
+        projected = wall_tablet.active_projection(context[1], context[0], time.time())
+        current = _current_guest_grant(page_id, grant_id)
+        if not projected or projected["visit"] != visit or projected["grant_id"] != grant_id or not current:
+            return None
+        if current[0]["verification_required"] or current[0]["one_time_use"]:
+            return None
+        return {"page_id": page_id, "grant_id": grant_id, "expires_at": current[1], "status": "session_ready"}
     info = GUEST_SESSION_STORE.guest_session_info(session, page_id)
     if not info or info[0] != grant_id:
         return None

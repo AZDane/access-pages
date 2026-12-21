@@ -1359,7 +1359,9 @@ class Handler(BaseHTTPRequestHandler):
                 locks.enter_context(page_action_lock(page_id))
             with GUEST_ACCESS.locked(exclusive=True):
                 GUEST_ACCESS.set_mode("transition")
+            from wall_tablet import TabletStore
             for page_id in page_ids:
+                TabletStore(PAGE_STORE.directory).revoke(page_id)
                 SCHEDULE_STORE.pause_page(page_id, time.time(), revoke=True)
             pages_updated, grants = PAGE_STORE.revoke_all_access_grants()
             for grant in grants:

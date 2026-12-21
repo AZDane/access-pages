@@ -171,6 +171,15 @@
           <span>Show language selector on guest page<small>Let guests choose their language.</small></span>
         </label>
 
+        <section class="wide" id="wall-tablet-settings">
+          <label class="proximity-toggle"><input id="wall-tablet" type="checkbox"><span>Wall Tablet mode <small>Local-only access</small></span></label>
+          <p>Wall Tablet mode is intended for local access in trusted environments. Anyone who can use the tablet or scan its access QR code is trusted to use the controls shared on this page.</p>
+          <p>Tablets and phones must reach the local Access Pages HTTPS endpoint. Calendar visits cannot overlap. Each visit keeps the existing 2-minute to 24-hour limit.</p>
+          <label class="proximity-toggle"><input id="tablet-wifi-enabled" type="checkbox"><span>Show a Join Wi-Fi card on the tablet</span></label>
+          <label class="proximity-toggle"><input id="tablet-wifi-between-visits" type="checkbox"><span>Keep the Wi-Fi card visible between visits</span></label>
+          <button id="manage-tablets" type="button" class="secondary">Manage tablets and Wi-Fi</button>
+          <small>Save this page first. Use Guests → Add guest → Scheduled access → Wall Tablet QR to schedule visits. Arrange QR cards in Preview.</small>
+        </section>
         <details id="guest-translations-editor" class="wide">
           <summary>Optional guest translations</summary>
           <p>The guest interface supports English, Thai, Dutch, Spanish, French, German and Danish. Add your own translated names and welcome text here. Empty fields use the original wording above.</p>
@@ -649,6 +658,21 @@
     </div>
   </dialog>
 
+  <dialog id="tablet-dialog" class="user-dialog">
+    <div class="panel"><div class="secure-access-heading"><h2>Wall tablets</h2><button type="button" id="close-tablets">Close</button></div>
+      <p>Pair each tablet separately. Open its one-time link in the browser you will use on the tablet. Clearing browser data requires pairing again.</p>
+      <label>Tablet name<input id="tablet-name" maxlength="80" autocomplete="off"></label>
+      <button type="button" id="pair-new-tablet">Create one-time pairing link</button>
+      <p id="tablet-pair-result" class="tablet-pair-result"></p><div id="tablet-list"></div>
+      <h3>Wi-Fi card</h3><p>These details are shown only on paired tablets. Use the page checkboxes to show the card and optionally keep it visible between visits.</p>
+      <label>Network name (SSID)<input id="tablet-ssid" autocomplete="off"></label>
+      <label>Security<select id="tablet-security"><option value="WPA">WPA / WPA2 Personal</option><option value="nopass">Open network</option></select></label>
+      <label>Password<input id="tablet-password" type="password" autocomplete="new-password"><small>Leave blank to keep the saved password.</small></label>
+      <label><input id="tablet-hidden" type="checkbox">Hidden network</label>
+      <button type="button" id="save-tablet-wifi">Save Wi-Fi details</button><button type="button" id="remove-tablet-wifi" class="secondary">Remove Wi-Fi details</button>
+      <p id="tablet-status" role="status"></p>
+    </div>
+  </dialog>
   <dialog id="schedule-dialog" class="user-dialog" aria-labelledby="schedule-title">
     <form id="schedule-form" class="panel" novalidate>
       <div class="secure-access-heading"><h2 id="schedule-title">Schedule guest</h2><button id="close-schedule" class="secondary" type="button">Close</button></div>
@@ -657,6 +681,7 @@
         <label class="wide">Guest<select id="schedule-guest"><option value="">New guest</option></select><small id="schedule-guest-help">Choose an existing guest to add another schedule to their timeline.</small></label>
         <label>Guest name<input id="schedule-name" required maxlength="120" autocomplete="name"></label>
         <label>Email language<select id="schedule-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
+<label class="wide">Invitation delivery<select id="schedule-channel"><option value="email">Email invitation</option><option value="tablet">Wall Tablet QR</option></select><small>Wall Tablet QR appears during the visit. Anyone scanning it can use the shared controls until the scheduled end.</small></label>
 <label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>
         <label>Schedule<select id="schedule-kind"><option value="once">One-time date</option><option value="weekly">Repeat weekly</option></select></label>
         <label>Send invitation<select id="schedule-delivery"><option value="day_before">24 hours before</option><option value="hour_before">1 hour before</option><option value="at_start">When access starts</option><option id="schedule-immediate" value="immediate">Immediately after saving</option></select><small>Email timing does not change the access window. If the chosen email time has already passed, the invitation is queued after saving. The configured invitation lifetime horizon applies; LayerV account limits apply in LayerV mode.</small></label>

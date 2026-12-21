@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.190
+
+- Add local-only Wall Tablet pages with one-time pairing and individually revocable persistent tablet enrollment.
+- Display calendar-controlled guest QR invitations, shared by multiple phones with separate guest sessions. Preserve visit expiry, recurrence and existing lifetime limits.
+- Reject overlapping Wall Tablet schedules; keep enrollment between visits and recover current access after restarts.
+- Add optional locally generated Wi-Fi QR cards, including an owner-controlled between-visits option. Keep Wi-Fi credentials out of ordinary guest responses.
+- Arrange tablet QR cards in Preview, support seven guest languages, and clear stale tablet controls/QR data on offline or expired access.
+
 ## 0.1.189
 
 - Restore the top guest-page logo under Show Access Pages branding; always keep the small footer logo visible.

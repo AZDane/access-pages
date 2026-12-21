@@ -146,6 +146,8 @@ class IndividualRevokeTests(unittest.TestCase):
         responses = []
         with tempfile.TemporaryDirectory() as temporary:
             state = GuestAccessState(Path(temporary))
+            page_store = FakePageStore(events)
+            page_store.directory = Path(temporary)
             broker = Mock(spec=BrokerLayerVClient)
             broker.queue_revocation.side_effect = lambda **kwargs: (
                 events.append(('queued', kwargs['page_id'], kwargs['grant_id']))
@@ -154,7 +156,7 @@ class IndividualRevokeTests(unittest.TestCase):
                 patch('server.GUEST_ACCESS', state),
                 patch('server.GUEST_MODE', 'layerv'),
                 patch('server.MANAGED_GUEST_MODE', True),
-                patch('server.PAGE_STORE', FakePageStore(events)),
+                patch('server.PAGE_STORE', page_store),
                 patch('server.SCHEDULE_STORE') as schedules,
                 patch('server.LAYERV_CLIENT', broker),
                 patch('server.cleanup_guest_sessions', side_effect=lambda page, grant:

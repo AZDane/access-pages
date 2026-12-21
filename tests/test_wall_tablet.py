@@ -1,0 +1,291 @@
+"""Tablet authority, calendar lifecycle and isolation using real durable stores."""
+from hashlib import sha256
+import json
+from pathlib import Path
+import secrets
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+from guest_access import GuestAccessState
+from wall_tablet import TabletStore, TabletSessions, active_projection, check_schedules, publish_projection, schedules_overlap, wifi_payload
+from tests import test_broker_guest_sessions as broker_fixture
+from tests import test_schedules as calendar_fixture
+import ha_broker
+
+
+class EnrollmentTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.store = TabletStore(Path(self.tmp.name) / 'pages')
+        self.store.directory.mkdir()
+        self.sessions = TabletSessions(Path(self.tmp.name) / 'sessions.sqlite3')
+        self.id, self.pair = self.store.enroll('room', 'Hall tablet', 100)
+        self.registration = self.store.load('room')['tablets'][self.id]
+
+    def test_one_time_pairing_survives_restart_and_is_page_scoped(self):
+        secret = self.sessions.pair('room', self.id, self.pair, self.registration, 101)
+        self.assertTrue(secret)
+        self.assertNotEqual(secret, self.pair)
+        self.assertIsNone(self.sessions.pair('room', self.id, self.pair, self.registration, 102))
+        restarted = TabletSessions(self.sessions.path)
+        self.assertTrue(restarted.valid('room', self.id, secret, self.registration))
+        self.assertFalse(restarted.valid('other', self.id, secret, self.registration))
+        self.assertFalse(restarted.valid('room', self.id, self.pair, self.registration))
+        self.assertNotIn(secret.encode(), self.sessions.path.read_bytes())
+        self.assertNotIn(self.pair, self.store.path('room').read_text())
+        self.assertEqual(self.sessions.path.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.store.path('room').stat().st_mode & 0o777, 0o640)
+
+    def test_expiry_and_individual_revocation(self):
+        self.assertIsNone(self.sessions.pair('room', self.id, self.pair, self.registration, 700))
+        second, _ = self.store.enroll('room', 'Other', 101)
+        self.store.revoke('room', self.id)
+        self.assertNotIn(self.id, self.store.load('room')['tablets'])
+        self.assertIn(second, self.store.load('room')['tablets'])
+
+    def test_wifi_encoding_and_owner_readback_does_not_return_password(self):
+        wifi = dict(ssid='Room;:,"\\', password='pass;:,"\\word', hidden=True, security='WPA')
+        self.store.wifi('room', wifi)
+        self.assertEqual(wifi_payload(wifi), 'WIFI:T:WPA;S:Room\\;\\:\\,\\"\\\\;P:pass\\;\\:\\,\\"\\\\word;H:true;;')
+        public = self.store.public('room')
+        self.assertNotIn('password', public['wifi'])
+        self.assertTrue(public['wifi_password_saved'])
+        self.store.wifi('room', {**wifi, 'password': None})
+        self.assertEqual(self.store.load('room')['wifi']['password'], wifi['password'])
+        self.store.wifi('room', None)
+        self.assertIsNone(self.store.load('room')['wifi'])
+
+
+class WallCalendarFixture(calendar_fixture.SchedulerFixture):
+    def setUp(self):
+        super().setUp()
+        self.r.PAGES_DIR = self.root / 'pages'
+        self.r.SCHEDULE_STORE = self.store
+        self.r.GUEST_ACCESS = GuestAccessState(self.r.PAGES_DIR)
+        self.r.GUEST_ACCESS.set_mode('local')
+        self.r.GUEST_ACCESS.set_local_config(dict(hostname='test.duckdns.org', private_ip='192.168.1.5', host_port=8443,
+            source_networks=['192.168.1.0/24'], acme_email='owner@example.test', accept_lets_encrypt_terms=True))
+        self.r.GUEST_MODE = 'local'
+        self.r.MANAGED_GUEST_MODE = True
+        self.r.SMTP_CONFIG_STORE.configured.return_value = False
+        self.enterContext(patch('schedules.local_schedule_ready', return_value=True))
+        self.d = calendar_fixture.definition(channel='tablet', verification_required=False)
+        self.store.save('cat-sitter', self.d, self.now, self.schedule_id)
+        page = self.r.PAGE_STORE.load('cat-sitter')
+        self.r.PAGE_STORE.replace('cat-sitter', {**page, 'wall_tablet': True})
+        self.tablets = TabletStore(self.r.PAGES_DIR)
+        self.id, _ = self.tablets.enroll('cat-sitter', 'Room tablet', self.now)
+
+
+class WallCalendarTests(WallCalendarFixture, unittest.TestCase):
+    def test_calendar_start_restart_expiry_and_next_visit_without_email(self):
+        self.scheduler.tick()
+        publish_projection(self.r, self.now)
+        self.assertIsNone(self.tablets.load('cat-sitter')['projection'])
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        publish_projection(self.r, self.now)
+        first = self.tablets.load('cat-sitter')['projection']
+        self.assertTrue(first)
+        self.assertTrue(self.grants()[0]['qurl_link'])
+        self.sender.assert_not_called()
+        self.client.create_qurl.assert_not_called()
+        self.now += 60
+        self.scheduler = calendar_fixture.Scheduler(self.r, self.store, clock=lambda: self.now)
+        self.scheduler.tick()
+        publish_projection(self.r, self.now)
+        self.assertEqual(first['url'], self.tablets.load('cat-sitter')['projection']['url'])
+        self.now = first['end']
+        self.assertIsNone(active_projection(self.tablets.load('cat-sitter'), self.r.PAGE_STORE.load('cat-sitter'), self.now))
+        self.scheduler.tick()
+        publish_projection(self.r, self.now)
+        self.assertIsNone(self.tablets.load('cat-sitter')['projection'])
+        self.assertIn(self.id, self.tablets.load('cat-sitter')['tablets'])
+        self.now = first['start'] + 86400
+        self.scheduler.tick()
+        self.scheduler.tick(delivery=True)
+        publish_projection(self.r, self.now)
+        second = self.tablets.load('cat-sitter')['projection']
+        self.assertNotEqual(first['url'], second['url'])
+
+    def test_back_to_back_visits_switch_without_retaining_previous_invitation(self):
+        self.store.save('cat-sitter', {**self.d, 'start_time': '12:00', 'end_time': '13:00'}, self.now)
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        publish_projection(self.r, self.now)
+        first = self.tablets.load('cat-sitter')['projection']
+        self.now = first['end']
+        self.scheduler.tick()
+        self.scheduler.tick(delivery=True)
+        publish_projection(self.r, self.now)
+        second = self.tablets.load('cat-sitter')['projection']
+        self.assertEqual(second['start'], first['end'])
+        self.assertNotEqual(second['url'], first['url'])
+        self.assertEqual(len(self.grants()), 1)
+
+    def test_overlap_back_to_back_overnight_timezone_and_dst(self):
+        def d(**kw):
+            return calendar_fixture.definition(channel='tablet', verification_required=False, **kw)
+        self.assertTrue(schedules_overlap(d(), d(start_time='11:00'), self.now))
+        self.assertFalse(schedules_overlap(d(), d(start_time='12:00', end_time='13:00'), self.now))
+        self.assertTrue(schedules_overlap(d(start_time='23:00', end_time='02:00', next_day=True), d(start_time='01:00', end_time='03:00'), self.now))
+        self.assertFalse(schedules_overlap(d(weekdays=[0]), d(weekdays=[1]), self.now))
+        with self.assertRaises(ValueError):
+            check_schedules(self.store, 'cat-sitter', self.now, d())
+        check_schedules(self.store, 'cat-sitter', self.now, d(start_time='12:00', end_time='13:00'))
+        # Nonexistent one-time clocks are skipped by the existing calendar.
+        gap = d(kind='once', date='2027-03-14', timezone='America/New_York', start_time='02:30', end_time='04:00')
+        self.assertFalse(schedules_overlap(gap, gap, self.now))
+        a = d(kind='once', date='2026-11-15')
+        b = d(kind='once', date='2026-11-15', timezone='Europe/Amsterdam', start_time='10:00', end_time='13:00')
+        self.assertTrue(schedules_overlap(a, b, self.now))
+
+
+class TabletBrokerTests(unittest.TestCase):
+    def setUp(self):
+        self.fixture = broker_fixture.BrokerGuestSessionTests()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.tearDown)
+        f = self.fixture
+        self.state = GuestAccessState(f.pages.directory)
+        self.state.set_local_config(dict(hostname='test.duckdns.org', private_ip='192.168.1.5', host_port=8443,
+            source_networks=['192.168.1.0/24'], acme_email='owner@example.test', accept_lets_encrypt_terms=True))
+        self.state.set_mode('local')
+        f.registry.write_text(json.dumps({'page-a': {'hash': sha256(f.cap_a.encode()).hexdigest(), 'transport': 'local'},
+                                         'page-b': {'hash': sha256(f.cap_b.encode()).hexdigest(), 'transport': 'local'}}))
+        self.enterContext(patch('ha_broker.local_dns_allowed', return_value=True))
+        self.enterContext(patch('ha_broker.local_certificate_allowed', return_value=True))
+        self.secret = secrets.token_urlsafe(32)
+        page = f.pages.load('page-a')
+        page.update(wall_tablet=True, tablet_wifi_enabled=True, tablet_wifi_between_visits=True)
+        grant = page['access_grants'][0]
+        grant.update(transport='local', wall_tablet=True, token_hash=sha256(self.secret.encode()).hexdigest())
+        f.pages.replace('page-a', page)
+        self.store = TabletStore(f.pages.directory)
+        self.tablet, pair = self.store.enroll('page-a', 'Wall', time.time())
+        self.projection = dict(visit='visit-one', grant_id=f.grant_a, token_hash=grant['token_hash'], start=time.time()-1,
+            end=f.expiry.timestamp(), url=f'https://test.duckdns.org:8443/g/page-a/{f.grant_a}/?bootstrap={self.secret}',
+            issued_at=time.time()-1, valid_until=time.time()+15)
+        self.store.publish('page-a', self.projection)
+        self.store.wifi('page-a', dict(ssid='Test network', password='test-password', security='WPA', hidden=False))
+        status, result = self.call('pair', secret=pair)
+        self.assertEqual(status, 200, result)
+        self.session = result['session']
+
+    def call(self, operation, secret=None, **extra):
+        f = self.fixture
+        return f.request('/guest/v1/tablet-action' if operation == 'action' else '/guest/v1/tablet', f.cap_a, 'page-a',
+            dict(operation=operation, tablet_id=self.tablet, secret=secret or self.session, **extra))
+
+    def test_tablet_and_multiple_phone_sessions_are_separate(self):
+        f = self.fixture
+        status, tablet = self.call('view')
+        self.assertEqual(status, 200, tablet)
+        cards = {r['id']: r for r in tablet['resources']}
+        self.assertEqual(cards['wall-access']['qr'], self.projection['url'])
+        self.assertIn('test-password', cards['wall-wifi']['qr'])
+        phones = []
+        for _ in range(2):
+            status, phone = f.exchange(f.cap_a, 'page-a', f.grant_a, self.secret)
+            self.assertEqual(status, 200, phone)
+            phones.append(phone['session'])
+        self.assertNotEqual(*phones)
+        for session in phones:
+            status, view = f.request('/guest/v1/page-view', f.cap_a, 'page-a', dict(grant_id=f.grant_a, session=session))
+            self.assertEqual(status, 200, view)
+            self.assertNotIn('wall_tablet', view)
+            self.assertNotIn('WIFI:', json.dumps(view))
+            self.assertNotIn('test-password', json.dumps(view))
+            self.assertNotEqual(self.call('view', secret=session)[0], 200)
+        self.assertNotEqual(f.request('/guest/v1/page-view', f.cap_a, 'page-a', dict(grant_id=f.grant_a, session=self.session))[0], 200)
+        self.assertNotEqual(f.request('/guest/v1/tablet', f.cap_b, 'page-b', dict(operation='view', tablet_id=self.tablet, secret=self.session))[0], 200)
+
+    def test_expiry_offline_projection_and_revocation(self):
+        self.store.publish('page-a', {**self.projection, 'valid_until': time.time()-1})
+        status, inactive = self.call('view')
+        self.assertEqual(status, 200, inactive)
+        self.assertFalse(inactive['wall_tablet']['active'])
+        self.assertEqual({r['id'] for r in inactive['resources']}, {'wall-access', 'wall-wifi'})
+        self.assertEqual(inactive['resources'][0]['qr'], '')
+        action = dict(visit='visit-one', resource_id='garden', action_id='turn_on', parameters={}, proximity=None)
+        self.assertNotEqual(self.call('action', **action)[0], 200)
+        ha_broker.HA_CLIENT.call_service.assert_not_called()
+        self.store.publish('page-a', self.projection)
+        self.assertEqual(self.call('view')[0], 200)
+        self.store.revoke('page-a', self.tablet)
+        self.assertNotEqual(self.call('view')[0], 200)
+
+    def test_mode_change_disable_and_read_race_deny(self):
+        self.state.set_mode('layerv')
+        self.assertNotEqual(self.call('view')[0], 200)
+        self.state.set_mode('local')
+        def disable(*args):
+            page = self.fixture.pages.load('page-a')
+            self.fixture.pages.replace('page-a', {**page, 'wall_tablet': False})
+            return []
+        ha_broker.HA_CLIENT.get_states.side_effect = disable
+        self.assertNotEqual(self.call('view')[0], 200)
+        ha_broker.HA_CLIENT.call_service.assert_not_called()
+
+    def test_action_rechecks_enrollment_and_visit_before_ha(self):
+        action = dict(visit='visit-one', resource_id='garden', action_id='turn_on', parameters={}, proximity=None)
+        status, result = self.call('action', **action)
+        self.assertEqual(status, 200, result)
+        ha_broker.HA_CLIENT.call_service.assert_called_once()
+        self.assertNotEqual(self.call('action', **{**action, 'visit': 'next-visit'})[0], 200)
+        self.assertEqual(ha_broker.HA_CLIENT.call_service.call_count, 1)
+
+class WallOwnerRoutesTests(WallCalendarFixture, unittest.TestCase):
+    # Keep fixture helpers without duplicating inherited test discovery below.
+    route = calendar_fixture.ScheduleRoutesTests.route
+
+    def test_owner_overlap_edit_pause_and_back_to_back(self):
+        overlap = {**self.d, 'label': 'Second visit', 'start_time': '11:00', 'end_time': '13:00'}
+        reply = self.route({'definition': overlap})
+        self.assertEqual(reply.call_args.args[0], 400)
+        following = {**overlap, 'start_time': '12:00'}
+        reply = self.route({'definition': following})
+        self.assertEqual(reply.call_args.args[0], 200)
+        second = reply.call_args.args[1]['id']
+        self.assertEqual(self.route({'definition': overlap}, '/' + second).call_args.args[0], 400)
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        publish_projection(self.r, self.now)
+        reply = self.route({'action': 'pause'}, '/' + self.schedule_id)
+        self.assertEqual(reply.call_args.args[0], 200)
+        self.assertEqual(self.grants(), [])
+        self.assertIsNone(self.tablets.load('cat-sitter')['projection'])
+        self.assertIn(self.id, self.tablets.load('cat-sitter')['tablets'])
+
+    def test_enabling_validates_local_mode_and_existing_overlaps(self):
+        from wall_tablet import page_change
+        from pages import PageConfigError
+        self.r.PageConfigError = PageConfigError
+        page = self.r.PAGE_STORE.load('cat-sitter')
+        self.state = self.r.GUEST_ACCESS
+        self.state.set_mode('layerv')
+        with self.assertRaises(PageConfigError):
+            page_change(self.r, 'cat-sitter', page)
+        self.state.set_mode('local')
+        self.store.save('cat-sitter', self.d, self.now)
+        with patch('wall_tablet.time.time', return_value=self.now), self.assertRaises(PageConfigError):
+            page_change(self.r, 'cat-sitter', page)
+
+    def test_tablet_admin_requires_owner_and_hides_secrets(self):
+        from wall_tablet import handle_admin
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from pages import PageNotFoundError
+        self.r.PageNotFoundError = PageNotFoundError
+        handler = SimpleNamespace(_require_admin=Mock(return_value=False), _send_json=Mock())
+        self.assertTrue(handle_admin(handler, '/api/admin/pages/cat-sitter/tablets', self.r, {'action':'enroll','label':'Room'}))
+        handler._send_json.assert_not_called()
+        handler._require_admin.return_value = True
+        handle_admin(handler, '/api/admin/pages/cat-sitter/tablets', self.r)
+        result = handler._send_json.call_args.args[1]
+        self.assertEqual(len(result['tablets']), 1)
+        self.assertNotIn('pair_hash', json.dumps(result))
+

@@ -40,6 +40,9 @@ const areaOrderUnavailable = document.getElementById("area-order-unavailable");
 const compactCardsInput = document.getElementById("compact-cards");
 const guestColumnsInput = document.getElementById("guest-columns");
 const defaultGuestLanguageInput = document.getElementById("default-guest-language");
+const wallTabletInput = document.getElementById("wall-tablet");
+const tabletWifiInput = document.getElementById("tablet-wifi-enabled");
+const tabletBetweenInput = document.getElementById("tablet-wifi-between-visits");
 const showLanguageSelectorInput = document.getElementById("show-language-selector");
 const showBrandingInput = document.getElementById("show-branding");
 const expandableDetailsInput = document.getElementById("expandable-details");
@@ -1588,7 +1591,7 @@ function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
     proximityEnabledInput.checked, proximityRadiusInput.value,
     groupByAreaInput.checked, compactCardsInput.checked, guestColumnsInput.value,
-    showBrandingInput.checked, defaultGuestLanguageInput.value, showLanguageSelectorInput.checked, expandableDetailsInput.checked, translationsDraft, resourceDraft()]);
+    showBrandingInput.checked, defaultGuestLanguageInput.value, showLanguageSelectorInput.checked, wallTabletInput.checked, tabletWifiInput.checked, tabletBetweenInput.checked, expandableDetailsInput.checked, translationsDraft, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -2771,6 +2774,11 @@ function prepareEditor(page, existing) {
   showBrandingInput.checked = page.show_branding !== false;
   defaultGuestLanguageInput.value = page.guest_language || "auto";
   showLanguageSelectorInput.checked = page.show_language_selector === true;
+  wallTabletInput.checked = page.wall_tablet === true;
+  wallTabletInput.disabled = activeGuestMode !== "local" && !page.wall_tablet;
+  tabletWifiInput.checked = page.tablet_wifi_enabled === true;
+  tabletBetweenInput.checked = page.tablet_wifi_between_visits === true;
+  document.getElementById("manage-tablets").disabled = !existing || !page.wall_tablet || activeGuestMode !== "local";
   expandableDetailsInput.checked = page.expandable_details === true;
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
   proximityRadiusInput.value = page.proximity?.radius_meters || 500;
@@ -2941,6 +2949,10 @@ function buildPagePayload() {
     show_branding: showBrandingInput.checked,
     guest_language: defaultGuestLanguageInput.value,
     show_language_selector: showLanguageSelectorInput.checked,
+    wall_tablet: wallTabletInput.checked,
+    tablet_wifi_enabled: tabletWifiInput.checked,
+    tablet_wifi_between_visits: tabletBetweenInput.checked,
+    tablet_card_order: currentPage?.tablet_card_order || [],
     expandable_details: expandableDetailsInput.checked,
     translations: structuredClone(translationsDraft),
     proximity: {
@@ -3343,7 +3355,7 @@ const scheduleDialog = document.getElementById("schedule-dialog");
 const guestChoiceDialog = document.getElementById("guest-choice-dialog");
 const scheduleFormStatus = document.getElementById("schedule-form-status");
 const scheduleValueFields = {
-  label: "schedule-name", email: "schedule-email", language: "schedule-language", kind: "schedule-kind",
+  channel: "schedule-channel", label: "schedule-name", email: "schedule-email", language: "schedule-language", kind: "schedule-kind",
   delivery: "schedule-delivery", timezone: "schedule-timezone", date: "schedule-date", first_date: "schedule-first",
   last_date: "schedule-last", start_time: "schedule-start", end_time: "schedule-end",
 };
@@ -3378,6 +3390,22 @@ function scheduleFields() {
   return definition;
 }
 
+function updateScheduleChannel() {
+  const select = document.getElementById("schedule-channel");
+  select.querySelector('option[value="tablet"]').disabled = !currentPage?.wall_tablet || activeGuestMode !== "local";
+  const tablet = select.value === "tablet";
+  for (const id of ["schedule-email", "schedule-language", "schedule-delivery", "schedule-verification", "schedule-single-use"]) {
+    const input = document.getElementById(id); input.disabled = tablet;
+    input.closest("label").classList.toggle("hidden", tablet);
+  }
+  document.getElementById("schedule-email").required = !tablet;
+  if (tablet) {
+    document.getElementById("schedule-delivery").value = "at_start";
+    document.getElementById("schedule-verification").checked = false;
+    document.getElementById("schedule-single-use").checked = false;
+  }
+}
+document.getElementById("schedule-channel").addEventListener("change", updateScheduleChannel);
 function updateScheduleKind() {
   const weekly = document.getElementById("schedule-kind").value === "weekly";
   const delivery = document.getElementById("schedule-delivery");
@@ -3453,7 +3481,7 @@ function selectScheduleGuest() {
 function openSchedule(row = null, duplicate = false) {
   editingSchedule = duplicate ? null : row?.id || null;
   const d = row?.definition || {
-    label: "", email: "", delivery: "day_before", kind: "once", timezone: localScheduleTimezone(),
+    channel: currentPage?.wall_tablet ? "tablet" : "email", label: "", email: "", delivery: "day_before", kind: "once", timezone: localScheduleTimezone(),
     date: "", start_time: "09:00", end_time: "12:00", first_date: "", last_date: "",
     language: "en", weekdays: [], next_day: false, verification_required: false, one_time_use: false,
     notifications: {targets: [], events: []},
@@ -3467,7 +3495,7 @@ function openSchedule(row = null, duplicate = false) {
   }
   guests.value = row?.guest_id || "";
   guests.disabled = Boolean(editingSchedule);
-  for (const [key, id] of Object.entries(scheduleValueFields)) document.getElementById(id).value = d[key] || (key === "delivery" ? "at_start" : key === "language" ? "en" : "");
+  for (const [key, id] of Object.entries(scheduleValueFields)) document.getElementById(id).value = d[key] || (key === "channel" ? "email" : key === "delivery" ? "at_start" : key === "language" ? "en" : "");
   selectScheduleGuest();
   for (const [key, id] of Object.entries(scheduleChecks)) document.getElementById(id).checked = Boolean(d[key]);
   for (const input of document.querySelectorAll('input[name="schedule-weekday"]')) input.checked = d.weekdays.includes(Number(input.value));
@@ -3486,6 +3514,7 @@ function openSchedule(row = null, duplicate = false) {
   setScheduleStatus(duplicate ? "Choose another date or time for this guest." : "");
   document.getElementById("schedule-preview").replaceChildren();
   updateScheduleKind();
+  updateScheduleChannel();
   rememberGuestDraft(scheduleDialog);
   scheduleDialog.showModal();
 }
@@ -3734,14 +3763,16 @@ async function loadSchedules() {
   if (!response.ok) throw new Error(data.error || "Could not load schedules");
   if (currentPage?.id !== pageId) return;
   scheduleData = {...data, page_id: pageId};
-  document.getElementById("add-schedule").disabled = !data.smtp_configured || !data.supported;
+  document.getElementById("add-schedule").disabled = (!data.smtp_configured && !currentPage.wall_tablet) || !data.supported;
   document.getElementById("guest-schedule-help").textContent = !data.supported
     ? activeGuestMode === "local" ? "Complete local-only HTTPS setup to enable scheduled invitations." : "Scheduled access requires the Home Assistant App Connector."
+    : currentPage.wall_tablet ? "Schedule a Wall Tablet visit; no email or individual approval is required. Visits cannot overlap."
     : !data.smtp_configured ? "Configure SMTP in Email settings to enable scheduled access."
       : activeGuestMode === "local" ? "Invitations are emailed at the chosen time and work only on your allowed local network."
         : "Scheduled invitations are emailed at the chosen delivery time.";
   document.getElementById("schedule-availability").textContent = !data.supported
     ? activeGuestMode === "local" ? "Complete local-only HTTPS setup to schedule guests. Existing schedules remain visible." : "Scheduling requires the Home Assistant App Connector."
+    : currentPage.wall_tablet ? "Choose Wall Tablet QR when scheduling. Active controls and QR expire together."
     : !data.smtp_configured ? "Configure SMTP to enable scheduled invitations. Existing schedules remain visible."
       : "Expand a guest for schedules, delivery, and activity.";
   renderScheduledGuests(data);
@@ -3877,3 +3908,59 @@ function renderTranslationFields() {
 }
 document.getElementById("translation-language").addEventListener("change", renderTranslationFields);
 document.getElementById("guest-translations-editor").addEventListener("toggle", renderTranslationFields);
+
+// Owner-only tablet enrollment. Pairing links are short-lived; Wi-Fi passwords
+// are submitted only to this dedicated owner route and are never read back.
+const tabletDialog = document.getElementById("tablet-dialog");
+const tabletStatus = document.getElementById("tablet-status");
+async function tabletRequest(payload) {
+  const response = await adminApi.fetch(`api/admin/pages/${encodeURIComponent(currentPage.id)}/tablets`, payload
+    ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)} : {cache: "no-store"});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Tablet request failed");
+  return data;
+}
+async function refreshTablets() {
+  const data = await tabletRequest();
+  const list = document.getElementById("tablet-list"); list.replaceChildren();
+  for (const tablet of data.tablets) {
+    const row = document.createElement("p"), name = document.createElement("span"), revoke = document.createElement("button");
+    name.textContent = tablet.label + " "; revoke.type = "button"; revoke.textContent = "Revoke";
+    revoke.addEventListener("click", () => tabletOperation(async () => {
+      await tabletRequest({action: "revoke", tablet_id: tablet.id}); await refreshTablets();
+    })); row.append(name, revoke); list.append(row);
+  }
+  document.getElementById("tablet-ssid").value = data.wifi?.ssid || "";
+  document.getElementById("tablet-security").value = data.wifi?.security || "WPA";
+  document.getElementById("tablet-hidden").checked = Boolean(data.wifi?.hidden);
+  document.getElementById("tablet-password").value = "";
+}
+async function tabletOperation(action) {
+  tabletStatus.textContent = "Working…";
+  try { await action(); tabletStatus.textContent = "Saved."; }
+  catch (error) { tabletStatus.textContent = error.message; }
+}
+document.getElementById("manage-tablets").addEventListener("click", () => {
+  if (editorHasChanges()) { setStatus("Save the page before managing tablets.", "warning"); return; }
+  document.getElementById("tablet-pair-result").replaceChildren();
+  tabletDialog.showModal(); tabletOperation(refreshTablets);
+});
+document.getElementById("close-tablets").addEventListener("click", () => {
+  document.getElementById("tablet-pair-result").replaceChildren();
+  document.getElementById("tablet-password").value = ""; tabletDialog.close();
+});
+document.getElementById("pair-new-tablet").addEventListener("click", () => tabletOperation(async () => {
+  const data = await tabletRequest({action: "enroll", label: document.getElementById("tablet-name").value});
+  const link = document.createElement("a"); link.href = data.pairing_url; link.textContent = data.pairing_url;
+  document.getElementById("tablet-pair-result").replaceChildren("Open on the tablet within 10 minutes: ", link);
+  await refreshTablets();
+}));
+document.getElementById("save-tablet-wifi").addEventListener("click", () => tabletOperation(async () => {
+  await tabletRequest({action: "wifi", wifi: {
+    ssid: document.getElementById("tablet-ssid").value, security: document.getElementById("tablet-security").value,
+    password: document.getElementById("tablet-password").value || null, hidden: document.getElementById("tablet-hidden").checked,
+  }}); await refreshTablets();
+}));
+document.getElementById("remove-tablet-wifi").addEventListener("click", () => tabletOperation(async () => {
+  await tabletRequest({action: "wifi", wifi: null}); await refreshTablets();
+}));

@@ -88,7 +88,10 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
     kind = payload.get("kind")
     if kind not in {"once", "weekly"}:
         raise ValueError("Choose a one-time or weekly schedule")
-    result = {"label": label, "email": validate_email(payload.get("email")),
+    channel = payload.get("channel", "email")
+    if channel not in {"email", "tablet"}:
+        raise ValueError("Choose email or Wall Tablet delivery")
+    result = {"channel": channel, "label": label, "email": validate_email(payload.get("email")) if channel == "email" else "",
               "timezone": zone, "kind": kind}
     language = payload.get("language", "en")
     if language not in LANGUAGES:
@@ -98,11 +101,15 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
     if delivery not in {"immediate", "day_before", "hour_before", "at_start"} or (kind == "weekly" and delivery == "immediate"):
         raise ValueError("Choose a valid invitation delivery time")
     result["delivery"] = delivery
+    if channel == "tablet" and delivery != "at_start":
+        raise ValueError("Wall Tablet delivery starts with the visit")
     for key, default in (("next_day", False), ("verification_required", True), ("one_time_use", False)):
         value = payload.get(key, default)
         if type(value) is not bool:
             raise ValueError(f"Invalid {key}")
         result[key] = value
+    if channel == "tablet" and (result["verification_required"] or result["one_time_use"]):
+        raise ValueError("Wall Tablet visits require reusable invitations without email verification")
     for key in ("start_time", "end_time"):
         value = payload.get(key, "")
         if not isinstance(value, str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value):
@@ -651,7 +658,7 @@ class Scheduler:
                     schedule = self.store.get(schedule["id"])
                     if schedule["status"] != "enabled":
                         continue
-                    if not self.r.SMTP_CONFIG_STORE.configured():
+                    if schedule["definition"].get("channel", "email") == "email" and not self.r.SMTP_CONFIG_STORE.configured():
                         self.store.status(schedule["id"], "blocked", now)
                         continue
                     try:
@@ -698,7 +705,7 @@ class Scheduler:
             self.store.put(row, "pending")
             return
         if row["state"] == "accepted":
-            if "grant" in record:
+            if "grant" in record and record.get("channel") != "tablet":
                 try:
                     self.r.PAGE_STORE.remove_saved_guest_link(row["page"], record["grant_id"])
                 except PageNotFoundError:
@@ -717,7 +724,7 @@ class Scheduler:
         if now >= deadline:
             self.abandon(row, "failed", "Delivery deadline passed; original access end preserved")
             return
-        if not self.r.SMTP_CONFIG_STORE.configured():
+        if record.get("channel", "email") == "email" and not self.r.SMTP_CONFIG_STORE.configured():
             self.store.status(schedule["id"], "blocked", now)
             self.abandon(row, "failed", "Email configuration unavailable; resume after configuring SMTP")
             return
@@ -727,7 +734,15 @@ class Scheduler:
             config = self.r.GUEST_ACCESS.local_config()
             if not config or not local_schedule_ready(self.r, config):
                 return
+        if record.get("channel") == "tablet":
+            page = self.r.PAGE_STORE.load(row["page"])
+            if schedule_mode(self.r) != "local" or not page.get("wall_tablet"):
+                self.abandon(row, "cancelled", "Wall Tablet mode unavailable")
+                return
         if delivery:
+            if record.get("channel") == "tablet":
+                self.store.put(row, "accepted")
+                return
             if now >= self.email_after:
                 self.deliver(row, now)
             return
@@ -801,6 +816,8 @@ class Scheduler:
                                  language=record.get("language", "en"),
                                  notifications=record["notifications"], not_before=stamp(row["start"]))
         grant["transport"] = record["transport"]
+        if record.get("channel") == "tablet":
+            grant["wall_tablet"] = True
         record["grant"] = grant
         self.store.put(row, "created")
         self.commit(row, self.clock())
@@ -879,6 +896,9 @@ class Scheduler:
         while not self.stop.is_set():
             try:
                 self.tick(delivery)
+                if not delivery and schedule_mode(self.r) == "local":
+                    from wall_tablet import publish_projection
+                    publish_projection(self.r, self.clock())
             except (OSError, sqlite3.Error, ValueError, PageConfigError):
                 self.r.audit("schedule_storage_unavailable")
             self.stop.wait(5)

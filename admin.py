@@ -1,9 +1,12 @@
 """Administrative HTTP routes using shared gateway runtime services."""
 
 import schedule_routes
+import wall_tablet
 
 
 def handle_get(handler, parsed, path, runtime):
+    if wall_tablet.handle_admin(handler, path, runtime):
+        return
     if schedule_routes.handle(handler, path, runtime):
         return
     if path == "/api/admin/guest-access":
@@ -138,6 +141,8 @@ def handle_get(handler, parsed, path, runtime):
 
 
 def handle_post(handler, path, payload, runtime):
+    if wall_tablet.handle_admin(handler, path, runtime, payload):
+        return
     if schedule_routes.handle(handler, path, runtime, payload):
         return
     if path == "/api/admin/guest-access/mode":
@@ -249,6 +254,7 @@ def handle_post(handler, path, payload, runtime):
             handler._validate_entity_policy(payload)
             page_id = str(payload.get("id", "")).strip()
             with runtime.page_action_lock(page_id):
+                wall_tablet.page_change(runtime, page_id, payload)
                 runtime.POLICY_PUBLISHER.prepare(page_id)
                 page = runtime.PAGE_STORE.create(payload)
                 try:
@@ -290,6 +296,8 @@ def handle_post(handler, path, payload, runtime):
                 expected = {key: view[key] for key in (
                     "resources", "group_by_area", "columns", "compact_cards",
                 )}
+                if previous.get("wall_tablet"):
+                    expected.update(wall_tablet=True, tablet_wifi_enabled=previous.get("tablet_wifi_enabled", False), tablet_card_order=previous.get("tablet_card_order", []))
                 if not isinstance(payload, dict) or set(payload) != {
                     "expected", "order", "columns", "compact_cards",
                 }:
@@ -303,13 +311,14 @@ def handle_post(handler, path, payload, runtime):
                 order = payload["order"]
                 by_id = {resource["id"]: resource for resource in previous["resources"]}
                 if (not isinstance(order, list) or not all(isinstance(item, str) for item in order)
-                        or len(order) != len(by_id) or set(order) != set(by_id)):
+                        or len(order) != len(view.get("layout_resources", previous["resources"])) or set(order) != {r["id"] for r in view.get("layout_resources", previous["resources"])}):
                     raise runtime.PageConfigError("Layout must contain each existing control once")
                 if payload["columns"] not in ("auto", "1", "2", "3", "4") or not isinstance(
                     payload["compact_cards"], bool,
                 ):
                     raise runtime.PageConfigError("Invalid layout settings")
-                updated = {**previous, "resources": [by_id[item] for item in order],
+                updated = {**previous, "resources": [by_id[item] for item in order if item in by_id],
+                           "tablet_card_order": order if previous.get("wall_tablet") else previous.get("tablet_card_order", []),
                            "columns": payload["columns"], "compact_cards": payload["compact_cards"]}
                 runtime.POLICY_PUBLISHER.prepare(page_id)
                 page = runtime.PAGE_STORE.update(page_id, updated)
@@ -337,6 +346,7 @@ def handle_post(handler, path, payload, runtime):
                 handler._validate_entity_policy(payload)
                 with runtime.page_action_lock(page_id):
                     previous = runtime.PAGE_STORE.load(page_id)
+                    wall_tablet.page_change(runtime, page_id, payload, previous)
                     runtime.POLICY_PUBLISHER.prepare(page_id)
                     page = runtime.PAGE_STORE.update(page_id, payload)
                     try:
@@ -423,6 +433,7 @@ def handle_put(handler, path, runtime):
         handler._validate_entity_policy(payload)
         with runtime.page_action_lock(page_id):
             previous = runtime.PAGE_STORE.load(page_id)
+            wall_tablet.page_change(runtime, page_id, payload, previous)
             runtime.POLICY_PUBLISHER.prepare(page_id)
             page = runtime.PAGE_STORE.update(page_id, payload)
             try:
@@ -525,6 +536,7 @@ def handle_delete(handler, path, runtime):
                 runtime.SCHEDULE_STORE.pause_page(page_id, runtime.time.time(), revoke=True)
                 runtime.POLICY_PUBLISHER.prepare(page_id)
                 runtime.PAGE_STORE.delete(page_id)
+                wall_tablet.TabletStore(runtime.PAGE_STORE.directory).revoke(page_id)
                 policy_cleanup_pending = False
                 try:
                     runtime.POLICY_PUBLISHER.delete(page_id)
