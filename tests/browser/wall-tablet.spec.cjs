@@ -80,3 +80,59 @@ test('owner arranges tablet QR placeholders and manages pairing without exposing
     await expect(page.locator('#tablet-password')).toHaveValue('');
   } finally { await request.post('/__wall/reset'); }
 });
+
+test('owner schedules and edits multi-day visits with responsive date fields', async ({page,request}) => {
+  await request.post('/__wall/setup');
+  const prefix = '/api/hassio_ingress/browser-test';
+  const endpoint = `${prefix}/api/admin/pages/wall-room/schedules`;
+  let savedId;
+  try {
+    await page.goto(`${prefix}/`);
+    const card = page.locator('.page-card').filter({hasText:'Guestroom'});
+    await card.getByRole('button',{name:'Guests',exact:true}).click();
+    await page.locator('#add-user').click();
+    await page.locator('#add-schedule').click();
+    await page.locator('#schedule-name').fill('Two week visit');
+    await page.locator('#schedule-date').fill('2099-01-01');
+    await page.locator('#schedule-end-date').fill('2099-01-15');
+    await page.locator('#schedule-timezone').selectOption('UTC');
+    await page.locator('#schedule-end').fill('09:00');
+    await expect(page.locator('#schedule-limit-help')).toContainText('30 days');
+    for (const viewport of [{width:390,height:844},{width:820,height:1180}]) {
+      await page.setViewportSize(viewport);
+      const dialog = page.locator('#schedule-dialog');
+      expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(page.locator('#schedule-end-date')).toBeVisible();
+    }
+    await page.locator('#preview-schedule').click();
+    await expect(page.locator('#schedule-preview')).toContainText('Jan 15, 2099');
+    await page.locator('#save-schedule').click();
+    await page.locator('#accept-confirm').click();
+    await expect(page.locator('#schedule-dialog')).not.toBeVisible();
+    const listing = await (await request.get(endpoint)).json();
+    const row = listing.schedules.find(s => s.definition.label === 'Two week visit');
+    savedId = row.id;
+    expect(row.definition.end_day_offset).toBe(14);
+    const guest = page.locator('.scheduled-guest').filter({hasText:'Two week visit'});
+    await guest.getByRole('button',{name:'View details for Two week visit',exact:true}).click();
+    await guest.getByRole('button',{name:'Edit',exact:true}).click();
+    await expect(page.locator('#schedule-end-date')).toHaveValue('2099-01-15');
+    await page.locator('#schedule-kind').selectOption('weekly');
+    await expect(page.locator('#schedule-end-date-field')).toBeHidden();
+    await expect(page.locator('#schedule-end-days')).toHaveValue('14');
+    await page.locator('input[name="schedule-weekday"][value="0"]').check();
+    await page.locator('#preview-schedule').click();
+    await expect(page.locator('#schedule-form-status')).toContainText('overlaps its own next occurrence');
+    await page.locator('#schedule-end-days').fill('7');
+    const pending = page.waitForRequest(r => r.method() === 'POST' && r.url().includes('/schedules/'));
+    await page.locator('#preview-schedule').click();
+    await expect(page.locator('#schedule-form-status')).toContainText('Review these times');
+    const weekly = (await pending).postDataJSON().definition;
+    expect(weekly.date).toBe('');
+    expect(weekly.end_date).toBe('');
+    expect(weekly.end_day_offset).toBe(7);
+  } finally {
+    if(savedId) await request.post(`${endpoint}/${savedId}`, {data:{action:'delete'}});
+    await request.post('/__wall/reset');
+  }
+});

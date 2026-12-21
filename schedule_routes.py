@@ -5,7 +5,7 @@ import time
 from zoneinfo import ZoneInfo, available_timezones
 
 from email_delivery import EmailConfigError
-from schedules import Scheduler, schedule_mode, validate_schedule
+from schedules import QURL_MAX_LIFETIME_DAYS, Scheduler, schedule_mode, validate_schedule
 from wall_tablet import check_schedules
 
 
@@ -44,6 +44,7 @@ def handle(handler, path, runtime, payload=None):
                                                             for grant in page["access_grants"] if grant["id"] in associations],
                                      "smtp_configured": runtime.SMTP_CONFIG_STORE.configured(),
                                      "supported": supported, "timezone": default_zone,
+                                     "max_lifetime_days": QURL_MAX_LIFETIME_DAYS,
                                      "timezones": sorted(available_timezones())})
             return True
         if not isinstance(payload, dict):

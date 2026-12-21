@@ -70,8 +70,8 @@ Expected evidence hashes:
 
 | Architecture | runtime.json | native.json |
 | --- | --- | --- |
-| amd64 | `78d90af15c2946f41f9f355b50b77909b8f0c3c3f7e13fad27f702c72b3ac9e4` | `1e05b2e508ef42950d5eec15a875c385e806f9930f5a2082bc0bad8d04763b4a` |
-| arm64 | `3b0b0b5fe34228604d2f3fb3dc3f2a468e6971659bd0ab0988e93e827bf55606` | `24ba33a2f7b2264921a38cf6191a4b064e1eca39a706a5155c4242d97bfa010d` |
+| amd64 | `58facb462ca60c2be665323d754931dadab7662a8bcfb942136f0822d7e1733b` | `1e05b2e508ef42950d5eec15a875c385e806f9930f5a2082bc0bad8d04763b4a` |
+| arm64 | `cbf709cefc49f94b906e8ca21bc13928a87c23a74e1fe1b7aa6a0e84c8c4fc05` | `24ba33a2f7b2264921a38cf6191a4b064e1eca39a706a5155c4242d97bfa010d` |
 
 No advisory entry, package pin, collector, fail-closed rule, branch protection or
 security gate is removed or relaxed. See the owner guide for existing calendar
@@ -94,10 +94,30 @@ the rejected request. Fresh runtime evidence changes only `schedules.py`; native
 evidence remains identical. Calendar UI now describes tablet QR availability and
 revocation accurately, including pages without SMTP.
 
-CI follow-up: actual native amd64 and ARM64 collection matched every reviewed
-runtime/native hash above. The first gate run correctly rejected the old
+CI follow-up for 0.1.190: actual native amd64 and ARM64 collection matched the
+runtime/native hashes reviewed for that version. The first gate run correctly rejected the old
 Dockerfile control fingerprint. The complete Dockerfile diff was reviewed: its
 only change adds `wall_tablet.py` to the existing application COPY instruction.
 The fingerprint now records that exact file. Both retained CI evidence sets
 pass the unchanged applicability verifier, including all 20 publisher advisory
 records per architecture. No decision, threshold or verification code changed.
+
+## Multi-day calendar update (Preview 0.1.191)
+
+Reviewed changes in schedules.py, schedule_routes.py, invitations.py,
+layerv_broker.py and wall_tablet.py. Visit duration now uses the owner's existing
+configured qURL lifetime (at most 30 days). Advance creation still counts against
+the same absolute horizon, with a scheduler-side guard for Local-only as well as
+LayerV and a separate broker guard. Provider session admission remains capped at
+86400 seconds, including advance invitations. No credential, authority, TLS,
+listener, expiry or revocation boundaries changed. The admin API alone exposes
+the configured limit to its calendar form. Persisted end-day offsets preserve
+legacy overnight definitions and remain bounded integers. Wall Tablet overlap
+checks cover multi-day, weekly self-overlap and already-issued visits, including
+edits to the same schedule. Back-to-back windows remain allowed.
+
+Fresh local amd64 evidence differs only in those five reviewed Python modules.
+Native inventories and every other runtime entry remain byte-identical to
+0.1.190. Architecture-specific ARM expectations were updated only for the same
+reviewed application modules; CI must match both final images before publishing.
+No applicability decision, advisory gate or control fingerprint was relaxed.

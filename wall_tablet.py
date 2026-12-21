@@ -186,28 +186,32 @@ def validate_setting(payload):
 def _bounds(d, today):
     if d['kind'] == 'once':
         return date.fromisoformat(d['date']), date.fromisoformat(d['date']), None
-    return max(today - timedelta(days=1), date.fromisoformat(d['first_date']) if d['first_date'] else today - timedelta(days=1)), (date.fromisoformat(d['last_date']) if d['last_date'] else date.max), set(d['weekdays'])
+    from schedules import end_day_offset
+    earliest = today - timedelta(days=end_day_offset(d) + 2)
+    return max(earliest, date.fromisoformat(d['first_date']) if d['first_date'] else earliest), (date.fromisoformat(d['last_date']) if d['last_date'] else date.max), set(d['weekdays'])
 
 
-def schedules_overlap(a, b, now):
+def schedules_overlap(a, b, now, *, same_schedule=False, ignore_b_start=None):
     """Exact civil-week intersection for a common zone, full enumeration otherwise.
 
     Cross-zone unbounded weekly definitions cannot be proven by a finite lookahead;
     require explicit bounds for that combination instead of accepting ambiguity.
     """
-    from schedules import occurrence_window
+    from schedules import end_day_offset, occurrence_window
     today = datetime.fromtimestamp(now, timezone.utc).date()
     al, ah, aw = _bounds(a, today)
     bl, bh, bw = _bounds(b, today)
     def minutes(value):
         return int(value[:2]) * 60 + int(value[3:])
     if a['timezone'] == b['timezone']:
-        for offset in (-1, 0, 1):
+        for offset in range(-end_day_offset(b) - 1, end_day_offset(a) + 2):
+            if same_schedule and offset == 0:
+                continue
             lo = max(al.toordinal(), bl.toordinal() - offset)
             hi = min(ah.toordinal(), bh.toordinal() - offset)
             if lo > hi:
                 continue
-            if max(minutes(a['start_time']), offset * 1440 + minutes(b['start_time'])) >= min(minutes(a['end_time']) + 1440 * a['next_day'], offset * 1440 + minutes(b['end_time']) + 1440 * b['next_day']):
+            if max(minutes(a['start_time']), offset * 1440 + minutes(b['start_time'])) >= min(minutes(a['end_time']) + 1440 * end_day_offset(a), offset * 1440 + minutes(b['end_time']) + 1440 * end_day_offset(b)):
                 continue
             for ordinal in range(lo, min(hi, lo + 6) + 1):
                 day = date.fromordinal(ordinal)
@@ -219,22 +223,25 @@ def schedules_overlap(a, b, now):
                         day = date.fromordinal(candidate)
                         x = occurrence_window(a, day)
                         y = occurrence_window(b, day + timedelta(days=offset))
-                        if x and y and not x['reason'] and not y['reason'] and min(x['end'], y['end']) > max(now, x['start'], y['start']):
+                        if x and y and y['start'] != ignore_b_start and not x['reason'] and not y['reason'] and min(x['end'], y['end']) > max(now, x['start'], y['start']):
                             return True
                         if aw is None or bw is None:
                             break
                         candidate += 7
         return False
-    low = max(al, bl) - timedelta(days=2)
+    padding = max(end_day_offset(a), end_day_offset(b)) + 2
+    low = date.fromordinal(max(1, max(al, bl).toordinal() - padding))
     high = min(ah, bh)
+    if (high - low).days < -padding:
+        return False
     if high == date.max or (high - low).days > 3660:
         raise ValueError('Wall Tablet schedules in different timezones need finite date ranges of at most 10 years; use the same timezone for unbounded weekly visits')
     windows = []
-    for d in (a, b):
+    for index, d in enumerate((a, b)):
         items = []
-        for offset in range(max(0, (high - low).days + 3)):
+        for offset in range(max(0, min(date.max.toordinal(), high.toordinal() + padding) - low.toordinal() + 1)):
             w = occurrence_window(d, low + timedelta(days=offset))
-            if w and not w['reason'] and w['end'] > now:
+            if w and not w['reason'] and w['end'] > now and not (index == 1 and w['start'] == ignore_b_start):
                 items.append((w['start'], w['end']))
         windows.append(items)
     j = 0
@@ -262,11 +269,13 @@ def check_schedules(store, page, now, candidate=None, exclude=None):
         start = datetime.fromtimestamp(row['start'], timezone.utc)
         end = datetime.fromtimestamp(row['end'], timezone.utc)
         window = dict(row['record'], kind='once', timezone='UTC', date=start.date().isoformat(),
-                      start_time=start.strftime('%H:%M'), end_time=end.strftime('%H:%M'), next_day=start.date() != end.date())
+                      start_time=start.strftime('%H:%M'), end_time=end.strftime('%H:%M'), end_day_offset=(end.date() - start.date()).days)
         for schedule_id, definition in selected:
-            if schedule_id != row['schedule'] and schedules_overlap(window, definition, now):
+            if schedules_overlap(window, definition, now, ignore_b_start=row['start'] if schedule_id == row['schedule'] else None):
                 raise ValueError('Wall Tablet visits cannot overlap an issued invitation')
     for i, a in enumerate(definitions):
+        if a['kind'] == 'weekly' and schedules_overlap(a, a, now, same_schedule=True):
+            raise ValueError('Wall Tablet visits cannot overlap; this weekly schedule overlaps its own next occurrence')
         for b in definitions[i + 1:]:
             if schedules_overlap(a, b, now):
                 raise ValueError('Wall Tablet visits cannot overlap; choose separate times or back-to-back visits')

@@ -117,16 +117,30 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
         result[key] = value
     start = wall_time.fromisoformat(result["start_time"])
     end = wall_time.fromisoformat(result["end_time"])
-    minutes = (end.hour - start.hour) * 60 + end.minute - start.minute + 1440 * result["next_day"]
-    if not 2 <= minutes <= 1440:
-        raise ValueError("Access must last 2 minutes to 24 hours; use Ends next day for overnight access")
-    for key in ("date", "first_date", "last_date"):
+    for key in ("date", "end_date", "first_date", "last_date"):
         value = payload.get(key) or ""
         if not isinstance(value, str) or (value and date.fromisoformat(value).isoformat() != value):
             raise ValueError("Invalid schedule date")
         result[key] = value
     if kind == "once" and not result["date"]:
         raise ValueError("Select the access date")
+    offset = payload.get("end_day_offset", int(result["next_day"]))
+    if type(offset) is not int or not 0 <= offset <= QURL_MAX_LIFETIME_DAYS:
+        raise ValueError(f"End day must be 0 to {QURL_MAX_LIFETIME_DAYS} days after the start")
+    if kind == "once" and result["end_date"]:
+        offset = (date.fromisoformat(result["end_date"]) - date.fromisoformat(result["date"])).days
+    result["end_day_offset"] = offset
+    result["next_day"] = offset == 1  # Compatibility with existing overnight definitions.
+    minutes = (end.hour - start.hour) * 60 + end.minute - start.minute + 1440 * offset
+    if not 2 <= minutes <= QURL_MAX_LIFETIME_DAYS * 1440:
+        raise ValueError(f"Access must last 2 minutes to {QURL_MAX_LIFETIME_DAYS} days, within the configured qURL lifetime")
+    if kind == "once":
+        try:
+            result["end_date"] = (date.fromisoformat(result["date"]) + timedelta(days=offset)).isoformat()
+        except OverflowError:
+            raise ValueError("End date is outside the supported calendar range") from None
+    else:
+        result["end_date"] = ""
     if result["first_date"] and result["last_date"] and result["last_date"] < result["first_date"]:
         raise ValueError("The last date must be on or after the first date")
     weekdays = payload.get("weekdays", [])
@@ -145,6 +159,8 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
                     raise ValueError(f"Scheduled invitations must expire within the configured {QURL_MAX_LIFETIME_DAYS}-day horizon after sending; choose delivery closer to access")
         elif minutes * 60 + delivery_lead(result) > QURL_MAX_LIFETIME_DAYS * 86400:
             raise ValueError(f"Scheduled invitations must expire within the configured {QURL_MAX_LIFETIME_DAYS}-day horizon after sending; choose delivery closer to access")
+    # Persist one relative end boundary; the editor reconstructs the end date.
+    result.pop("end_date")
     return result
 
 
@@ -166,6 +182,11 @@ def local_instant(day, clock, zone):
     return next(iter(candidates)) if len(candidates) == 1 else None
 
 
+def end_day_offset(definition):
+    """Read legacy overnight schedules without rewriting their dates or timing."""
+    return definition.get("end_day_offset", int(definition.get("next_day", False)))
+
+
 def occurrence_window(definition, day):
     """None means not selected. Invalid DST boundaries are visible skipped rows."""
     d = definition
@@ -179,11 +200,14 @@ def occurrence_window(definition, day):
         return None
     zone = ZoneInfo(d["timezone"])
     start = local_instant(day, d["start_time"], zone)
-    end = local_instant(day + timedelta(days=int(d["next_day"])), d["end_time"], zone)
+    try:
+        end = local_instant(day + timedelta(days=end_day_offset(d)), d["end_time"], zone)
+    except OverflowError:
+        return {"local_date": key, "start": start, "end": None, "reason": "Skipped: end date is outside the supported calendar range"}
     reason = ""
     if start is None or end is None:
         reason = "Skipped: ambiguous or nonexistent daylight-saving time"
-    elif end <= start or end - start > 86400:
+    elif end - start < 120 or end - start > QURL_MAX_LIFETIME_DAYS * 86400:
         reason = "Skipped: elapsed duration exceeds the invitation limit"
     return {"local_date": key, "start": start, "end": end, "reason": reason}
 
@@ -781,6 +805,10 @@ class Scheduler:
             config = self.r.GUEST_ACCESS.local_config()
             if not local_schedule_ready(self.r, config):
                 return
+        if row["end"] - now > QURL_MAX_LIFETIME_DAYS * 86400 or row["end"] - row["start"] > QURL_MAX_LIFETIME_DAYS * 86400:
+            record["reason"] = "Skipped: invitation exceeds the configured qURL lifetime from creation to expiry"
+            self.store.put(row, "skipped")
+            return
         record["attempts"] += 1
         record["grant_id"] = "grant_" + secrets.token_urlsafe(12)
         secret = secrets.token_urlsafe(32)

@@ -730,8 +730,13 @@ Changes to the installation or browser timezone do not move existing schedules.
 Weekly schedules follow local wall-clock time. Nonexistent or ambiguous DST
 boundaries are skipped and shown in previews/history. The weekday and final
 recurrence date refer to the start date, including overnight windows. Windows
-must be 2 minutes to 24 hours; a DST transition that makes the elapsed window
-longer than 24 hours is skipped.
+must be at least 2 minutes and fit within the configured qURL lifetime (default
+30 days) in both Local-only and LayerV modes. Set **Start date** and **End date**
+for a one-time stay; a blank end date means the start date. For weekly schedules,
+set **End days after start** (0 = same day, 1 = next day, 7 = one week later).
+Existing overnight schedules keep their timing. Actual elapsed time is checked
+across DST transitions; a window exceeding the lifetime limit is skipped.
+Wall Tablet schedules cannot overlap, including their own weekly occurrences.
 
 **Send invitation** separates email delivery from access. One-time schedules offer
 Immediately after saving, 24 hours before, 1 hour before, and When access starts.
@@ -746,13 +751,18 @@ Saving confirms it is queued; it does not claim email acceptance or change the
 scheduled access window.
 
 The configured invitation lifetime horizon (default 30 days) applies from link
-creation through expiration, separately from the access-window duration. Far-future
+creation through expiration. Advance delivery uses part of that limit: a full
+30-day stay requires delivery when access starts; delivery 24 hours before
+allows at most a 29-day stay with the default limit. Far-future
 dates remain supported when their email is scheduled closer to access. LayerV's
 anonymous/no-sign-up identity has a separate 24-hour lifetime limit; this is not
 imposed on Access Pages' registered-account schedules. If the account or API
 rejects an invitation, delivery stops with a visible error. No access timing is
-silently changed and no immediately usable fallback is created. A registered-account
-25-hour lifetime has not yet been verified by this implementation's live test.
+silently changed and no immediately usable fallback is created. Multi-day behavior is tested with a synthetic provider; live LayerV account
+acceptance still needs testing. Its separate admission/session limit stays at
+24 hours; reusable invitations can renew admission through the same qURL while
+the visit remains active. Single-use invitations cannot be redeemed again;
+use reusable invitations for multi-day stays.
 
 The App creates a fresh LayerV qURL or local HTTPS invitation when delivery
 becomes due. Each grant has absolute UTC `not_before` and `expires_at` values.
@@ -1018,6 +1028,6 @@ otherwise the original owner wording is used.
 
 ## Wall Tablet mode (Preview)
 
-Local-only pages can pair a dedicated wall tablet and show a shared guest QR during calendar visits, plus an optional Wi-Fi QR card. Each tablet has separate revocable authorization; phones use ordinary guest sessions. Tablets and phones must reach the local Access Pages HTTPS endpoint. Intended for trusted environments. Existing 2-minute to 24-hour calendar windows remain unchanged.
+Local-only pages can pair a dedicated wall tablet and show a shared guest QR during calendar visits, plus an optional Wi-Fi QR card. Each tablet has separate revocable authorization; phones use ordinary guest sessions. Tablets and phones must reach the local Access Pages HTTPS endpoint. Intended for trusted environments. Calendar visits can last from 2 minutes up to the configured qURL lifetime (default 30 days), including multi-day stays.
 
 See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/codex/wall-tablet-local-preview/docs/wall-tablet.md).

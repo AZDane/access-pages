@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.191
+
+- Allow multi-day calendar visits in Local-only and LayerV modes, up to the configured qURL lifetime (default 30 days), instead of a separate 24-hour visit cap.
+- Add an end date for one-time visits and an end-day offset for weekly occurrences. Preserve existing overnight schedules and timezone behavior.
+- Count advance delivery against the invitation lifetime. Keep LayerV's separate per-session limit, exact server-side expiry and revocation unchanged.
+- Reject overlapping multi-day Wall Tablet visits, including recurring visits that overlap themselves and edits that overlap already-issued access. Permit back-to-back visits and restore the same current visit QR after restarts.
+
 ## 0.1.190
 
 - Add local-only Wall Tablet pages with one-time pairing and individually revocable persistent tablet enrollment.

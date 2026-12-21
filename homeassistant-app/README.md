@@ -290,6 +290,6 @@ for the full notice. For brand-use questions, visit [LayerV](https://layerv.ai).
 
 ## Wall Tablet mode (Preview)
 
-Local-only pages can pair a dedicated wall tablet and show a shared guest QR during calendar visits, plus an optional Wi-Fi QR card. Each tablet has separate revocable authorization; phones use ordinary guest sessions. Tablets and phones must reach the local Access Pages HTTPS endpoint. Intended for trusted environments. Existing 2-minute to 24-hour calendar windows remain unchanged.
+Local-only pages can pair a dedicated wall tablet and show a shared guest QR during calendar visits, plus an optional Wi-Fi QR card. Each tablet has separate revocable authorization; phones use ordinary guest sessions. Tablets and phones must reach the local Access Pages HTTPS endpoint. Intended for trusted environments. Calendar visits can last from 2 minutes up to the configured qURL lifetime (default 30 days), including multi-day stays.
 
 See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/codex/wall-tablet-local-preview/docs/wall-tablet.md).

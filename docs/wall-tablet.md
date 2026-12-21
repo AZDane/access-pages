@@ -50,10 +50,13 @@ The tablet stays enrolled, shows **No active visit**, and automatically switches
 to the next scheduled visit. There may be a brief inactive period while the next
 invitation is prepared. A fresh QR is not minted by tapping the tablet.
 
-The existing calendar limit remains **2 minutes to 24 hours per occurrence**;
-weekly recurrence, timezone handling and invitation lifetime limits are retained.
-For a longer stay, schedule recurring or back-to-back visits. Each occurrence has
-its own invitation and phones must scan the new QR for that occurrence. Scheduling
+Calendar visits last **2 minutes up to the configured qURL lifetime (default
+30 days)** in both Local-only and LayerV modes. Use the start and end dates for
+one stay, or an end-day offset for weekly occurrences. A multi-day stay keeps
+one invitation and QR across all its days and App/tablet restarts. A new visit
+gets a different QR. Overlapping weekly occurrences are rejected for Wall Tablet
+pages; back-to-back visits are allowed. Advance email delivery counts toward
+the overall qURL lifetime; Wall Tablet QR delivery starts with the visit. Scheduling
 edits use the existing future-invitation workflow; they do not extend an already
 issued phone session. Owners control additional access through the calendar.
 

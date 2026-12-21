@@ -2418,8 +2418,11 @@ function validateScheduleInputs() {
   if (d.kind === "weekly" && !d.weekdays.length) throw guestInputError("Choose at least one day of the week.", ["schedule-weekdays"]);
   if (d.first_date && d.last_date && d.last_date < d.first_date) throw guestInputError("The last date must be on or after the first date.", ["schedule-first", "schedule-last"]);
   const minutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
-  const duration = minutes(d.end_time) - minutes(d.start_time) + (d.next_day ? 1440 : 0);
-  if (duration < 2 || duration > 1440) throw guestInputError("Access must last 2 minutes to 24 hours. Select Ends next day for overnight access.", ["schedule-start", "schedule-end", "schedule-next-day"]);
+  const maxDays = scheduleData.max_lifetime_days || 30;
+  const duration = minutes(d.end_time) - minutes(d.start_time) + d.end_day_offset * 1440;
+  if (!Number.isInteger(d.end_day_offset) || d.end_day_offset < 0 || !Number.isFinite(duration) || duration < 2 || duration > maxDays * 1440) {
+    throw guestInputError(`Access must last 2 minutes to ${maxDays} days, within the configured qURL lifetime.`, ["schedule-start", "schedule-end", d.kind === "once" ? "schedule-end-date" : "schedule-end-days"]);
+  }
   if (Boolean(d.notifications.targets.length) !== Boolean(d.notifications.events.length)) {
     throw guestInputError(d.notifications.targets.length
       ? "Choose at least one activity to be notified about, or turn off the alert destinations."
@@ -3358,9 +3361,10 @@ const scheduleValueFields = {
   channel: "schedule-channel", label: "schedule-name", email: "schedule-email", language: "schedule-language", kind: "schedule-kind",
   delivery: "schedule-delivery", timezone: "schedule-timezone", date: "schedule-date", first_date: "schedule-first",
   last_date: "schedule-last", start_time: "schedule-start", end_time: "schedule-end",
+  end_date: "schedule-end-date", end_day_offset: "schedule-end-days",
 };
 const scheduleChecks = {
-  next_day: "schedule-next-day", verification_required: "schedule-verification",
+  verification_required: "schedule-verification",
   one_time_use: "schedule-single-use",
 };
 
@@ -3384,8 +3388,11 @@ function scheduleFields() {
   // Switching schedule kinds must not submit or validate hidden, inapplicable dates.
   if (definition.kind === "once") {
     definition.first_date = ""; definition.last_date = ""; definition.weekdays = [];
+    definition.end_day_offset = definition.date && definition.end_date
+      ? Math.round((Date.parse(definition.end_date) - Date.parse(definition.date)) / 86400000) : 0;
   } else {
-    definition.date = "";
+    definition.date = ""; definition.end_date = "";
+    definition.end_day_offset = Number(definition.end_day_offset);
   }
   return definition;
 }
@@ -3416,6 +3423,11 @@ function updateScheduleKind() {
   if (weekly && delivery.value === "immediate") delivery.value = "day_before";
   document.getElementById("schedule-date-field").classList.toggle("hidden", weekly);
   document.getElementById("schedule-date").required = !weekly;
+  document.getElementById("schedule-end-date-field").classList.toggle("hidden", weekly);
+  document.getElementById("schedule-end-days-field").classList.toggle("hidden", !weekly);
+  const maxDays = scheduleData.max_lifetime_days || 30;
+  document.getElementById("schedule-end-days").max = maxDays;
+  document.getElementById("schedule-limit-help").textContent = `Visits can last 2 minutes to ${maxDays} days. The qURL lifetime runs from invitation creation to expiry, including any advance delivery. Daylight-saving changes are checked by the server.`;
   for (const id of ["schedule-weekdays", "schedule-first-field", "schedule-last-field"]) {
     document.getElementById(id).classList.toggle("hidden", !weekly);
   }
@@ -3499,6 +3511,9 @@ function openSchedule(row = null, duplicate = false) {
   guests.value = row?.guest_id || "";
   guests.disabled = Boolean(editingSchedule);
   for (const [key, id] of Object.entries(scheduleValueFields)) document.getElementById(id).value = d[key] || (key === "channel" ? "email" : key === "delivery" ? "at_start" : key === "language" ? "en" : "");
+  const offset = d.end_day_offset ?? (d.next_day ? 1 : 0);
+  document.getElementById("schedule-end-days").value = String(offset);
+  document.getElementById("schedule-end-date").value = d.end_date || (d.date ? new Date(Date.parse(d.date) + offset * 86400000).toISOString().slice(0, 10) : "");
   selectScheduleGuest();
   for (const [key, id] of Object.entries(scheduleChecks)) document.getElementById(id).checked = Boolean(d[key]);
   for (const input of document.querySelectorAll('input[name="schedule-weekday"]')) input.checked = d.weekdays.includes(Number(input.value));
@@ -3550,7 +3565,10 @@ function scheduleRuleText(row) {
   const recurrence = d.kind === "weekly"
     ? (d.weekdays.length === 7 ? "Every day" : d.weekdays.map(day => days[day]).join(", "))
     : d.date;
-  return `${recurrence} · ${d.start_time}–${d.end_time}${d.next_day ? " next day" : ""} · ${d.timezone}`;
+  const offset = d.end_day_offset ?? (d.next_day ? 1 : 0);
+  const endDay = d.kind === "once" && offset ? `${d.end_date || new Date(Date.parse(d.date) + offset * 86400000).toISOString().slice(0, 10)} ` : "";
+  const suffix = d.kind === "weekly" && offset ? ` (${offset} ${offset === 1 ? "day" : "days"} later)` : "";
+  return `${recurrence} · ${d.start_time}–${endDay}${d.end_time}${suffix} · ${d.timezone}`;
 }
 
 function scheduleControl(label, callback) {

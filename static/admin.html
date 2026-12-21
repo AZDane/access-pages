@@ -174,7 +174,7 @@
         <section class="wide" id="wall-tablet-settings">
           <label class="proximity-toggle"><input id="wall-tablet" type="checkbox"><span>Wall Tablet mode <small>Local-only access</small></span></label>
           <p>Wall Tablet mode is intended for local access in trusted environments. Anyone who can use the tablet or scan its access QR code is trusted to use the controls shared on this page.</p>
-          <p>Tablets and phones must reach the local Access Pages HTTPS endpoint. Calendar visits cannot overlap. Each visit keeps the existing 2-minute to 24-hour limit.</p>
+          <p>Tablets and phones must reach the local Access Pages HTTPS endpoint. Calendar visits cannot overlap. Visits use the configured qURL lifetime limit (up to 30 days).</p>
           <label class="proximity-toggle"><input id="tablet-wifi-enabled" type="checkbox"><span>Show a Join Wi-Fi card on the tablet</span></label>
           <label class="proximity-toggle"><input id="tablet-wifi-between-visits" type="checkbox"><span>Keep the Wi-Fi card visible between visits</span></label>
           <button id="manage-tablets" type="button" class="secondary">Manage tablets and Wi-Fi</button>
@@ -686,7 +686,8 @@
         <label>Schedule<select id="schedule-kind"><option value="once">One-time date</option><option value="weekly">Repeat weekly</option></select></label>
         <label>Send invitation<select id="schedule-delivery"><option value="day_before">24 hours before</option><option value="hour_before">1 hour before</option><option value="at_start">When access starts</option><option id="schedule-immediate" value="immediate">Immediately after saving</option></select><small>Email timing does not change the access window. If the chosen email time has already passed, the invitation is queued after saving. The configured invitation lifetime horizon applies; LayerV account limits apply in LayerV mode.</small></label>
         <label>Timezone<select id="schedule-timezone" required aria-describedby="schedule-timezone-help"></select><small id="schedule-timezone-help"></small></label>
-        <label id="schedule-date-field">Date<input id="schedule-date" type="date"></label>
+        <label id="schedule-date-field">Start date<input id="schedule-date" type="date"></label>
+        <label id="schedule-end-date-field">End date<input id="schedule-end-date" type="date"><small>Leave blank to end on the start date.</small></label>
         <fieldset id="schedule-weekdays" class="wide hidden"><legend>Access starts on</legend>
           <label><input type="checkbox" name="schedule-weekday" value="0">Mon</label><label><input type="checkbox" name="schedule-weekday" value="1">Tue</label>
           <label><input type="checkbox" name="schedule-weekday" value="2">Wed</label><label><input type="checkbox" name="schedule-weekday" value="3">Thu</label>
@@ -694,7 +695,8 @@
           <label><input type="checkbox" name="schedule-weekday" value="6">Sun</label>
         </fieldset>
         <label>Start time<input id="schedule-start" type="time" required></label><label>End time<input id="schedule-end" type="time" required></label>
-        <label class="wide schedule-check"><input id="schedule-next-day" type="checkbox">Ends next day</label>
+        <label id="schedule-end-days-field" class="hidden">End days after start<input id="schedule-end-days" type="number" min="0" max="30" step="1" value="0"><small>0 means the same day, 1 the next day, 7 one week later.</small></label>
+        <p id="schedule-limit-help" class="wide"></p>
         <label id="schedule-first-field" class="hidden">First start date (optional)<input id="schedule-first" type="date"></label>
         <label id="schedule-last-field" class="hidden">Last start date (optional)<input id="schedule-last" type="date"></label>
         <label class="wide schedule-check"><input id="schedule-verification" type="checkbox" checked>Require a verification code when the guest opens controls</label>
