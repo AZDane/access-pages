@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.184
+
+**Guest layout preview — Item 1**
+
+- Pack cards into responsive columns without leaving large gaps below shorter cards. Choose automatic layout or up to four columns, with fewer columns on narrow screens.
+- Use a smaller header, hide empty descriptions, and let owners choose whether to show Access Pages branding.
+- Keep supplementary controls in an optional settings dialog that works on phones and tablets.
+- This preview contains Item 1 only; additional device controls, guest languages, and Wall Tablet features are not included.
+
 ## 0.1.183
 
 **Security updates and LayerV connection recovery**
