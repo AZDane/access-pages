@@ -69,7 +69,9 @@ class PageStoreTests(unittest.TestCase):
                 self.assertEqual(loaded["description"], VALID_PAGE["description"])
         enabled = validate_page({**VALID_PAGE, "show_language_selector": True})
         self.assertTrue(page_admin_view(enabled)["show_language_selector"])
-        self.assertFalse(page_admin_view(VALID_PAGE)["show_language_selector"])
+        legacy = dict(page)
+        del legacy["show_language_selector"]
+        self.assertFalse(page_admin_view(legacy)["show_language_selector"])
         for key, values in {
             "columns": (0, 3, True, "5", "0", None, [], {}),
             "show_branding": ("false", 0, None),
