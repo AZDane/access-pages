@@ -93,3 +93,11 @@ mutation. The new regression test verifies its existing accepted grant survives
 the rejected request. Fresh runtime evidence changes only `schedules.py`; native
 evidence remains identical. Calendar UI now describes tablet QR availability and
 revocation accurately, including pages without SMTP.
+
+CI follow-up: actual native amd64 and ARM64 collection matched every reviewed
+runtime/native hash above. The first gate run correctly rejected the old
+Dockerfile control fingerprint. The complete Dockerfile diff was reviewed: its
+only change adds `wall_tablet.py` to the existing application COPY instruction.
+The fingerprint now records that exact file. Both retained CI evidence sets
+pass the unchanged applicability verifier, including all 20 publisher advisory
+records per architecture. No decision, threshold or verification code changed.

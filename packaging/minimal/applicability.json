@@ -189,7 +189,7 @@
   },
   "controls_sha256": {
     ".dockerignore": "0d263ae8a9e03d59745c88a6713e0aea3925955235102b2283cdd38a0b8bbc6d",
-    "Dockerfile.ha-app": "186b5df104e0b0a2b75c56392ffefff773fa1a5d2dccdb029df0a3080afb44a5",
+    "Dockerfile.ha-app": "48692347ab5e2cc389b2206495a62f7a600157067124983b8fb78cff0e7e5290",
     "homeassistant-app/apparmor.txt": "f92163348a49c2910f686b8cfc6efecb2330a529f490c8a76bf25529cb556b44",
     "packaging/minimal/apparmor.txt": "506f110b08c3788acdf51d76a4d31f0657b2df414974c71bc35a9e6d909c8852",
     "packaging/minimal/patches/CVE-2026-115559.patch": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
