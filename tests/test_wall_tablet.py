@@ -39,6 +39,14 @@ class EnrollmentTests(unittest.TestCase):
         self.assertEqual(self.sessions.path.stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.store.path('room').stat().st_mode & 0o777, 0o640)
 
+    def test_storage_rejects_traversal_and_symlink_escape(self):
+        for page in ('../secret', '/tmp/secret', 'room/../../secret', 'room\\secret', ' room', ''):
+            with self.subTest(page=page), self.assertRaises(ValueError):
+                self.store.load(page)
+        self.store.path('linked').symlink_to(Path(self.tmp.name) / 'outside.json')
+        with self.assertRaises(ValueError):
+            self.store.load('linked')
+
     def test_expiry_and_individual_revocation(self):
         self.assertIsNone(self.sessions.pair('room', self.id, self.pair, self.registration, 700))
         second, _ = self.store.enroll('room', 'Other', 101)

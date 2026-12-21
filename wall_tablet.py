@@ -15,7 +15,6 @@ import sqlite3
 import time
 
 from guest_access import durable_write
-from pages import validate_page_id
 
 TABLET_ID = re.compile(r"tablet_[A-Za-z0-9_-]{16}")
 SECRET = re.compile(r"[A-Za-z0-9_-]{43}")
@@ -33,7 +32,12 @@ class TabletStore:
         self.directory = Path(pages)
 
     def path(self, page):
-        return self.directory / ('.wall-tablet-' + validate_page_id(page) + '.json')
+        if not isinstance(page, str) or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', page):
+            raise ValueError('Invalid tablet page ID')
+        path = self.directory / f'.wall-tablet-{page}.json'
+        if path.resolve().parent != self.directory.resolve():
+            raise ValueError('Tablet storage must remain in the page directory')
+        return path
 
     def load(self, page):
         try:

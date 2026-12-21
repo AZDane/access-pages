@@ -70,9 +70,14 @@ Expected evidence hashes:
 
 | Architecture | runtime.json | native.json |
 | --- | --- | --- |
-| amd64 | `8baf760805954a35acc59495c9106de88cae65a9ca6029f24f811af4a9b3057c` | `1e05b2e508ef42950d5eec15a875c385e806f9930f5a2082bc0bad8d04763b4a` |
-| arm64 | `5209de071ffed4414c4e86910faa5cc48961ac81a4e0bf5e892f9cf0284d2969` | `24ba33a2f7b2264921a38cf6191a4b064e1eca39a706a5155c4242d97bfa010d` |
+| amd64 | `953e11b07abb9384694fd74c57ee3e8dbe9c3995d929ed9480b5ddfd4b4345e5` | `1e05b2e508ef42950d5eec15a875c385e806f9930f5a2082bc0bad8d04763b4a` |
+| arm64 | `69a4fc7ffe82a270d2036028f03eca377deb6c40ebf0e832ba4c1b5b0b614175` | `24ba33a2f7b2264921a38cf6191a4b064e1eca39a706a5155c4242d97bfa010d` |
 
 No advisory entry, package pin, collector, fail-closed rule, branch protection or
 security gate is removed or relaxed. See the owner guide for existing calendar
 limits and the remaining physical-tablet acceptance checks.
+
+CodeQL path follow-up: the store now validates the original page-ID string
+with an inline anchored allowlist and verifies the resolved parent directory.
+Traversal and symlink escape tests pass. Fresh amd64 evidence differs only in
+this module; native evidence is unchanged. No finding is suppressed.
