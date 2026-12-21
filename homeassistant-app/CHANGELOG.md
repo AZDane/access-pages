@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.186
+
+**Keep source selection steady during live updates**
+
+- Keep the media source dropdown open while live playback, volume and other device status updates arrive, both inline and inside More settings.
+- Show the latest device source after the guest finishes interacting. Permission changes, changed source options, connection loss and access expiry continue to take effect.
+- Retain the Item 1 layout improvements and Local-to-LayerV setup fix.
+
 ## 0.1.185
 
 **Open LayerV setup when switching from local-only mode**

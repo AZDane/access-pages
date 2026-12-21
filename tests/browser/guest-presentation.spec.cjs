@@ -33,6 +33,12 @@ function guestPage() {
   };
 }
 
+test.beforeEach(async ({request}) => {
+  // Each UI test starts with its own bootstrap budget, just as it gets a fresh
+  // browser context. The fixture keeps the real limiter and its normal limits.
+  expect((await request.post('/__reset-session-budget')).ok()).toBe(true);
+});
+
 async function showGuest(page, data, theme = 'midnight') {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -212,6 +218,75 @@ test('details preserve approved commands, keyboard focus, polling, and expiry', 
   await expect(page.locator('.resource-card')).toHaveCount(0);
   expect(session.errors).toEqual([]);
 });
+
+for (const expandable of [false, true]) {
+  test(`source picker survives changing live state: ${expandable ? 'details' : 'inline'}`, async ({page}) => {
+    const data = guestPage();
+    data.expandable_details = expandable;
+    const session = await showGuest(page, data);
+    if (expandable) await page.getByRole('button', {name: 'Room speaker: More settings'}).click();
+    const source = page.getByRole('combobox', {name: 'Room speaker input or source'});
+    await source.focus();
+    const original = await source.elementHandle();
+    // A native picker belongs to its original DOM node. Refocusing a replacement
+    // cannot preserve an open picker, even when the options are unchanged.
+    for (const volume of [40, 45]) {
+      data.resources[3].capabilities.volume.value = volume;
+      data.resources[3].state_attributes = {media_title: `Track ${volume}`};
+      data.resources[3].capabilities.source.value = 'Bluetooth';
+      await session.refresh();
+      await expect(source).toBeFocused();
+      expect(await original.evaluate(node => node.isConnected)).toBe(true);
+      await expect(source).toHaveValue('Radio');
+      await expect(page.locator('[data-resource-id="receiver"] input[type="range"]')).toHaveValue(String(volume));
+    }
+    // Unrelated permission changes must still take effect while the picker is open.
+    data.resources[3].actions = data.resources[3].actions.filter(action => action.id !== 'volume_mute');
+    await session.refresh();
+    await expect(page.locator('[data-resource-id="receiver"]').getByRole('button', {name: 'Mute', exact: true})).toHaveCount(0);
+    expect(await original.evaluate(node => node.isConnected)).toBe(true);
+    const commands = [];
+    await page.route('**/api/access/page-a/receiver/select_source', async route => {
+      commands.push(route.request().postDataJSON());
+      await route.fulfill({json: {success: true}});
+    });
+    await source.selectOption('Bluetooth');
+    await expect.poll(() => commands).toEqual([{source: 'Bluetooth'}]);
+    await expect(source).toBeEnabled();
+    await expect(source).toHaveValue('Bluetooth');
+    // Once interaction ends, show the latest device value even if no new state
+    // change occurs between the focused and unfocused refreshes.
+    await source.focus();
+    data.resources[3].capabilities.source.value = 'Radio';
+    await session.refresh();
+    await expect(source).toHaveValue('Bluetooth');
+    await source.blur();
+    await session.refresh();
+    await expect(source).toHaveValue('Radio');
+    expect(commands).toHaveLength(1);
+    // An owner changing the allowed options must invalidate the old picker.
+    await source.focus();
+    const beforeChange = await source.elementHandle();
+    data.resources[3].capabilities.source.options = ['Radio'];
+    data.resources[3].capabilities.source.value = 'Radio';
+    await session.refresh();
+    expect(await beforeChange.evaluate(node => node.isConnected)).toBe(false);
+    await expect(source.locator('option')).toHaveCount(2);
+    await source.focus();
+    data.resources[3].actions = data.resources[3].actions.filter(action => action.id !== 'select_source');
+    await session.refresh();
+    await expect(source).toHaveCount(0);
+    data.resources[3].actions.push(...actions('select_source'));
+    await session.refresh();
+    if (expandable) await page.getByRole('button', {name: 'Room speaker: More settings'}).click();
+    await source.focus();
+    session.expire();
+    await session.refresh();
+    await expect(source).toHaveCount(0);
+    await expect(page.locator('.resource-card')).toHaveCount(0);
+    expect(session.errors).toEqual([]);
+  });
+}
 
 test('legacy defaults keep inline settings and preview new layouts', async ({page}) => {
   const data = guestPage();
