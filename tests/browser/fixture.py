@@ -202,6 +202,14 @@ def main():
                 if self.command == "GET" and path == "/__calls":
                     self.respond(calls)
                     return
+                if self.command == "POST" and path == "/__reset-session-budget":
+                    # Test isolation only: keep the real rate limiter and its
+                    # limits, but don't share previous tests' attempt counters.
+                    limiter = ha_broker.GUEST_SESSION_RATE_LIMITER
+                    with limiter._lock:
+                        limiter._events.clear()
+                    self.respond({"reset": True})
+                    return
                 if self.command == "GET" and path == "/ha":
                     self.respond(f'<html><body><iframe title="Access Pages" src="{PREFIX}/" '
                                  'style="width:100%;height:calc(100dvh - 16px);border:0"></iframe></body></html>'.encode(),

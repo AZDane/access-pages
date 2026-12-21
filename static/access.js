@@ -977,6 +977,9 @@ function renderParameterControls(page, resource, card) {
       group.textContent = t("Input / source");
       const select = document.createElement("select");
       select.setAttribute("aria-label", `${resource.name} ${t("Input / source")}`);
+      select.dataset.sourceDefinition = JSON.stringify([
+        page.id, resource.id, resource.name, sourceAction, source.options, guestLanguage(),
+      ]);
       const placeholder = document.createElement("option");
       placeholder.value = "";
       placeholder.textContent = t("Choose a source");
@@ -1276,6 +1279,50 @@ function updateDeviceDetailsStatus() {
 new MutationObserver(updateDeviceDetailsStatus)
   .observe(statusBox, {childList: true, characterData: true, subtree: true});
 
+function replaceKeepingSourcePicker(container, content) {
+  const focused = document.activeElement;
+  const definition = focused?.dataset?.sourceDefinition;
+  if (!definition || commandInProgress || focused.disabled || !container.contains(focused)) {
+    container.replaceChildren(content);
+    return;
+  }
+  const next = document.createDocumentFragment();
+  next.appendChild(content);
+  const replacement = [...next.querySelectorAll("select[data-source-definition]")]
+    .find(select => select.dataset.sourceDefinition === definition);
+  const pathTo = (node, root) => {
+    const path = [];
+    for (; node && node !== root; node = node.parentNode) path.push(node);
+    return path;
+  };
+  const currentPath = pathTo(focused, container);
+  const nextPath = pathTo(replacement, next);
+  const layoutClass = node => node.className.replace(/\bstacked-cards\b/g, "").trim();
+  if (!replacement || currentPath.length !== nextPath.length ||
+      currentPath.some((node, index) => node.tagName !== nextPath[index].tagName ||
+        layoutClass(node) !== layoutClass(nextPath[index]))) {
+    container.replaceChildren(next);
+    return;
+  }
+  currentPath.push(container);
+  nextPath.push(next);
+  // Keep the native select AND its ancestors attached while refreshing siblings.
+  // Moving the select or restoring focus after replacement closes native pickers.
+  // A changed source action/options definition takes the normal replacement path.
+  for (let index = 1; index < currentPath.length; index++) {
+    const parent = currentPath[index];
+    const kept = currentPath[index - 1];
+    const nextKept = nextPath[index - 1];
+    [...parent.childNodes].filter(node => node !== kept).forEach(node => node.remove());
+    let before = true;
+    [...nextPath[index].childNodes].forEach(node => {
+      if (node === nextKept) before = false;
+      else parent.insertBefore(node, before ? kept : null);
+    });
+  }
+  return true;
+}
+
 function refreshDeviceDetails() {
   if (openDetailsId === null) return;
   const details = detailPanels.get(openDetailsId);
@@ -1287,8 +1334,9 @@ function refreshDeviceDetails() {
   if (detailsSignature === details.signature) return;
   const focusedLabel = deviceDetailsContent.contains(document.activeElement)
     ? document.activeElement.getAttribute("aria-label") : null;
-  deviceDetailsContent.replaceChildren(details.panel);
-  detailsSignature = details.signature;
+  const keptPicker = replaceKeepingSourcePicker(deviceDetailsContent, details.panel);
+  // Reconcile the deferred source value on the next refresh after focus leaves.
+  detailsSignature = keptPicker ? null : details.signature;
   if (focusedLabel) {
     [...deviceDetailsContent.querySelectorAll("[aria-label]")]
       .find(control => control.getAttribute("aria-label") === focusedLabel)
@@ -1663,7 +1711,7 @@ function render(page) {
   const scrollY = window.scrollY;
   const previousHeight = resources.offsetHeight;
   resources.style.minHeight = `${previousHeight}px`;
-  resources.replaceChildren(cards);
+  replaceKeepingSourcePicker(resources, cards);
   arrangeCardStacks();
   refreshDeviceDetails();
   if (focusKey && !deviceDetails.open) {
