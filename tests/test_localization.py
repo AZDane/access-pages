@@ -5,6 +5,7 @@ import re
 import unittest
 
 from email_delivery import guest_invitation_email_content, verification_email_content
+from ha import CURATED_ACTIONS
 from localization import LANGUAGES, browser_language, translate, validate_translations
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +28,8 @@ class LocalizationTests(unittest.TestCase):
         errors = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
                       and any(isinstance(target, ast.Name) and target.id == "PUBLIC_GUEST_ERRORS" for target in node.targets))
         self.assertEqual(set(errors.values()) - set(catalog["en"]), set())
+        action_labels = {label for actions in CURATED_ACTIONS.values() for label in actions.values()}
+        self.assertEqual(action_labels - set(catalog["en"]), set())
 
     def test_language_negotiation_and_english_fallback(self):
         self.assertEqual(browser_language("ja, th-TH;q=0.9, en;q=0.5"), "th")
