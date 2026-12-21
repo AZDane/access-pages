@@ -70,8 +70,8 @@ Expected evidence hashes:
 
 | Architecture | runtime.json | native.json |
 | --- | --- | --- |
-| amd64 | `953e11b07abb9384694fd74c57ee3e8dbe9c3995d929ed9480b5ddfd4b4345e5` | `1e05b2e508ef42950d5eec15a875c385e806f9930f5a2082bc0bad8d04763b4a` |
-| arm64 | `69a4fc7ffe82a270d2036028f03eca377deb6c40ebf0e832ba4c1b5b0b614175` | `24ba33a2f7b2264921a38cf6191a4b064e1eca39a706a5155c4242d97bfa010d` |
+| amd64 | `04e2f49dc87b7feaffb95309e874dc3cbf945e7dd6b78fef81b9f3ade483b76d` | `1e05b2e508ef42950d5eec15a875c385e806f9930f5a2082bc0bad8d04763b4a` |
+| arm64 | `cbebc88ea805939127759bb5b9419cdad0e095f8472ae49b6b48395c8fc71171` | `24ba33a2f7b2264921a38cf6191a4b064e1eca39a706a5155c4242d97bfa010d` |
 
 No advisory entry, package pin, collector, fail-closed rule, branch protection or
 security gate is removed or relaxed. See the owner guide for existing calendar
@@ -81,3 +81,8 @@ CodeQL path follow-up: the store now validates the original page-ID string
 with an inline anchored allowlist and verifies the resolved parent directory.
 Traversal and symlink escape tests pass. Fresh amd64 evidence differs only in
 this module; native evidence is unchanged. No finding is suppressed.
+
+Storage filenames now use a fixed prefix and the SHA-256 hexadecimal digest of
+the validated page ID, eliminating request characters from filesystem paths.
+This is an identifier mapping, not a credential or new authentication scheme.
+Resolved-parent containment and traversal/symlink tests remain in force.

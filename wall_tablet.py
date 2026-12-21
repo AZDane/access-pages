@@ -34,7 +34,10 @@ class TabletStore:
     def path(self, page):
         if not isinstance(page, str) or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', page):
             raise ValueError('Invalid tablet page ID')
-        path = self.directory / f'.wall-tablet-{page}.json'
+        # The filename contains only a fixed prefix and a library-generated
+        # hexadecimal digest, never any characters from a request path.
+        filename = '.wall-tablet-' + sha256(page.encode('ascii')).hexdigest() + '.json'
+        path = self.directory / filename
         if path.resolve().parent != self.directory.resolve():
             raise ValueError('Tablet storage must remain in the page directory')
         return path
