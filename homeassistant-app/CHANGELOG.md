@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.187
+
+**Preview Items 1–3: layout, device controls and guest languages**
+
+- Include the Item 1 responsive layout, source-selector refresh fix and automatic LayerV API-key setup after switching from local-only mode.
+- Offer separately approved climate presets, fan modes and swing modes, plus supported light colour and colour-temperature controls in More settings. Existing pages gain no additional permissions automatically.
+- Keep supported brightness controls available while a light is off, and indicate when its current value is unavailable.
+- Add English, Thai, Dutch, Spanish, French, German and Danish guest interfaces, with automatic browser-language selection and a guest language selector.
+- Offer optional translated page titles, welcome messages and device names, plus selectable invitation and scheduled-email languages. Administration remains in English.
+- These translations are available for testing and still need fluent-speaker review. Wall Tablet and Wi-Fi/guest QR features are not included.
+
 ## 0.1.186
 
 **Keep source selection steady during live updates**

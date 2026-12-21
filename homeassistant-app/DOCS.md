@@ -964,3 +964,19 @@ Dimmable lights keep their brightness control while off. If Home Assistant does
 not report the current value, the page says **Current value unavailable** and
 lets the guest choose a value explicitly. Colour and colour-temperature changes
 can turn a light on, as Home Assistant's light service does.
+
+#### Guest languages
+
+Guest pages support English, Thai, Dutch, Spanish, French, German and Danish.
+The initial choice follows the browser's supported language preferences; the
+guest can change it using the language selector. Administration stays in English.
+
+In the page editor, **Optional guest translations** lets owners provide page
+titles, welcome messages and selected device names in each language. Empty
+translations preserve the original wording; Home Assistant entity names do not
+change. Integration-provided content such as radio station names remains as
+configured in Home Assistant.
+
+Choose **Invitation language** for a manual invitation or **Email language** for
+a schedule. Existing invitations default to English. Translations in Preview
+still need fluent-speaker review, particularly device terminology and Thai tone.

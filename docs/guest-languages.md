@@ -1,4 +1,4 @@
-# Guest languages — review candidate
+# Guest languages — Preview testing
 
 Guests can use English, Thai, Dutch, Spanish, French, German, or Danish. Automatic
 selection follows the browser's supported language preferences. The selector
@@ -38,5 +38,5 @@ persistence, English fallback without the catalog, unchanged expiry behavior,
 both appearances, phone/tablet orientations, 200% text, Thai font loading, and
 owner editing through the Home Assistant ingress frame.
 
-This is a draft implementation. Publication and the normal two-repository Home
-Assistant release procedure remain separate approval steps.
+These features are included in the combined Items 1–3 Preview. Stable release
+remains subject to owner review and the protected-branch release procedure.
