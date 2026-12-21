@@ -253,7 +253,8 @@
     "every 30 seconds": "every 30 seconds",
     "every 1 minute": "every 1 minute",
     "every 2 minutes": "every 2 minutes",
-    "every 5 minutes": "every 5 minutes"
+    "every 5 minutes": "every 5 minutes",
+    "Current view from {name}": "Current view from {name}"
   },
   "th": {
     "Language": "ภาษา",
@@ -509,7 +510,8 @@
     "every 30 seconds": "ทุก 30 วินาที",
     "every 1 minute": "ทุก 1 นาที",
     "every 2 minutes": "ทุก 2 นาที",
-    "every 5 minutes": "ทุก 5 นาที"
+    "every 5 minutes": "ทุก 5 นาที",
+    "Current view from {name}": "ภาพปัจจุบันจาก {name}"
   },
   "nl": {
     "Language": "Taal",
@@ -765,7 +767,8 @@
     "every 30 seconds": "elke 30 seconden",
     "every 1 minute": "elke minuut",
     "every 2 minutes": "elke 2 minuten",
-    "every 5 minutes": "elke 5 minuten"
+    "every 5 minutes": "elke 5 minuten",
+    "Current view from {name}": "Huidig beeld van {name}"
   },
   "es": {
     "Language": "Idioma",
@@ -1021,7 +1024,8 @@
     "every 30 seconds": "cada 30 segundos",
     "every 1 minute": "cada minuto",
     "every 2 minutes": "cada 2 minutos",
-    "every 5 minutes": "cada 5 minutos"
+    "every 5 minutes": "cada 5 minutos",
+    "Current view from {name}": "Imagen actual de {name}"
   },
   "fr": {
     "Language": "Langue",
@@ -1277,7 +1281,8 @@
     "every 30 seconds": "toutes les 30 secondes",
     "every 1 minute": "toutes les minutes",
     "every 2 minutes": "toutes les 2 minutes",
-    "every 5 minutes": "toutes les 5 minutes"
+    "every 5 minutes": "toutes les 5 minutes",
+    "Current view from {name}": "Vue actuelle de {name}"
   },
   "de": {
     "Language": "Sprache",
@@ -1533,6 +1538,7 @@
     "every 30 seconds": "alle 30 Sekunden",
     "every 1 minute": "jede Minute",
     "every 2 minutes": "alle 2 Minuten",
-    "every 5 minutes": "alle 5 Minuten"
+    "every 5 minutes": "alle 5 Minuten",
+    "Current view from {name}": "Aktuelles Bild von {name}"
   }
 }

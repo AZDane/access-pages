@@ -161,7 +161,7 @@
 
 :root[data-theme="home_assistant"] body {
   background: var(--background);
-  font-family: Roboto, Arial, ui-sans-serif, system-ui, sans-serif;
+  font-family: Roboto, Arial, ui-sans-serif, system-ui, "Access Pages Thai", sans-serif;
 }
 :root[data-theme="home_assistant"] body:has(#resources) .shell { width: min(100%, 900px); }
 :root[data-theme="home_assistant"] .brand-row {

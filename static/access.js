@@ -252,7 +252,7 @@ function renderCameraFrame(page, resource, card) {
   if (!frame) {
     const image = document.createElement("img");
     image.className = "camera-image";
-    image.alt = `Current view from ${resource.name}`;
+    image.alt = t("Current view from {name}", {name: resource.name});
     image.decoding = "async";
     const feedback = document.createElement("span");
     feedback.className = "camera-refresh-status";
@@ -418,7 +418,7 @@ function statusDetails(resource) {
       .filter(Boolean)
       .map((value) => {
         const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+        return Number.isNaN(date.getTime()) ? value : date.toLocaleString(guestLanguage());
       })
       .join(" – ");
   }
@@ -1416,7 +1416,7 @@ function prepareDeviceDetails(page, resource, card) {
   const inlineControls = card.querySelector(".parameter-controls");
   if (inlineControls && !inlineControls.childElementCount) inlineControls.remove();
   detailPanels.set(resource.id, {
-    name: resource.name, panel, signature: JSON.stringify([page.id, resource]),
+    name: resource.name, panel, signature: JSON.stringify([page.id, resource, guestLanguage()]),
   });
   const button = document.createElement("button");
   button.type = "button";

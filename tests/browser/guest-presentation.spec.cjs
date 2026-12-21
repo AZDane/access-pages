@@ -350,6 +350,9 @@ for (const language of ['en', 'th', 'nl', 'es', 'fr', 'de']) {
       const bed = page.locator('[data-resource-id="bed"]');
       await expect(bed.getByRole('heading')).toHaveText(`${language} bedside`);
       await expect(bed.getByRole('button', {name: guestCatalog[language]['Turn on'], exact: false})).toBeVisible();
+      await page.locator('[data-resource-id="receiver"] .device-details-open').click();
+      await expect(page.locator('#device-details')).toContainText(guestCatalog[language]['Input / source']);
+      await page.locator('#device-details-close').click();
       for (const theme of ['midnight', 'home_assistant']) {
         await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
         if (language === 'th') {
