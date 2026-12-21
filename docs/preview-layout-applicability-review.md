@@ -62,3 +62,20 @@ from each final image must match before publication:
 
 Other inventory entries, collector hashes, native evidence, decisions and
 review deadlines remain unchanged.
+
+## Retained publisher variants during closure
+
+CI run 50880425487 retained the previously reviewed pre-closure HTTP record
+for both architectures, while the direct publisher endpoint returned the
+closure record reviewed above. Both versions describe the same vulnerability
+and installed module; only the vendor-fixed status/range differs. Recognize
+these two exact reviewed fingerprints during the existing review period:
+
+- amd64 pre-closure: `ad17873dac37d92be346f41992f0449075b658e3337061351ea7533249985d0a`
+- arm64 pre-closure: `81b51f7261a787d84c1055932f4e570c4566b90ec95c46d024022e1e12e7a056`
+
+This is a finite record match, not automatic acceptance of fixed-status claims.
+Any other scope fingerprint still blocks publication. Exact module hashes,
+fresh image-bound runtime proof, scope/package checks, watch-list checks and
+the existing review deadline are required for either record. A regression test
+accepts only the two reviewed states and rejects an altered fixed boundary.

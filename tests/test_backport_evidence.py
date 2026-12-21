@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from security.advisory_scope import advisory_fingerprint
-from security.backport_evidence import PATCHED_IDS, PATCHED_PUBLISHER_SHA256, ROOT, VENDOR_FIXED_HTTP_SHA256, verify
+from security.backport_evidence import PATCHED_IDS, PATCHED_PUBLISHER_SHA256, PATCHED_PUBLISHER_PRE_CLOSURE_SHA256, ROOT, VENDOR_FIXED_HTTP_SHA256, verify
 from security.check_runtime_advisories import EXPECTED
 from security.runtime_backports import VENDOR_FIXED_IMAP_SHA256
 
@@ -120,6 +120,22 @@ class BackportEvidenceTests(unittest.TestCase):
             altered[key]['affected'][0]['package']['name'] = 'different-package'
             with self.assertRaises(ValueError):
                 self.verify(publisher=altered)
+
+    def test_only_reviewed_preclosure_and_closure_records_are_accepted(self):
+        advisory_id = 'CGA-p76g-c237-jqf3'
+        closed = deepcopy(self.publisher)
+        closed[advisory_id]['affected'][0]['ranges'] = [
+            {'type': 'ECOSYSTEM', 'events': [{'introduced': '0'}, {'fixed': 'reviewed-version'}]}]
+        current = {key: advisory_fingerprint(value) for key, value in closed.items()}
+        previous = {advisory_id: advisory_fingerprint(self.publisher[advisory_id])}
+        with patch.dict(PATCHED_PUBLISHER_SHA256['amd64'], current), patch.dict(
+                PATCHED_PUBLISHER_PRE_CLOSURE_SHA256['amd64'], previous, clear=True):
+            for records in (self.publisher, closed):
+                result = verify(self.inventory, IMAGE, 'amd64', self.directory, records, now=NOW)
+                self.assertEqual(result['advisory_ids'], sorted(PATCHED_IDS['amd64']))
+            closed[advisory_id]['affected'][0]['ranges'][0]['events'][1]['fixed'] = 'unreviewed-version'
+            with self.assertRaisesRegex(ValueError, 'publisher advisory changed'):
+                verify(self.inventory, IMAGE, 'amd64', self.directory, closed, now=NOW)
 
     def test_expired_or_modified_manifest_is_not_a_resolution(self):
         with self.assertRaises(ValueError):
