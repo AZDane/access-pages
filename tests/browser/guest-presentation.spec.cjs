@@ -38,10 +38,11 @@ async function showGuest(page, data, theme = 'midnight') {
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => {
     if (new URL(route.request().url()).hostname !== '127.0.0.1') return route.abort();
-    return route.continue();
+    return route.fallback();
   });
   await page.route(/\/g\/page-a\/grant_aaaaaaaaaaaaaaaa\/(?:\?.*)?$/, async route => {
-    const response = await route.fetch();
+    const response = await route.fetch({maxRedirects: 0});
+    if (response.status() === 303) return route.fulfill({response});
     const html = (await response.text()).replace(/data-theme="[^"]*"/g, '')
       .replace('<html ', `<html data-theme="${theme}" `);
     await route.fulfill({response, body: html});
@@ -319,3 +320,76 @@ test('supported device details and unknown dimming preserve raw values and appro
   }
   expect(session.errors).toEqual([]);
 });
+
+const guestCatalog = require('../../static/guest-translations.json');
+test.describe('guest language fallback', () => {
+  test.use({locale: 'ja-JP'});
+  test('unsupported browser language and unavailable catalogue retain English controls', async ({page}) => {
+    await page.route('**/guest-translations.json', route => route.abort());
+    const session = await showGuest(page, guestPage());
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('[data-resource-id="bed"]').getByRole('button', {name: 'Turn on', exact: true})).toBeVisible();
+    await page.locator('#guest-language').selectOption('fr');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(page.locator('[data-resource-id="bed"]').getByRole('button', {name: 'Turn on', exact: true})).toBeVisible();
+    expect(session.errors).toEqual([]);
+  });
+});
+for (const language of ['en', 'th', 'nl', 'es', 'fr', 'de']) {
+  test.describe(`guest language ${language}`, () => {
+    test.use({locale: `${language}-${language === 'en' ? 'US' : language.toUpperCase()}`});
+    test('automatic language, owner copy, manual selection, expiry and responsive text', async ({page}) => {
+      const data = guestPage();
+      data.title = 'Owner original title';
+      data.description = 'Owner original welcome';
+      data.translations = {[language]: {title: `${language} room`, description: `${language} welcome`, resource_names: {bed: `${language} bedside`}}};
+      const session = await showGuest(page, data);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await expect(page.locator('#title')).toHaveText(`${language} room`);
+      await expect(page.locator('#description')).toHaveText(`${language} welcome`);
+      const bed = page.locator('[data-resource-id="bed"]');
+      await expect(bed.getByRole('heading')).toHaveText(`${language} bedside`);
+      await expect(bed.getByRole('button', {name: guestCatalog[language]['Turn on'], exact: false})).toBeVisible();
+      for (const theme of ['midnight', 'home_assistant']) {
+        await page.evaluate(theme => {document.documentElement.dataset.theme = theme;}, theme);
+        if (language === 'th') {
+          await page.evaluate(() => document.fonts.load('16px "Access Pages Thai"', 'ภาษาไทย'));
+          expect(await page.evaluate(() => document.fonts.check('16px "Access Pages Thai"', 'ภาษาไทย'))).toBe(true);
+          expect(await page.locator('body').evaluate(element => getComputedStyle(element).fontFamily)).toContain('Access Pages Thai');
+        }
+        for (const colorScheme of ['light', 'dark']) {
+          await page.emulateMedia({colorScheme});
+          for (const [width, height] of [[320, 740], [844, 390], [820, 1180], [1180, 820]]) {
+            await page.setViewportSize({width, height});
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+            expect(await page.locator('.resource-card').evaluateAll(cards => cards.every(card => card.scrollWidth <= card.clientWidth))).toBe(true);
+          }
+        }
+      }
+      await page.setViewportSize({width: 390, height: 844});
+      await page.evaluate(() => {document.documentElement.style.fontSize = '200%';});
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.evaluate(() => {document.documentElement.style.fontSize = '';});
+      if (process.env.LAYOUT_SCREENSHOT_DIR) {
+        await page.setViewportSize({width: 390, height: 844});
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({path: path.join(process.env.LAYOUT_SCREENSHOT_DIR, `language-${language}-phone.png`), fullPage: true});
+      }
+      await page.locator('#guest-language').selectOption(language === 'en' ? 'th' : 'en');
+      await expect(page.locator('#title')).toHaveText('Owner original title');
+      await expect(page.locator('#description')).toHaveText('Owner original welcome');
+      await page.reload();
+      await expect(page.locator('html')).toHaveAttribute('lang', language === 'en' ? 'th' : 'en');
+      await page.locator('#guest-language').selectOption(language);
+      await expect(page.locator('#title')).toHaveText(`${language} room`);
+      session.expire();
+      await page.clock.fastForward(3100);
+      await expect(page.locator('#status')).toHaveText(guestCatalog[language]['This access link has expired or been revoked.']);
+      await expect(page.locator('.resource-card')).toHaveCount(0);
+      await page.locator('#guest-language').selectOption('en');
+      await expect(page.locator('#status')).toHaveText(guestCatalog.en['This access link has expired or been revoked.']);
+      await expect(page.locator('.resource-card')).toHaveCount(0);
+      expect(session.errors).toEqual([]);
+    });
+  });
+}

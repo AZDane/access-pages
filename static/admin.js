@@ -1585,7 +1585,7 @@ function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
     proximityEnabledInput.checked, proximityRadiusInput.value,
     groupByAreaInput.checked, compactCardsInput.checked, guestColumnsInput.value,
-    showBrandingInput.checked, expandableDetailsInput.checked, resourceDraft()]);
+    showBrandingInput.checked, expandableDetailsInput.checked, translationsDraft, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -2435,6 +2435,7 @@ function openUserDialog() {
   setUserDialogStatus("");
   qurlLabelInput.value = "";
   verificationRequiredInput.checked = false;
+  document.getElementById("invitation-language").value = "en";
   sendInvitationInput.checked = false;
   activityNotificationsInput.checked = false;
   activityNotificationOptions.classList.add("hidden");
@@ -2520,6 +2521,7 @@ async function generateQurl() {
           verification_email: verificationEmail,
           send_invitation: invitationRequested,
           invitation_email: verificationEmail,
+          language: document.getElementById("invitation-language").value,
           notifications: notificationSettings,
         }),
       },
@@ -2750,6 +2752,7 @@ async function revokeAllQurls() {
 
 function prepareEditor(page, existing) {
   currentPage = page;
+  translationsDraft = structuredClone(page.translations || {});
   editingExisting = existing;
   idWasManuallyEdited = existing;
 
@@ -2776,6 +2779,7 @@ function prepareEditor(page, existing) {
   previewLink.removeAttribute("href");
 
   loadSelections(page);
+  renderTranslationFields();
   updateSelectionSummary();
   renderCatalog();
   showEditor();
@@ -2929,6 +2933,7 @@ function buildPagePayload() {
     columns: guestColumnsInput.value,
     show_branding: showBrandingInput.checked,
     expandable_details: expandableDetailsInput.checked,
+    translations: structuredClone(translationsDraft),
     proximity: {
       enabled: proximityEnabledInput.checked,
       radius_meters: Number(proximityRadiusInput.value),
@@ -3329,7 +3334,7 @@ const scheduleDialog = document.getElementById("schedule-dialog");
 const guestChoiceDialog = document.getElementById("guest-choice-dialog");
 const scheduleFormStatus = document.getElementById("schedule-form-status");
 const scheduleValueFields = {
-  label: "schedule-name", email: "schedule-email", kind: "schedule-kind",
+  label: "schedule-name", email: "schedule-email", language: "schedule-language", kind: "schedule-kind",
   delivery: "schedule-delivery", timezone: "schedule-timezone", date: "schedule-date", first_date: "schedule-first",
   last_date: "schedule-last", start_time: "schedule-start", end_time: "schedule-end",
 };
@@ -3441,7 +3446,7 @@ function openSchedule(row = null, duplicate = false) {
   const d = row?.definition || {
     label: "", email: "", delivery: "day_before", kind: "once", timezone: localScheduleTimezone(),
     date: "", start_time: "09:00", end_time: "12:00", first_date: "", last_date: "",
-    weekdays: [], next_day: false, verification_required: false, one_time_use: false,
+    language: "en", weekdays: [], next_day: false, verification_required: false, one_time_use: false,
     notifications: {targets: [], events: []},
   };
   populateScheduleTimezones(d.timezone);
@@ -3453,7 +3458,7 @@ function openSchedule(row = null, duplicate = false) {
   }
   guests.value = row?.guest_id || "";
   guests.disabled = Boolean(editingSchedule);
-  for (const [key, id] of Object.entries(scheduleValueFields)) document.getElementById(id).value = d[key] || (key === "delivery" ? "at_start" : "");
+  for (const [key, id] of Object.entries(scheduleValueFields)) document.getElementById(id).value = d[key] || (key === "delivery" ? "at_start" : key === "language" ? "en" : "");
   selectScheduleGuest();
   for (const [key, id] of Object.entries(scheduleChecks)) document.getElementById(id).checked = Boolean(d[key]);
   for (const input of document.querySelectorAll('input[name="schedule-weekday"]')) input.checked = d.weekdays.includes(Number(input.value));
@@ -3824,3 +3829,42 @@ for (const dialog of [userDialog, scheduleDialog]) {
     }
   });
 }
+
+let translationsDraft = {};
+function renderTranslationFields() {
+  const language = document.getElementById("translation-language").value;
+  const copy = translationsDraft[language] || {};
+  const fields = document.getElementById("translation-fields");
+  fields.replaceChildren();
+  const addField = (key, labelText, original, maximum, resource = null) => {
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    const input = document.createElement(key === "description" ? "textarea" : "input");
+    input.maxLength = maximum;
+    input.placeholder = original || "Use original wording";
+    input.value = (resource ? copy.resource_names?.[resource] : copy[key]) || "";
+    input.setAttribute("aria-label", `Translated ${labelText}`);
+    input.addEventListener("input", () => {
+      translationsDraft[language] ||= {};
+      if (resource) {
+        translationsDraft[language].resource_names ||= {};
+        if (input.value.trim()) translationsDraft[language].resource_names[resource] = input.value;
+        else delete translationsDraft[language].resource_names[resource];
+      } else if (input.value.trim()) translationsDraft[language][key] = input.value;
+      else delete translationsDraft[language][key];
+    });
+    label.appendChild(input);
+    fields.appendChild(label);
+  };
+  addField("title", "Room title", titleInput.value, 80);
+  addField("description", "Welcome message", descriptionInput.value, 240);
+  for (const entityId of selectionOrder) {
+    if (!selections.has(entityId)) continue;
+    const entity = discovery.entities.find(item => item.entity_id === entityId);
+    const id = currentPage?.resources?.find(item => item.entity_id === entityId)?.id || resourceId(entityId);
+    const name = customNames.get(entityId) || entity?.name || entityId;
+    addField("resource_names", name, name, 120, id);
+  }
+}
+document.getElementById("translation-language").addEventListener("change", renderTranslationFields);
+document.getElementById("guest-translations-editor").addEventListener("toggle", renderTranslationFields);

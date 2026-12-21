@@ -1,0 +1,66 @@
+export const languages = Object.freeze({en: "English", th: "ไทย", nl: "Nederlands", es: "Español", fr: "Français", de: "Deutsch"});
+let catalog = {};
+let language = "en";
+let preference = "auto";
+const storageKey = "access-pages-language";
+
+export function chooseLanguage(preferred, browserLanguages = []) {
+  if (Object.hasOwn(languages, preferred)) return preferred;
+  for (const candidate of browserLanguages) {
+    const base = String(candidate).toLowerCase().split(/[-_]/)[0];
+    if (Object.hasOwn(languages, base)) return base;
+  }
+  return "en";
+}
+
+export function t(key, values = {}) {
+  const entries = catalog[language] || {};
+  const fallback = catalog.en || {};
+  const template = Object.hasOwn(entries, key) ? entries[key] : Object.hasOwn(fallback, key) ? fallback[key] : key;
+  return String(template).replace(/\{([a-z_]+)\}/g, (match, name) =>
+    Object.hasOwn(values, name) ? String(values[name]) : match);
+}
+
+export function guestLanguage() { return language; }
+
+export function translatedPage(page) {
+  const copy = page.translations?.[language] || {};
+  return {...page, title: copy.title || page.title,
+    description: copy.description ?? page.description,
+    resources: page.resources.map(resource => ({...resource,
+      name: copy.resource_names && Object.hasOwn(copy.resource_names, resource.id)
+        ? copy.resource_names[resource.id] || resource.name : resource.name,
+    })),
+  };
+}
+
+function translateStatic() {
+  document.documentElement.lang = language;
+  document.querySelectorAll("[data-i18n]").forEach(element => {
+    element.textContent = t(element.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach(element => {
+    element.setAttribute("aria-label", t(element.dataset.i18nAria));
+  });
+}
+
+export async function initializeLanguages(onChange) {
+  try { preference = localStorage.getItem(storageKey) || "auto"; } catch { /* Private browsing can disable storage. */ }
+  language = chooseLanguage(preference, navigator.languages || [navigator.language]);
+  try {
+    const response = await fetch(new URL("./guest-translations.json", import.meta.url), {
+      credentials: "same-origin", redirect: "error", signal: AbortSignal.timeout(5000),
+    });
+    if (response.ok) catalog = await response.json();
+  } catch { /* English strings remain available without the catalogue. */ }
+  const select = document.getElementById("guest-language");
+  select.value = Object.hasOwn(languages, preference) ? preference : "auto";
+  select.addEventListener("change", () => {
+    preference = select.value;
+    try { localStorage.setItem(storageKey, preference); } catch { /* Optional preference only. */ }
+    language = chooseLanguage(preference, navigator.languages || [navigator.language]);
+    translateStatic();
+    onChange();
+  });
+  translateStatic();
+}

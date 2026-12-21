@@ -122,3 +122,11 @@ The locally served
 | `k8s.io/utils` | `v0.0.0-20230406110748-d93618cff8a2` | `Apache-2.0 AND BSD-3-Clause` | `LICENSE`, `inotify/LICENSE`, `internal/third_party/forked/golang/LICENSE`, `third_party/forked/golang/LICENSE` |
 | `sigs.k8s.io/json` | `v0.0.0-20221116044647-bc3834ca7abd` | `Apache-2.0 AND BSD-3-Clause` | `LICENSE` |
 | `sigs.k8s.io/yaml` | `v1.3.0` | `BSD-3-Clause AND MIT` | `LICENSE` |
+
+## Noto Sans Thai
+
+The guest interface bundles the unmodified Noto Sans Thai variable font from
+Google Fonts at revision `8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5`, file
+`ofl/notosansthai/NotoSansThai[wdth,wght].ttf`. It is served locally; no browser
+request to Google Fonts is required. Licensed under the SIL Open Font License
+1.1; the complete notice is in `third_party_licenses/NotoSansThai-OFL.txt`.

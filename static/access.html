@@ -21,31 +21,38 @@
     </aside>
 
     <header class="guest-header">
+      <label class="guest-language-label"><span data-i18n="Language">Language</span>
+        <select id="guest-language" aria-label="Language" data-i18n-aria="Language">
+          <option value="auto" data-i18n="Automatic">Automatic</option>
+          <option value="en">English</option><option value="th">ไทย</option>
+          <option value="nl">Nederlands</option><option value="es">Español</option>
+          <option value="fr">Français</option><option value="de">Deutsch</option>
+        </select></label>
       <h1 id="title">Access Page</h1>
       <p id="description"></p>
     </header>
 
-    <div id="status" class="status">Loading available controls…</div>
+    <div id="status" class="status" data-i18n="Loading available controls…">Loading available controls…</div>
     <section id="resources" class="resources"></section>
 
     <div id="action-feedback" class="action-feedback hidden" role="alert" aria-live="assertive">
       <span id="action-feedback-message"></span>
-      <button id="action-feedback-dismiss" type="button" aria-label="Dismiss control error">×</button>
+      <button id="action-feedback-dismiss" type="button" aria-label="Dismiss control error" data-i18n-aria="Dismiss control error">×</button>
     </div>
 
     <dialog id="verification-dialog" class="proximity-dialog">
       <form id="verification-form" class="proximity-dialog-content">
-        <p class="eyebrow">Guest verification</p>
-        <h2>Check your email</h2>
-        <p id="verification-message">Request a code to continue.</p>
+        <p class="eyebrow" data-i18n="Guest verification">Guest verification</p>
+        <h2 data-i18n="Check your email">Check your email</h2>
+        <p id="verification-message" data-i18n="Request a code to continue.">Request a code to continue.</p>
         <label class="verification-code-field">
-          <span>6-digit code</span>
+          <span data-i18n="6-digit code">6-digit code</span>
           <input id="verification-code" inputmode="numeric" autocomplete="one-time-code"
                  pattern="[0-9]{6}" maxlength="6" required>
         </label>
         <div class="proximity-dialog-actions">
-          <button id="send-verification" class="hidden" type="button">Send new code</button>
-          <button id="paste-verification" type="button">Paste code</button>
+          <button id="send-verification" class="hidden" type="button" data-i18n="Send new code">Send new code</button>
+          <button id="paste-verification" type="button" data-i18n="Paste code">Paste code</button>
         </div>
         <div id="verification-status" class="status"></div>
       </form>
@@ -53,20 +60,20 @@
 
     <dialog id="proximity-dialog" class="proximity-dialog">
       <div class="proximity-dialog-content">
-        <p class="eyebrow">Nearby-only controls</p>
-        <h2>Allow location to use controls?</h2>
-        <p>
+        <p class="eyebrow" data-i18n="Nearby-only controls">Nearby-only controls</p>
+        <h2 data-i18n="Allow location to use controls?">Allow location to use controls?</h2>
+        <p data-i18n="This page checks that you are near the home before sending a command. Your exact location is not stored.">
           This page checks that you are near the home before sending a command.
           Your exact location is not stored.
         </p>
         <ul>
-          <li>Status remains visible without location access.</li>
-          <li>A successful check is reused for up to 5 minutes.</li>
-          <li>Your browser will ask before sharing your location.</li>
+          <li data-i18n="Status remains visible without location access.">Status remains visible without location access.</li>
+          <li data-i18n="A successful check is reused for up to 5 minutes.">A successful check is reused for up to 5 minutes.</li>
+          <li data-i18n="Your browser will ask before sharing your location.">Your browser will ask before sharing your location.</li>
         </ul>
         <div class="proximity-dialog-actions">
-          <button id="proximity-cancel" type="button">Not now</button>
-          <button id="proximity-continue" type="button">Continue</button>
+          <button id="proximity-cancel" type="button" data-i18n="Not now">Not now</button>
+          <button id="proximity-continue" type="button" data-i18n="Continue">Continue</button>
         </div>
       </div>
     </dialog>
@@ -74,8 +81,8 @@
     <dialog id="device-details" class="proximity-dialog device-details" aria-labelledby="device-details-title">
       <div class="proximity-dialog-content">
         <div class="device-details-heading">
-          <h2 id="device-details-title">Device settings</h2>
-          <button id="device-details-close" type="button" autofocus>Close</button>
+          <h2 id="device-details-title" data-i18n="Device settings">Device settings</h2>
+          <button id="device-details-close" type="button" autofocus data-i18n="Close">Close</button>
         </div>
         <p id="device-details-status" role="status"></p>
         <div id="device-details-content"></div>

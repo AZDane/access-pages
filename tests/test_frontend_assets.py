@@ -107,7 +107,7 @@ class FrontendAssetTests(unittest.TestCase):
         )
         self.assertIsNotNone(run_action)
         self.assertIn(
-            'responseError(response, data, "Command failed")',
+            'responseError(response, data, t("Command failed"))',
             run_action.group("body"),
         )
         self.assertNotIn(
@@ -147,7 +147,7 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertIn('refreshLabel.textContent = "Still-image refresh"', admin)
         self.assertIn("resource.camera_refresh_interval", admin)
         self.assertIn("resource.camera_refresh_interval ?? 30", access)
-        self.assertIn('refreshButton.textContent = "Refresh image"', access)
+        self.assertIn('refreshButton.textContent = t("Refresh image")', access)
         self.assertIn("frame.interval <= 0 || document.hidden", access)
         self.assertIn("    schedule();\n  }\n\n  const figure", access)
         self.assertIn("clearTimeout(frame.timer)", access)

@@ -35,7 +35,7 @@ BROKER_SOCKET = Path(os.environ.get(
 STATIC_DIR = Path("/app/static")
 GUEST_ROUTE = re.compile(r"/g/([a-z0-9][a-z0-9_-]{0,63})/(grant_[A-Za-z0-9_-]{16})/(.*)")
 ASSETS = frozenset({
-    "access.css", "themes.css", "access.js", "access-api.js", "home-assistant.png",
+    "guest-i18n.js", "guest-translations.json", "noto-sans-thai.ttf", "access.css", "themes.css", "access.js", "access-api.js", "home-assistant.png",
     "access-pages-mark.png", "access-pages-wordmark.png",
     "guest-access-lockup.png", "guest-access-mark-transparent.png",
     "layerv.png", "layerv-wordmark.png",
@@ -169,6 +169,9 @@ class GuestHandler(HealthHandler):
 
     def _json(self, status: int, payload: dict,
               headers: dict[str, str] | None = None) -> None:
+        if isinstance(payload.get("error"), str):
+            from localization import browser_language, translate
+            payload = {**payload, "error": translate(payload["error"], browser_language(self.headers.get("Accept-Language", "en")))}
         self._send(status, json.dumps(payload).encode("utf-8"), "application/json", headers)
 
     def _cookie(self) -> str:

@@ -128,7 +128,7 @@ function harness(name, api) {
   };
   class FakeDate extends Date { static now() { return clock.now; } }
   const context = vm.createContext({
-    document, window, navigator: {onLine: true}, URL, URLSearchParams,
+    document, window, navigator: {onLine: true}, URL, URLSearchParams, structuredClone,
     Date: FakeDate, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     sessionStorage: {getItem() { return null; }, setItem() {}},
     history: {replaceState() {}},
@@ -136,11 +136,16 @@ function harness(name, api) {
     ResizeObserver: class ResizeObserver { observe() {} disconnect() {} },
     createAdminApi: () => api,
     createAccessApi: () => api,
+    t: (key, values = {}) => key.replace(/\{([a-z_]+)\}/g, (match, name) => values[name] ?? match),
+    translatedPage: page => page,
+    guestLanguage: () => "en",
+    initializeLanguages: () => Promise.resolve(),
     AccessConnectionError: class AccessConnectionError extends Error {},
   });
   let source = fs.readFileSync(path.join(root, "static", `${name}.js`), "utf8");
-  source = source.replace(/^import .*;\n/, "");
+  source = source.replace(/^import .*;\n/gm, "");
   source = source.replace(name === "admin" ? "\nloadApplication();" : "\nload();", "");
+  source = source.replace(/\ninitializeLanguages\(\(\) => \{[\s\S]*?\}\)\.finally\(load\);/, "");
   vm.runInContext(source, context, {filename: `${name}.js`});
   return {clock, context, document, documentEvents, windowEvents, elements, navigations};
 }
@@ -439,7 +444,7 @@ async function assertBodyTimeoutKeepsRequestId() {
   const clock = new Clock();
   let calls = 0;
   const context = vm.createContext({
-    AbortController, URLSearchParams, Response,
+    AbortController, URLSearchParams, Response, guestLanguage: () => "en",
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     window: {fetch: async (_url, options) => {
       calls++;
@@ -447,7 +452,7 @@ async function assertBodyTimeoutKeepsRequestId() {
         arrayBuffer: () => new Promise((_resolve, reject) => options.signal.addEventListener("abort", () => reject(new Error("aborted"))))};
     }},
   });
-  const source = fs.readFileSync(path.join(root, "static/access-api.js"), "utf8").replaceAll("export ", "");
+  const source = fs.readFileSync(path.join(root, "static/access-api.js"), "utf8").replace(/^import .*;\n/gm, "").replaceAll("export ", "");
   vm.runInContext(source, context);
   const pending = vm.runInContext('boundedRequest("synthetic")', context);
   const caught = pending.catch(error => error);

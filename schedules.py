@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from email_delivery import EmailConfigError, guest_invitation_email_content, send_email, validate_email
 from invitations import invitation_grant
+from localization import LANGUAGES, translate
 from layerv import BrokerLayerVClient, LayerVError
 from pages import PageConfigError, PageNotFoundError, validate_notifications, validate_page_id
 
@@ -89,6 +90,10 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
         raise ValueError("Choose a one-time or weekly schedule")
     result = {"label": label, "email": validate_email(payload.get("email")),
               "timezone": zone, "kind": kind}
+    language = payload.get("language", "en")
+    if language not in LANGUAGES:
+        raise ValueError("Unsupported guest language")
+    result["language"] = language
     delivery = payload.get("delivery", default_delivery)
     if delivery not in {"immediate", "day_before", "hour_before", "at_start"} or (kind == "weekly" and delivery == "immediate"):
         raise ValueError("Choose a valid invitation delivery time")
@@ -793,6 +798,7 @@ class Scheduler:
                                  label=record["label"], lifetime=lifetime,
                                  one_time_use=record["one_time_use"],
                                  verification_required=record["verification_required"],
+                                 language=record.get("language", "en"),
                                  notifications=record["notifications"], not_before=stamp(row["start"]))
         grant["transport"] = record["transport"]
         record["grant"] = grant
@@ -827,15 +833,17 @@ class Scheduler:
         record["email_attempts"] += 1
         self.store.put(row, "sending")
         zone = ZoneInfo(record["timezone"])
-        start, end = (datetime.fromtimestamp(row[key], zone).strftime("%b %d, %Y at %I:%M %p %Z (%z)") for key in ("start", "end"))
+        date_format = "%b %d, %Y at %I:%M %p %Z (%z)" if record.get("language", "en") == "en" else "%Y-%m-%d %H:%M %Z (%z)"
+        start, end = (datetime.fromtimestamp(row[key], zone).strftime(date_format) for key in ("start", "end"))
         text, html = guest_invitation_email_content(
             record["grant"]["qurl_link"], verification_required=record["verification_required"],
             access_window=(start, end, record["timezone"]),
+            language=record.get("language", "en"),
         )
         try:
             message_id = (f'<{row["id"]}.r{record["replacement_count"]}@access-pages.invalid>'
                           if record.get("replacement_count") else f'<{row["id"]}@access-pages.invalid>')
-            send_email(self.r.SMTP_CONFIG_STORE.load(), record["email"], "Your scheduled Access Pages invitation", text, html_body=html,
+            send_email(self.r.SMTP_CONFIG_STORE.load(), record["email"], translate("Your scheduled Access Pages invitation", record.get("language", "en")), text, html_body=html,
                        message_id=message_id)
         except EmailConfigError as error:
             if getattr(error, "permanent", False):

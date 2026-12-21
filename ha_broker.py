@@ -1133,6 +1133,7 @@ def _guest_page_view(page_id, grant_id, session):
         "columns": page.get("columns", "auto"),
         "show_branding": page.get("show_branding", True),
         "expandable_details": page.get("expandable_details", False),
+        "translations": page.get("translations", {}),
         "proximity": {
             "required": bool(page.get("proximity", {}).get("enabled", False)),
             "radius_meters": int(page.get("proximity", {}).get("radius_meters", 500)),

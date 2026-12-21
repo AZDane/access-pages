@@ -1252,3 +1252,11 @@ footer a:hover {
   }
   .device-details .proximity-dialog-content { padding: 20px 16px max(20px, env(safe-area-inset-bottom)); }
 }
+
+.guest-language-label { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: .85rem; color: var(--muted); margin-bottom: 8px; }
+.guest-language-label select { min-height: 44px; max-width: 11rem; font: inherit; color: var(--text, #fff); background: var(--surface-low, #102442); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+@font-face { font-family: "Access Pages Thai"; src: url("./noto-sans-thai.ttf") format("truetype"); font-style: normal; font-weight: 100 900; font-display: swap; }
+html[lang="th"] body, html[lang="th"][data-theme] body { font-family: "Access Pages Thai", system-ui, sans-serif; line-height: 1.6; }
+#guest-language { font-family: "Access Pages Thai", system-ui, sans-serif; }
+
+html[lang="th"] button, html[lang="th"] input, html[lang="th"] select { font-family: inherit; }

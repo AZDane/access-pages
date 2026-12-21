@@ -513,15 +513,17 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _send_guest_invitation(self, page_id, grant, recipient):
+        from localization import translate
         try:
             text, html = guest_invitation_email_content(
                 grant["qurl_link"],
                 verification_required=bool(grant.get("verification_required")),
+                language=grant.get("language", "en"),
             )
             send_email(
                 SMTP_CONFIG_STORE.load(),
                 recipient,
-                "Your Access Pages invitation",
+                translate("Your Access Pages invitation", grant.get("language", "en")),
                 text,
                 html_body=html,
             )
@@ -687,6 +689,7 @@ class Handler(BaseHTTPRequestHandler):
             "columns": page.get("columns", "auto"),
             "show_branding": page.get("show_branding", True),
             "expandable_details": page.get("expandable_details", False),
+            "translations": page.get("translations", {}),
             "proximity": {
                 "required": bool(
                     page.get("proximity", {}).get("enabled", False)
@@ -874,6 +877,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_ha_error(error)
                 return
         verification_email = ""
+        from localization import LANGUAGES
+        language = payload.get("language", "en")
+        if language not in LANGUAGES:
+            self._send_json(400, {"error": "Unsupported guest language"})
+            return
         send_invitation = verification_required or payload.get("send_invitation") is True
         invitation_email = ""
         if verification_required:
@@ -931,6 +939,7 @@ class Handler(BaseHTTPRequestHandler):
         grant = invitation_grant(
             qurl, grant_id=grant_id, secret=raw_token, created_at=created_at,
             expires_at=local_expires_at, label=label, lifetime=lifetime,
+            language=language,
             one_time_use=one_time_use, verification_required=verification_required,
             notifications=notifications,
             resource_id="" if GUEST_MODE == "local" else LAYERV_CLIENT.resource_id,
