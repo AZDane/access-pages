@@ -23,9 +23,18 @@ PATCHED_IDS = {
 }
 PATCHED_PUBLISHER_SHA256 = {
     'amd64': {'CGA-m8px-jh69-pj3g': 'baf0fc34ebcd61992cc8281c8db4e9ea111675f95479179abf867793b2e5a1b1',
-              'CGA-p76g-c237-jqf3': 'ad17873dac37d92be346f41992f0449075b658e3337061351ea7533249985d0a'},
+              'CGA-p76g-c237-jqf3': 'bd4f6a2daffb2d1b6715455689f770372bb3d4c756cec26369535d3be8b6b345'},
     'arm64': {'CGA-6xgj-68hx-crr2': '57de2dd138cb9571d7eb590c1a2326c80875d2b04e3fa253d7010c284e1165f6',
-              'CGA-fh8c-8553-wx8j': '81b51f7261a787d84c1055932f4e570c4566b90ec95c46d024022e1e12e7a056'},
+              'CGA-fh8c-8553-wx8j': '0dc11a11242ab17ceeece8a5c6c07fde500fa4fec10cfc4a452cfe62ec5bf11d'},
+}
+
+
+# The publisher and CI have served both reviewed states during advisory closure.
+# Both still require the exact installed module hashes and fresh runtime proof.
+# Do not infer acceptance from a status string or accept any other scope change.
+PATCHED_PUBLISHER_PRE_CLOSURE_SHA256 = {
+    'amd64': {'CGA-p76g-c237-jqf3': 'ad17873dac37d92be346f41992f0449075b658e3337061351ea7533249985d0a'},
+    'arm64': {'CGA-fh8c-8553-wx8j': '81b51f7261a787d84c1055932f4e570c4566b90ec95c46d024022e1e12e7a056'},
 }
 
 
@@ -68,7 +77,9 @@ def verify(inventory, image_id, architecture, runtime_directory, publisher, now=
             raise ValueError('Missing original publisher record for backport')
         record = publisher[advisory_id]
         actual_sha256 = advisory_fingerprint(record)
-        if actual_sha256 != PATCHED_PUBLISHER_SHA256[architecture][advisory_id]:
+        reviewed = {PATCHED_PUBLISHER_SHA256[architecture][advisory_id],
+                    PATCHED_PUBLISHER_PRE_CLOSURE_SHA256[architecture].get(advisory_id)}
+        if actual_sha256 not in reviewed:
             raise ValueError('Backported publisher advisory changed; reassessment required')
         cves = {value for value in record.get('upstream', []) if value.startswith('CVE-')}
         if record['id'] != advisory_id or cves != {cve}:

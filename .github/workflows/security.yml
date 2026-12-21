@@ -73,6 +73,7 @@ jobs:
           node --check static/admin-api.js
           node --check static/access.js
           node --check static/access-api.js
+          node --check static/preview-layout.js
 
       - name: Run Python tests including simulated frontend regressions
         run: |

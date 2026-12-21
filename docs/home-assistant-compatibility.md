@@ -162,3 +162,28 @@ exit and do not mount any existing HA configuration.
   [media players](https://github.com/home-assistant/core/blob/2026.11.0/homeassistant/components/media_player/const.py),
   [vacuums](https://github.com/home-assistant/core/blob/2026.11.0/homeassistant/components/vacuum/const.py),
   and [climate entities](https://github.com/home-assistant/core/blob/2026.11.0/homeassistant/components/climate/const.py)
+
+### Additional climate and light controls
+
+Climate preset, fan and swing choices come from the entity's reported option
+lists and feature flags (16, 8 and 32). Each is a separately saved action grant.
+Display labels are formatted independently; commands use the exact reported
+value. No vendor integration or guessed service-value translation is installed.
+The supplied LocalThings/WindFree attribute snapshot is a regression fixture,
+including `nano`, `nanosleep` and `drycomfort`; it is not a physical-device test.
+
+Light dimming capability uses `supported_color_modes`, including when off or
+when brightness is absent. Legacy integrations without that attribute retain
+the existing valid-brightness fallback. Unknown brightness remains null. A
+plain on/off light does not acquire a dimmer.
+
+Colour and colour-temperature grants are separate from on/off. Their Access
+Pages action identifiers, `set_color` and `set_color_temperature`, map to HA
+`light.turn_on` only after saved-grant and live-capability validation. The guest
+cannot add a colour parameter to an existing on/off command. RGB is sent through
+HA's standard conversion to supported HS/XY/RGB/RGBW/RGBWW modes; white colour
+temperature uses reported kelvin bounds. Missing current colour is not invented.
+Additional settings open on demand; existing everyday controls stay visible.
+
+References: [HA light entity contract](https://contributors.home-assistant.io/core/entities/light/)
+and [HA climate entity contract](https://contributors.home-assistant.io/core/entities/climate/).

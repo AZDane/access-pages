@@ -155,6 +155,29 @@
                     placeholder="Front-door and cat-feeding access while we are away."></textarea>
         </label>
 
+        <label>
+          <span>Default guest language</span>
+          <select id="default-guest-language" aria-label="Default guest language">
+            <option value="auto">Automatic (guest's browser)</option>
+            <option value="en">English</option><option value="th">Thai — ไทย</option>
+            <option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option>
+            <option value="fr">French — Français</option><option value="de">German — Deutsch</option>
+            <option value="da">Danish — Dansk</option>
+          </select>
+          <small>Used unless the guest chooses another language. When the selector is hidden, this setting always applies.</small>
+        </label>
+        <label class="proximity-toggle">
+          <input id="show-language-selector" type="checkbox">
+          <span>Show language selector on guest page<small>Let guests choose their language.</small></span>
+        </label>
+
+        <details id="guest-translations-editor" class="wide">
+          <summary>Optional guest translations</summary>
+          <p>The guest interface supports English, Thai, Dutch, Spanish, French, German and Danish. Add your own translated names and welcome text here. Empty fields use the original wording above.</p>
+          <label>Translation language<select id="translation-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
+          <div id="translation-fields" class="form-grid"></div>
+        </details>
+
         <label class="wide proximity-toggle">
           <input id="group-by-area" type="checkbox">
           <span>Group guest cards by Area<small>Use Home Assistant Area assignments. Entities without an Area appear under Unassigned.</small></span>
@@ -165,6 +188,26 @@
         <label class="wide proximity-toggle">
           <input id="compact-cards" type="checkbox">
           <span>Use compact guest cards<small>Fit more cards on wide screens and reduce scrolling on phones.</small></span>
+        </label>
+
+        <label>
+          <span>Maximum guest columns</span>
+          <select id="guest-columns">
+            <option value="auto">Auto (existing layout)</option>
+            <option value="1">1 column</option>
+            <option value="2">2 columns</option>
+            <option value="3">3 columns</option>
+            <option value="4">4 columns</option>
+          </select>
+          <small>Fewer columns are used when space is limited. Card order stays the same.</small>
+        </label>
+        <label class="proximity-toggle">
+          <input id="show-branding" type="checkbox" checked>
+          <span>Show Access Pages branding<small>Show the logo at the top of the guest page. The small footer logo is always shown.</small></span>
+        </label>
+        <label class="wide proximity-toggle">
+          <input id="expandable-details" type="checkbox">
+          <span>Open additional settings on demand<small>Move media input/source into a More settings dialog. Everyday controls stay visible.</small></span>
         </label>
 
         <div class="wide proximity-settings">
@@ -427,7 +470,8 @@
             <span><strong>Email guest invitation</strong><small id="invitation-email-help">Send the link without requiring email verification.</small></span>
             <input id="send-invitation" type="checkbox">
           </label>
-          <label id="verification-email-field" class="wide hidden">
+  <label>Invitation language<select id="invitation-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select><small>Used for invitation and verification emails. Guests can change the page language on their device.</small></label>
+        <label id="verification-email-field" class="wide hidden">
             <span>Guest email</span>
             <input id="verification-email" type="email" maxlength="254"
                    autocomplete="email" placeholder="guest@example.com">
@@ -612,7 +656,8 @@
       <div class="schedule-fields">
         <label class="wide">Guest<select id="schedule-guest"><option value="">New guest</option></select><small id="schedule-guest-help">Choose an existing guest to add another schedule to their timeline.</small></label>
         <label>Guest name<input id="schedule-name" required maxlength="120" autocomplete="name"></label>
-        <label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>
+        <label>Email language<select id="schedule-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
+<label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>
         <label>Schedule<select id="schedule-kind"><option value="once">One-time date</option><option value="weekly">Repeat weekly</option></select></label>
         <label>Send invitation<select id="schedule-delivery"><option value="day_before">24 hours before</option><option value="hour_before">1 hour before</option><option value="at_start">When access starts</option><option id="schedule-immediate" value="immediate">Immediately after saving</option></select><small>Email timing does not change the access window. If the chosen email time has already passed, the invitation is queued after saving. The configured invitation lifetime horizon applies; LayerV account limits apply in LayerV mode.</small></label>
         <label>Timezone<select id="schedule-timezone" required aria-describedby="schedule-timezone-help"></select><small id="schedule-timezone-help"></small></label>

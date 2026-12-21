@@ -28,7 +28,7 @@ class GuestVerificationEmailTests(unittest.TestCase):
             hmac=hmac, re=re, EmailConfigError=EmailConfigError,
             parse_time=datetime.fromisoformat,
             utc_now=lambda: datetime.now(timezone.utc),
-            verification_email_content=lambda code: (f"Code {code}", "html"),
+            verification_email_content=lambda code, **kwargs: (f"Code {code}", "html"),
             SMTP_CONFIG_STORE=Mock(), VERIFICATION_RECIPIENTS=Mock(),
             send_email=Mock(),
         )
@@ -61,6 +61,17 @@ class GuestVerificationEmailTests(unittest.TestCase):
         self.handler._send_json.assert_called_with(
             HTTPStatus.BAD_REQUEST, {"error": "Invalid delivery request"},
         )
+        self.runtime.send_email.assert_not_called()
+
+    def test_verification_language_comes_from_owner_grant(self):
+        from localization import translate
+        self.page["access_grants"][0]["language"] = "th"
+        self.runtime.verification_email_content = Mock(return_value=("text", "html"))
+        self.send()
+        self.runtime.verification_email_content.assert_called_once_with("123456", language="th")
+        self.assertEqual(self.runtime.send_email.call_args.args[2], translate("Your Access Pages verification code", "th"))
+        self.runtime.send_email.reset_mock()
+        self.send(language="de")
         self.runtime.send_email.assert_not_called()
 
     def test_token_and_current_grant_are_required(self):

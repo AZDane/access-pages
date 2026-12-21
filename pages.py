@@ -327,6 +327,7 @@ def validate_access_grants(raw_grants: object) -> list[dict]:
             raise PageConfigError("Each access grant must be an object")
 
         allowed_fields = {
+            "language",
             "id",
             "token_hash",
             "created_at",
@@ -374,6 +375,10 @@ def validate_access_grants(raw_grants: object) -> list[dict]:
         if flow != "bootstrap-v1":
             raise PageConfigError("Invalid guest credential flow")
         transport = raw.get("transport", "layerv")
+        from localization import LANGUAGES
+        language = raw.get("language", "en")
+        if language not in LANGUAGES:
+            raise PageConfigError("Unsupported guest language")
         if transport not in {"layerv", "local"}:
             raise PageConfigError("Invalid guest transport")
         if not re.fullmatch(r"grant_[A-Za-z0-9_-]{16}", grant_id):
@@ -423,6 +428,7 @@ def validate_access_grants(raw_grants: object) -> list[dict]:
                 "target_path_applied": bool(raw.get("target_path_applied", False)),
                 "credential_flow": flow,
                 "transport": transport,
+                "language": language,
                 "resource_crid": str(raw.get("resource_crid", "")).strip(),
                 "upstream_scope": upstream_scope,
             }
@@ -482,6 +488,16 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
     compact_cards = payload.get("compact_cards", False)
     if not isinstance(compact_cards, bool):
         raise PageConfigError("compact_cards must be true or false")
+
+    columns = payload.get("columns", "auto")
+    if columns not in ("auto", "1", "2", "3", "4"):
+        raise PageConfigError("columns must be auto, 1, 2, 3, or 4")
+    show_branding = payload.get("show_branding", True)
+    if not isinstance(show_branding, bool):
+        raise PageConfigError("show_branding must be true or false")
+    expandable_details = payload.get("expandable_details", False)
+    if not isinstance(expandable_details, bool):
+        raise PageConfigError("expandable_details must be true or false")
 
     raw_proximity = payload.get("proximity", {})
     if raw_proximity is None:
@@ -643,12 +659,30 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
             resource["remote_profile"] = remote_profile
         resources.append(resource)
 
+    from localization import LANGUAGES, validate_translations
+    guest_language = payload.get("guest_language", "auto")
+    if guest_language not in ("auto", *LANGUAGES):
+        raise PageConfigError("Choose a supported guest language or auto")
+    show_language_selector = payload.get("show_language_selector", False)
+    if not isinstance(show_language_selector, bool):
+        raise PageConfigError("show_language_selector must be true or false")
+    try:
+        translations = validate_translations(payload.get("translations", {}), {r["id"] for r in resources})
+    except ValueError as error:
+        raise PageConfigError(str(error)) from error
+
     return {
         "id": page_id,
         "title": title,
         "description": description,
         "group_by_area": group_by_area,
         "compact_cards": compact_cards,
+        "columns": columns,
+        "show_branding": show_branding,
+        "guest_language": guest_language,
+        "show_language_selector": show_language_selector,
+        "expandable_details": expandable_details,
+        "translations": translations,
         "proximity": {
             "enabled": proximity_enabled,
             "radius_meters": proximity_radius,
@@ -675,6 +709,12 @@ def page_admin_view(page: dict) -> dict:
         "description": page["description"],
         "group_by_area": page.get("group_by_area", False),
         "compact_cards": page.get("compact_cards", False),
+        "columns": page.get("columns", "auto"),
+        "show_branding": page.get("show_branding", True),
+        "guest_language": page.get("guest_language", "auto"),
+        "show_language_selector": page.get("show_language_selector", False),
+        "expandable_details": page.get("expandable_details", False),
+        "translations": page.get("translations", {}),
         "proximity": page.get("proximity", {
             "enabled": False,
             "radius_meters": 500,

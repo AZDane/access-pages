@@ -41,13 +41,14 @@ def grant_window_open(grant, now):
 
 def invitation_grant(qurl, *, grant_id, secret, created_at, expires_at,
                      label, lifetime, one_time_use, verification_required,
-                     notifications, resource_id="", not_before=None):
+                     notifications, resource_id="", not_before=None, language="en"):
     upstream = qurl.get("expires_at")
     if upstream:
         expires_at = min(expires_at, datetime.fromisoformat(upstream.replace("Z", "+00:00")))
     return {
         **({"not_before": scheduled_timestamp(not_before).isoformat(timespec="seconds")} if not_before is not None else {}),
         "id": grant_id, "token_hash": sha256(secret.encode()).hexdigest(),
+        "language": language,
         "created_at": created_at.astimezone(timezone.utc).isoformat(),
         "expires_at": expires_at.astimezone(timezone.utc).isoformat(),
         "label": label, "lifetime": lifetime, "one_time_use": one_time_use,

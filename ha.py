@@ -46,10 +46,15 @@ CURATED_ACTIONS = {
     "light": {
         "turn_on": "Turn on",
         "turn_off": "Turn off",
+        "set_color": "Set colour",
+        "set_color_temperature": "Set colour temperature",
     },
     "climate": {
         "set_temperature": "Set temperature",
         "set_hvac_mode": "Set mode",
+        "set_preset_mode": "Set preset",
+        "set_fan_mode": "Set fan mode",
+        "set_swing_mode": "Set swing mode",
     },
     "fan": {
         "turn_on": "Turn on",
@@ -133,7 +138,28 @@ REMOTE_COMMANDS = REMOTE_COMMAND_PROFILES["android_tv"]
 
 
 def home_assistant_service(domain, service):
+    if domain == "light" and service in {"set_color", "set_color_temperature"}:
+        return "turn_on"
     return "send_command" if domain == "remote" and service in REMOTE_COMMANDS else service
+
+
+CLIMATE_MODE_ACTIONS = {
+    "set_preset_mode": "preset_mode",
+    "set_fan_mode": "fan_mode",
+    "set_swing_mode": "swing_mode",
+}
+LIGHT_COLOR_MODES = {"hs", "xy", "rgb", "rgbw", "rgbww"}
+LIGHT_DIMMABLE_MODES = LIGHT_COLOR_MODES | {"brightness", "color_temp", "white"}
+
+
+def _light_modes(attributes):
+    modes = attributes.get("supported_color_modes")
+    return {mode for mode in modes if isinstance(mode, str)} if isinstance(modes, list) else set()
+
+
+def _mode_options(attributes, key):
+    values = attributes.get(key)
+    return list(dict.fromkeys(value for value in values if isinstance(value, str) and value))[:100] if isinstance(values, list) else []
 
 HIDDEN_STATES = {"unavailable", "unknown"}
 # Public HA EntityFeature flags, stable across the supported HA versions.
@@ -148,7 +174,8 @@ ACTION_FEATURES = {
                      "turn_off": 256, "select_source": 2048,
                      "media_stop": 4096, "media_play": 16384},
     "vacuum": {"pause": 4, "stop": 8, "return_to_base": 16, "start": 8192},
-    "climate": {"set_temperature": 1},
+    "climate": {"set_temperature": 1, "set_fan_mode": 8,
+                "set_preset_mode": 16, "set_swing_mode": 32},
 }
 
 
@@ -176,6 +203,12 @@ def action_supported(domain, service, state):
         return isinstance(modes, list) and bool(modes) and all(
             isinstance(mode, str) for mode in modes
         )
+    if domain == "climate" and service in CLIMATE_MODE_ACTIONS:
+        return bool(_mode_options(attributes, CLIMATE_MODE_ACTIONS[service] + "s"))
+    if domain == "light" and service == "set_color":
+        return bool(_light_modes(attributes) & LIGHT_COLOR_MODES)
+    if domain == "light" and service == "set_color_temperature":
+        return "color_temperature" in normalize_capabilities(domain, state.get("state"), attributes, {service})
     if domain == "media_player" and service == "select_source":
         sources = attributes.get("source_list")
         return isinstance(sources, list) and any(
@@ -333,6 +366,11 @@ def normalize_capabilities(domain, state, attributes, action_services=()):
             and modes
         ):
             climate["hvac_modes"] = modes
+        for service, key in CLIMATE_MODE_ACTIONS.items():
+            options = _mode_options(attributes, key + "s")
+            if service in action_services and options:
+                climate[key] = {"options": options,
+                                "value": attributes.get(key) if attributes.get(key) in options else None}
         if climate:
             capabilities["climate"] = climate
 
@@ -350,12 +388,35 @@ def normalize_capabilities(domain, state, attributes, action_services=()):
 
     if domain == "light" and "turn_on" in action_services:
         brightness = _finite_number(attributes.get("brightness"))
-        if brightness is not None and 0 <= brightness <= 255:
+        known_brightness = brightness is not None and 0 < brightness <= 255
+        # Older integrations may omit color modes. Never override an explicit
+        # on/off-only capability with a stray brightness attribute.
+        dimmable = bool(_light_modes(attributes) & LIGHT_DIMMABLE_MODES)
+        if dimmable or ("supported_color_modes" not in attributes and known_brightness):
             capabilities["brightness"] = {
                 "min": 1,
                 "max": 100,
                 "step": 1,
-                "value": max(1, round((brightness / 255) * 100)),
+                "value": max(1, round((brightness / 255) * 100)) if known_brightness else None,
+            }
+
+    if domain == "light" and "set_color" in action_services and _light_modes(attributes) & LIGHT_COLOR_MODES:
+        rgb = attributes.get("rgb_color")
+        known = (isinstance(rgb, (list, tuple)) and len(rgb) == 3
+                 and all(type(value) is int and 0 <= value <= 255 for value in rgb)
+                 and attributes.get("color_mode") in LIGHT_COLOR_MODES)
+        capabilities["color"] = {"value": list(rgb) if known else None}
+
+    if domain == "light" and "set_color_temperature" in action_services and "color_temp" in _light_modes(attributes):
+        minimum = _finite_number(attributes.get("min_color_temp_kelvin"))
+        maximum = _finite_number(attributes.get("max_color_temp_kelvin"))
+        value = _finite_number(attributes.get("color_temp_kelvin"))
+        if minimum is not None and maximum is not None and 0 < minimum < maximum:
+            known = (value is not None and minimum <= value <= maximum
+                     and attributes.get("color_mode") == "color_temp")
+            capabilities["color_temperature"] = {
+                "min": math.ceil(minimum), "max": math.floor(maximum), "step": 1,
+                "value": round(value) if known else None,
             }
 
     if domain == "media_player" and "volume_set" in action_services:
@@ -414,6 +475,43 @@ PUBLIC_STATE_ATTRIBUTES = (
     "media_artist", "source", "latitude", "longitude", "location_name",
     "message", "start_time", "end_time", "forecast",
 )
+
+
+def device_control_data(domain, service, supplied, capabilities):
+    """Validate additional device controls identically in preview and broker.
+
+    Return None for controls handled by the existing validators. Light colour
+    grants are deliberately separate from turn_on even though HA uses turn_on
+    for all three: an existing on/off grant cannot acquire colour authority.
+    """
+    if domain == "climate" and service in CLIMATE_MODE_ACTIONS:
+        key = CLIMATE_MODE_ACTIONS[service]
+        value = supplied.get(key)
+        options = capabilities.get("climate", {}).get(key, {}).get("options", [])
+        if set(supplied) != {key} or type(value) is not str or value not in options:
+            raise HomeAssistantError("Unsupported climate option", status=400)
+        return {key: value}
+    if domain == "light" and service == "set_color":
+        value = supplied.get("rgb_color")
+        if (set(supplied) != {"rgb_color"} or "color" not in capabilities
+                or not isinstance(value, list) or len(value) != 3
+                or any(type(channel) is not int or not 0 <= channel <= 255 for channel in value)):
+            raise HomeAssistantError("Unsupported light colour", status=400)
+        return {"rgb_color": value}
+    if domain == "light" and service == "set_color_temperature":
+        value = supplied.get("color_temp_kelvin")
+        cap = capabilities.get("color_temperature", {})
+        if (set(supplied) != {"color_temp_kelvin"} or type(value) is not int
+                or not cap or not cap["min"] <= value <= cap["max"]):
+            raise HomeAssistantError("Colour temperature is outside live capability", status=400)
+        return {"color_temp_kelvin": value}
+    if domain == "light" and service == "turn_on" and "brightness_pct" in supplied:
+        value = supplied.get("brightness_pct")
+        if (set(supplied) != {"brightness_pct"} or "brightness" not in capabilities
+                or type(value) is not int or not 1 <= value <= 100):
+            raise HomeAssistantError("Brightness is outside live capability", status=400)
+        return {"brightness_pct": value}
+    return None
 
 
 def public_state_fields(state_record):

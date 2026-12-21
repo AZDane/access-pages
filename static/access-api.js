@@ -43,7 +43,10 @@ function authorizationQuery(location) {
   return encoded ? `?${encoded}` : "";
 }
 
-export function createAccessApi(location = window.location) {
+export function createAccessApi(location = window.location, getLanguage = () => "en") {
+  const request = (url, options = {}) => boundedRequest(url, {
+    ...options, headers: {...options.headers, "Accept-Language": getLanguage()},
+  });
   const preview = new URLSearchParams(location.search).has("preview_token");
   const prefix = preview
     ? (document.querySelector("base") ? "api/admin/preview" : "/api/admin/preview")
@@ -59,7 +62,7 @@ export function createAccessApi(location = window.location) {
 
   return Object.freeze({
     cameraFrame(pageId, resourceId, frame) {
-      return boundedRequest(this.cameraUrl(pageId, resourceId, frame), {cache: "no-store"});
+      return request(this.cameraUrl(pageId, resourceId, frame), {cache: "no-store"});
     },
     cameraUrl(pageId, resourceId, frame) {
       const target = authorizedPath(
@@ -70,10 +73,10 @@ export function createAccessApi(location = window.location) {
       return `${target}${separator}frame=${frame}`;
     },
     fetchPage(pageId) {
-      return boundedRequest(authorizedPath(pageId), {cache: "no-store"});
+      return request(authorizedPath(pageId), {cache: "no-store"});
     },
     runAction(pageId, resourceId, actionId, payload) {
-      return boundedRequest(
+      return request(
         authorizedPath(
           pageId,
           `/${encodeURIComponent(resourceId)}/${encodeURIComponent(actionId)}`,
@@ -86,7 +89,7 @@ export function createAccessApi(location = window.location) {
       );
     },
     verification(pageId, action, payload) {
-      return boundedRequest(
+      return request(
         authorizedPath(pageId, `/verification/${action}`),
         {
           method: "POST",

@@ -148,6 +148,11 @@ def main():
         guest = test_guest_cutover.GuestCutoverTests()
         guest.setUp()
         stack.callback(guest.tearDown)
+        # UI cases deliberately bootstrap many isolated browsers in one minute.
+        # Production rate limits are covered by broker tests, not this fixture.
+        from rate_limit import SlidingWindowRateLimiter
+        stack.enter_context(patch.object(ha_broker, "GUEST_SESSION_RATE_LIMITER",
+                                         SlidingWindowRateLimiter(1000, 60)))
         page = broker.pages.load("page-a")
         page["description"] = "Welcome! Use the approved guest controls below."
         page["resources"] = [item for item in page["resources"] if item["id"] == "garden"]
@@ -197,9 +202,17 @@ def main():
                 if self.command == "GET" and path == "/__calls":
                     self.respond(calls)
                     return
+                if self.command == "POST" and path == "/__reset-session-budget":
+                    # Test isolation only: keep the real rate limiter and its
+                    # limits, but don't share previous tests' attempt counters.
+                    limiter = ha_broker.GUEST_SESSION_RATE_LIMITER
+                    with limiter._lock:
+                        limiter._events.clear()
+                    self.respond({"reset": True})
+                    return
                 if self.command == "GET" and path == "/ha":
                     self.respond(f'<html><body><iframe title="Access Pages" src="{PREFIX}/" '
-                                 'style="width:100%;height:900px;border:0"></iframe></body></html>'.encode(),
+                                 'style="width:100%;height:calc(100dvh - 16px);border:0"></iframe></body></html>'.encode(),
                                  "text/html")
                     return
                 headers = {key: value for key, value in self.headers.items()

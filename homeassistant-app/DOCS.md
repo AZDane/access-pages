@@ -385,6 +385,31 @@ An action already dispatched to Home Assistant cannot be undone.
 Revoked and expired guest records move to **Recently ended guests** and
 are retained for 30 days unless deleted earlier.
 
+## Guest-page presentation
+
+Edit a page to change its presentation, then save and use **Preview**.
+An empty description adds no guest-facing message. Existing descriptions and
+custom device names are preserved. The page title is compact; Access Pages
+branding appears in a small footer and can be hidden with **Show Access Pages
+branding**. The connection-provider attribution is separate.
+
+**Maximum guest columns** offers Auto, 1, 2, 3, or 4. Auto retains the existing
+layout, including the existing **Use compact guest cards** option. Choosing a
+number enables a wider responsive grid. It is a maximum: narrower screens and
+larger text reduce the number of columns. Cards remain in the saved order,
+from left to right across the first row, then flowing into the next available
+space beneath shorter cards within the same Area. Cards keep their natural
+height. Document and keyboard order remain unchanged, and later cards are
+never placed above earlier cards.
+Long pages can still require scrolling.
+
+**Open additional settings on demand** is off by default. When enabled, the
+media input/source selector moves into **More settings**. Temperature, HVAC
+mode, brightness, volume, playback, and other everyday controls stay visible.
+The dialog supports keyboard navigation and Escape to close, and appears as a
+bottom sheet on phones. This setting changes presentation only; it does not
+add devices, capabilities, or guest permissions.
+
 ## Configuration reference
 
 ### `theme`
@@ -925,3 +950,68 @@ before starting the restored App. Copying the database together with a matching
 permit outside Home Assistant bypasses automatic restore detection. A significant
 backward clock jump also blocks schedules and cancels their outstanding access;
 correct system time before resuming.
+
+#### Additional device settings
+
+When Home Assistant reports support, the page editor offers separate controls
+for climate presets, fan modes and swing modes, and light colour and colour
+temperature. Select and save each additional control deliberately. Existing
+pages do not gain these permissions automatically. Guests open **More settings**
+to use them; temperature, HVAC mode and brightness stay on the main card.
+Mode names follow the integration's reported options.
+
+Dimmable lights keep their brightness control while off. If Home Assistant does
+not report the current value, the page says **Current value unavailable** and
+lets the guest choose a value explicitly. Colour and colour-temperature changes
+can turn a light on, as Home Assistant's light service does.
+
+#### Guest languages
+
+Guest pages support English, Thai, Dutch, Spanish, French, German and Danish.
+The initial choice follows the browser's supported language preferences; the
+owner can choose a default language and optionally enable a guest language
+selector. Administration stays in English.
+
+In the page editor, **Optional guest translations** lets owners provide page
+titles, welcome messages and selected device names in each language. Empty
+translations preserve the original wording; Home Assistant entity names do not
+change. Integration-provided content such as radio station names remains as
+configured in Home Assistant.
+
+Choose **Invitation language** for a manual invitation or **Email language** for
+a schedule. Existing invitations default to English. Translations in Preview
+still need fluent-speaker review, particularly device terminology and Thai tone.
+
+
+## Arrange layout in Preview
+
+Open a saved page's Preview and select **Arrange layout**. Drag cards within
+an area, move whole area sections, or use the Earlier / Later buttons. Adjust Columns
+and Compact cards, and check Phone, Tablet portrait, or Tablet landscape.
+These sizes preview the same responsive layout; they do not create separate
+layouts per device. Device controls pause while arranging. **Save layout**
+applies your changes; **Cancel** discards them. Other page settings and guest
+access stay intact. If another editor changes the layout or controls, cancel
+and reopen before saving. Device selection and permissions stay in the main
+editor. The owner session is required; a preview link alone cannot save.
+
+Turn off **Show arrange handles** to check the final guest spacing before saving.
+
+
+### Guest logo and language
+
+In **Edit**, **Show Access Pages branding** controls the logo at the top of
+the guest page. The small Access Pages logo in the footer is always visible.
+
+**Default guest language** offers Automatic (the guest's browser), English,
+Thai, Dutch, Spanish, French, German and Danish. **Show language selector on
+guest page** lets guests change the language and remember their choice in
+that browser. When hidden, the owner-selected language always applies,
+including when the browser has a previously saved choice. Automatic still
+uses the browser's language when the selector is hidden. The selector is off
+by default for new pages and pages without this setting. An explicitly saved
+choice to show the selector is preserved.
+
+These settings change the interface language. Add translated titles, welcome
+messages and device names under **Optional guest translations** when needed;
+otherwise the original owner wording is used.

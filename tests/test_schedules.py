@@ -112,6 +112,15 @@ class SchedulerFixture:
 
 
 class SchedulerTests(SchedulerFixture, unittest.TestCase):
+    def test_invitation_language_persists_and_formats_email(self):
+        from localization import translate
+        self.store.save("cat-sitter", definition(language="th"), self.now, schedule_id=self.schedule_id)
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        self.assertEqual(self.grants()[0]["language"], "th")
+        self.assertEqual(self.sender.call_args.args[2], translate("Your scheduled Access Pages invitation", "th"))
+        self.assertIn("2026-11-14 09:00", self.sender.call_args.args[3])
+
     def test_fresh_grant_at_start_exact_end_and_new_grant_next_day(self):
         self.scheduler.tick()
         self.client.create_qurl.assert_not_called()

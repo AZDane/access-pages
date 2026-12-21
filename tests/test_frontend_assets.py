@@ -107,7 +107,7 @@ class FrontendAssetTests(unittest.TestCase):
         )
         self.assertIsNotNone(run_action)
         self.assertIn(
-            'responseError(response, data, "Command failed")',
+            'responseError(response, data, t("Command failed"))',
             run_action.group("body"),
         )
         self.assertNotIn(
@@ -147,7 +147,7 @@ class FrontendAssetTests(unittest.TestCase):
         self.assertIn('refreshLabel.textContent = "Still-image refresh"', admin)
         self.assertIn("resource.camera_refresh_interval", admin)
         self.assertIn("resource.camera_refresh_interval ?? 30", access)
-        self.assertIn('refreshButton.textContent = "Refresh image"', access)
+        self.assertIn('refreshButton.textContent = t("Refresh image")', access)
         self.assertIn("frame.interval <= 0 || document.hidden", access)
         self.assertIn("    schedule();\n  }\n\n  const figure", access)
         self.assertIn("clearTimeout(frame.timer)", access)
@@ -266,6 +266,8 @@ class FrontendAssetTests(unittest.TestCase):
                 (STATIC / f"{stem}.{suffix}").read_text(encoding="utf-8")
                 for suffix in ("html", "js")
             )
+            if stem == "access":
+                markup_and_javascript += (STATIC / "preview-layout.js").read_text(encoding="utf-8")
             css = (STATIC / f"{stem}.css").read_text(encoding="utf-8")
             classes = set(
                 re.findall(r"(?<![\w-])\.([A-Za-z_][\w-]*)", css)

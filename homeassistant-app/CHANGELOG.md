@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.1.189
+
+- Restore the top guest-page logo under Show Access Pages branding; always keep the small footer logo visible.
+- Choose the default guest language in Edit and optionally show the guest language selector (off by default). A hidden selector always uses the owner's selected language; explicitly enabled selectors stay enabled.
+
+- Keep the Preview toolbar and Arrange layout buttons compact and within the screen on phones and tablets.
+- Dropping on any part of a card now moves the dragged card into that position, including across rows.
+- Replace ambiguous up/down arrows with Earlier/Later ordering controls.
+
+## 0.1.188
+
+- Add owner preview layout arrangement: drag cards within areas, reorder whole areas, and adjust columns and compact cards with Save/Cancel.
+- Preview phone and tablet orientations at their actual viewport sizes; pause device commands while arranging.
+- Enclose grouped areas in subtle boxes and preserve current permissions and guest access when saving layouts.
+- Detect conflicting layout/resource edits before saving.
+
+
+## 0.1.187
+
+**Preview Items 1–3: layout, device controls and guest languages**
+
+- Include the Item 1 responsive layout, source-selector refresh fix and automatic LayerV API-key setup after switching from local-only mode.
+- Offer separately approved climate presets, fan modes and swing modes, plus supported light colour and colour-temperature controls in More settings. Existing pages gain no additional permissions automatically.
+- Keep supported brightness controls available while a light is off, and indicate when its current value is unavailable.
+- Add English, Thai, Dutch, Spanish, French, German and Danish guest interfaces, with automatic browser-language selection and a guest language selector.
+- Offer optional translated page titles, welcome messages and device names, plus selectable invitation and scheduled-email languages. Administration remains in English.
+- These translations are available for testing and still need fluent-speaker review. Wall Tablet and Wi-Fi/guest QR features are not included.
+
+## 0.1.186
+
+**Keep source selection steady during live updates**
+
+- Keep the media source dropdown open while live playback, volume and other device status updates arrive, both inline and inside More settings.
+- Show the latest device source after the guest finishes interacting. Permission changes, changed source options, connection loss and access expiry continue to take effect.
+- Retain the Item 1 layout improvements and Local-to-LayerV setup fix.
+
+## 0.1.185
+
+**Open LayerV setup when switching from local-only mode**
+
+- When no LayerV API key has been configured, switching from local-only mode now opens the API-key setup form directly inside the current Home Assistant view.
+- Handle brief interruptions while the App changes modes without requiring the owner to reopen Open Web UI. Existing guest revocation and schedule pausing are unchanged.
+- Retain the Item 1 guest layout improvements from Preview 0.1.184.
+
+## 0.1.184
+
+**Guest layout preview — Item 1**
+
+- Pack cards into responsive columns without leaving large gaps below shorter cards. Choose automatic layout or up to four columns, with fewer columns on narrow screens.
+- Use a smaller header, hide empty descriptions, and let owners choose whether to show Access Pages branding.
+- Keep supplementary controls in an optional settings dialog that works on phones and tablets.
+- This preview contains Item 1 only; additional device controls, guest languages, and Wall Tablet features are not included.
+
 ## 0.1.183
 
 **Security updates and LayerV connection recovery**
