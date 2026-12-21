@@ -285,7 +285,10 @@ export function createPreviewLayout({rootUrl, pageId, redraw, refresh}) {
         }
       });
       const cancel = button("Cancel", null, close);
-      toolbar.append(save, cancel);
+      const saveActions = document.createElement("div");
+      saveActions.className = "layout-save-actions";
+      saveActions.append(save, cancel);
+      toolbar.append(saveActions);
       columns.addEventListener("change", () => { edited.columns = columns.value; changed(); });
       compact.addEventListener("change", () => { edited.compact_cards = compact.checked; changed(); });
       viewport.addEventListener("change", resize);

@@ -1301,3 +1301,5 @@ body.layout-frame-mode #preview-toolbar { display: none !important; }
   border-radius: 8px; background: var(--control, #102340); color: var(--text); }
 .layout-move-controls button { background: var(--surface-panel, #132742);
   border: 1px solid var(--line); color: var(--text); }
+
+.layout-save-actions { display: flex; gap: 10px; margin-left: auto; }
