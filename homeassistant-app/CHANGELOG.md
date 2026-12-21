@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.185
+
+**Open LayerV setup when switching from local-only mode**
+
+- When no LayerV API key has been configured, switching from local-only mode now opens the API-key setup form directly inside the current Home Assistant view.
+- Handle brief interruptions while the App changes modes without requiring the owner to reopen Open Web UI. Existing guest revocation and schedule pausing are unchanged.
+- Retain the Item 1 guest layout improvements from Preview 0.1.184.
+
 ## 0.1.184
 
 **Guest layout preview — Item 1**

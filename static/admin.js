@@ -342,8 +342,9 @@ async function waitForGuestMode(expectedMode, timeoutMs = 60000) {
       const result = await response.json();
       if (
         response.ok &&
-        result.status === "ok" &&
-        result.guest_mode === expectedMode
+        // With no saved LayerV key, onboarding is the ready destination.
+        ((result.status === "ok" && result.guest_mode === expectedMode) ||
+          (expectedMode === "layerv" && result.status === "setup_required"))
       ) {
         return true;
       }
