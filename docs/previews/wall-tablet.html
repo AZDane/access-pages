@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Access Pages — Wall Tablet design preview</title>
+  <link rel="stylesheet" href="wall-tablet.css">
+  <script src="../../static/vendor/qrcodegen.js" defer></script>
+  <script src="wall-tablet.js" defer></script>
+</head>
+<body>
+  <aside class="review" aria-label="Design preview controls">
+    <div><strong>Wall Tablet · design preview</strong><p>Sample data only. No real access or network connection.</p></div>
+    <label>Visit<select id="visit"><option value="a">Visit A · active</option><option value="gap">Between visits</option><option value="b">Visit B · active</option></select></label>
+    <label>Display<select id="connection"><option value="online">Connected</option><option value="offline">Connection lost</option><option value="revoked">Enrollment revoked</option></select></label>
+    <button id="owner-toggle" type="button" aria-expanded="false" aria-controls="owner">Owner settings</button>
+  </aside>
+  <section id="owner" class="owner" hidden>
+    <h2>Page features</h2>
+    <label class="check"><input id="wifi-enabled" type="checkbox" checked> Wi-Fi access <span class="tag">Wall Tablet only</span></label>
+    <div class="owner-fields">
+      <label>Network name<input id="ssid" value="Access Pages demo" maxlength="32"></label>
+      <label>Security<select id="security"><option value="WPA">WPA/WPA2 Personal</option><option value="nopass">Open network</option></select></label>
+      <label>Password<input id="wifi-password" type="password" value="DEMO-NOT-A-NETWORK" autocomplete="off"></label>
+    </div>
+    <p>The Wi-Fi QR contains the network credentials. Anyone who can view or photograph it can copy them.</p>
+    <p class="muted">This preview uses a fictitious network. Do not enter a real password.</p>
+  </section>
+  <main class="shell">
+    <header><div><p class="eyebrow">Welcome</p><h1>Guestroom Bom</h1><p>Make yourself at home.</p></div><span id="display-status" class="badge">Live status</span></header>
+    <section id="inactive" class="inactive" hidden aria-live="polite"><div class="inactive-mark">◷</div><h2 id="inactive-title">Room controls are resting</h2><p id="inactive-message"></p></section>
+    <section id="active" aria-label="Room controls">
+      <div class="controls">
+        <article class="card"><div class="card-heading"><h2>Air conditioner</h2><span class="state">Cool</span></div><p class="muted">Room temperature 27°C</p><div class="temperature"><button id="cooler" aria-label="Lower target temperature">−</button><output id="temperature">24°C</output><button id="warmer" aria-label="Raise target temperature">+</button></div></article>
+        <article class="card"><div class="card-heading"><h2>Bedside light</h2><span id="lamp-state" class="state">Off</span></div><button id="lamp" class="wide">Turn on</button></article>
+        <article class="card"><div class="card-heading"><h2>Room speaker</h2><span id="speaker-state" class="state">Playing</span></div><button id="speaker" class="wide">Pause</button></article>
+      </div>
+      <article class="onboarding card" aria-label="Use your phone">
+        <div class="card-heading"><div><h2>Use your phone</h2><p class="muted">Scan to get connected and open the room controls.</p></div></div>
+        <div class="qr-pair">
+          <section id="wifi-card"><h3>1. Connect to Wi-Fi</h3><canvas id="wifi-qr" role="img" aria-label="Sample Wi-Fi QR code"></canvas><strong id="network-name"></strong><button id="reveal" class="text-button" aria-expanded="false">Show password</button><output id="written-password" hidden></output></section>
+          <section><h3 id="room-qr-title">2. Open room controls</h3><canvas id="room-qr" role="img" aria-label="Sample current visit invitation QR code"></canvas><strong>Available during your visit</strong><p class="muted">Open your camera and scan.</p></section>
+        </div>
+      </article>
+    </section>
+    <footer><img src="../../static/access-pages-mark.png" alt=""> Access Pages</footer>
+  </main>
+  <aside class="phone-demo" aria-label="Phone transition simulation">
+    <div><h2>Check what happens to a phone</h2><p>Simulate a scan, then switch visits above. An earlier phone stays expired.</p></div>
+    <button id="scan">Simulate phone scan</button><button id="phone-clear" class="secondary">Clear phones</button>
+    <div id="phones" aria-live="polite"></div>
+  </aside>
+</body>
+</html>
