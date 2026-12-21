@@ -38,6 +38,9 @@ const areaOrderPanel = document.getElementById("area-order-panel");
 const areaOrderList = document.getElementById("area-order-list");
 const areaOrderUnavailable = document.getElementById("area-order-unavailable");
 const compactCardsInput = document.getElementById("compact-cards");
+const guestColumnsInput = document.getElementById("guest-columns");
+const showBrandingInput = document.getElementById("show-branding");
+const expandableDetailsInput = document.getElementById("expandable-details");
 const pageIdInput = document.getElementById("page-id");
 const descriptionInput = document.getElementById("description");
 const proximityEnabledInput = document.getElementById("proximity-enabled");
@@ -1581,7 +1584,8 @@ function resourceDraft() {
 function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
     proximityEnabledInput.checked, proximityRadiusInput.value,
-    groupByAreaInput.checked, compactCardsInput.checked, resourceDraft()]);
+    groupByAreaInput.checked, compactCardsInput.checked, guestColumnsInput.value,
+    showBrandingInput.checked, expandableDetailsInput.checked, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -1664,6 +1668,9 @@ function blankPage() {
     description: "",
     group_by_area: false,
     compact_cards: false,
+    columns: "auto",
+    show_branding: true,
+    expandable_details: false,
     proximity: {enabled: false, radius_meters: 500},
     resources: [],
     access_grants: [],
@@ -2752,6 +2759,9 @@ function prepareEditor(page, existing) {
   descriptionInput.value = page.description || "";
   groupByAreaInput.checked = Boolean(page.group_by_area);
   compactCardsInput.checked = Boolean(page.compact_cards);
+  guestColumnsInput.value = page.columns || "auto";
+  showBrandingInput.checked = page.show_branding !== false;
+  expandableDetailsInput.checked = page.expandable_details === true;
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
   proximityRadiusInput.value = page.proximity?.radius_meters || 500;
   proximityRadiusField.classList.toggle(
@@ -2916,6 +2926,9 @@ function buildPagePayload() {
     description: descriptionInput.value.trim(),
     group_by_area: groupByAreaInput.checked,
     compact_cards: compactCardsInput.checked,
+    columns: guestColumnsInput.value,
+    show_branding: showBrandingInput.checked,
+    expandable_details: expandableDetailsInput.checked,
     proximity: {
       enabled: proximityEnabledInput.checked,
       radius_meters: Number(proximityRadiusInput.value),

@@ -167,6 +167,26 @@
           <span>Use compact guest cards<small>Fit more cards on wide screens and reduce scrolling on phones.</small></span>
         </label>
 
+        <label>
+          <span>Maximum guest columns</span>
+          <select id="guest-columns">
+            <option value="auto">Auto (existing layout)</option>
+            <option value="1">1 column</option>
+            <option value="2">2 columns</option>
+            <option value="3">3 columns</option>
+            <option value="4">4 columns</option>
+          </select>
+          <small>Fewer columns are used when space is limited. Card order stays the same.</small>
+        </label>
+        <label class="proximity-toggle">
+          <input id="show-branding" type="checkbox" checked>
+          <span>Show Access Pages branding<small>Small branding in the guest-page footer.</small></span>
+        </label>
+        <label class="wide proximity-toggle">
+          <input id="expandable-details" type="checkbox">
+          <span>Open additional settings on demand<small>Move media input/source into a More settings dialog. Everyday controls stay visible.</small></span>
+        </label>
+
         <div class="wide proximity-settings">
           <label class="proximity-toggle">
             <input id="proximity-enabled" type="checkbox">

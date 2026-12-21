@@ -199,7 +199,7 @@ def main():
                     return
                 if self.command == "GET" and path == "/ha":
                     self.respond(f'<html><body><iframe title="Access Pages" src="{PREFIX}/" '
-                                 'style="width:100%;height:900px;border:0"></iframe></body></html>'.encode(),
+                                 'style="width:100%;height:calc(100dvh - 16px);border:0"></iframe></body></html>'.encode(),
                                  "text/html")
                     return
                 headers = {key: value for key, value in self.headers.items()

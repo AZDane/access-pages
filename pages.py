@@ -483,6 +483,16 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
     if not isinstance(compact_cards, bool):
         raise PageConfigError("compact_cards must be true or false")
 
+    columns = payload.get("columns", "auto")
+    if columns not in ("auto", "1", "2", "3", "4"):
+        raise PageConfigError("columns must be auto, 1, 2, 3, or 4")
+    show_branding = payload.get("show_branding", True)
+    if not isinstance(show_branding, bool):
+        raise PageConfigError("show_branding must be true or false")
+    expandable_details = payload.get("expandable_details", False)
+    if not isinstance(expandable_details, bool):
+        raise PageConfigError("expandable_details must be true or false")
+
     raw_proximity = payload.get("proximity", {})
     if raw_proximity is None:
         raw_proximity = {}
@@ -649,6 +659,9 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
         "description": description,
         "group_by_area": group_by_area,
         "compact_cards": compact_cards,
+        "columns": columns,
+        "show_branding": show_branding,
+        "expandable_details": expandable_details,
         "proximity": {
             "enabled": proximity_enabled,
             "radius_meters": proximity_radius,
@@ -675,6 +688,9 @@ def page_admin_view(page: dict) -> dict:
         "description": page["description"],
         "group_by_area": page.get("group_by_area", False),
         "compact_cards": page.get("compact_cards", False),
+        "columns": page.get("columns", "auto"),
+        "show_branding": page.get("show_branding", True),
+        "expandable_details": page.get("expandable_details", False),
         "proximity": page.get("proximity", {
             "enabled": False,
             "radius_meters": 500,

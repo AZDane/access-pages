@@ -45,7 +45,7 @@ class Element {
   constructor() {
     this.children = [];
     this.dataset = {};
-    this.style = {};
+    this.style = {setProperty(name, value) { this[name] = value; }};
     this.listeners = new Map();
     this.attributes = new Map();
     const classes = new Set();
@@ -70,6 +70,8 @@ class Element {
     this.children = children.flatMap(child => child.isFragment ? child.children : [child]);
   }
   setAttribute(name, value) { this.attributes.set(name, value); }
+  contains(element) { return this === element || this.children.some(child => child?.contains?.(element)); }
+  querySelectorAll() { return []; }
   getAttribute(name) { return name === "src" ? this.src || null : this.attributes.get(name) || null; }
   removeAttribute(name) { this.attributes.delete(name); if (name === "src") this.src = ""; }
   insertAdjacentElement(_position, element) { this.adjacent = element; }
@@ -83,6 +85,7 @@ class Element {
 function harness(name, api) {
   const clock = new Clock();
   const elements = new Map();
+  const shell = new Element();
   const documentEvents = new Map();
   const windowEvents = new Map();
   const navigations = [];
@@ -91,7 +94,12 @@ function harness(name, api) {
     baseURI: "https://ha.example/api/hassio_ingress/session/",
     documentElement: {dataset: {pageId: "fixture"}},
     getElementById(id) {
-      if (!elements.has(id)) { const element = new Element(); element.id = id; elements.set(id, element); }
+      if (!elements.has(id)) {
+        const element = new Element();
+        element.id = id;
+        if (id === "resources") element.closest = selector => selector === ".shell" ? shell : null;
+        elements.set(id, element);
+      }
       return elements.get(id);
     },
     createElement() { return new Element(); },
@@ -124,6 +132,8 @@ function harness(name, api) {
     Date: FakeDate, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     sessionStorage: {getItem() { return null; }, setItem() {}},
     history: {replaceState() {}},
+    MutationObserver: class MutationObserver { observe() {} },
+    ResizeObserver: class ResizeObserver { observe() {} disconnect() {} },
     createAdminApi: () => api,
     createAccessApi: () => api,
     AccessConnectionError: class AccessConnectionError extends Error {},

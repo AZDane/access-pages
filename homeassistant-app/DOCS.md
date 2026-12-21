@@ -385,6 +385,31 @@ An action already dispatched to Home Assistant cannot be undone.
 Revoked and expired guest records move to **Recently ended guests** and
 are retained for 30 days unless deleted earlier.
 
+## Guest-page presentation
+
+Edit a page to change its presentation, then save and use **Preview**.
+An empty description adds no guest-facing message. Existing descriptions and
+custom device names are preserved. The page title is compact; Access Pages
+branding appears in a small footer and can be hidden with **Show Access Pages
+branding**. The connection-provider attribution is separate.
+
+**Maximum guest columns** offers Auto, 1, 2, 3, or 4. Auto retains the existing
+layout, including the existing **Use compact guest cards** option. Choosing a
+number enables a wider responsive grid. It is a maximum: narrower screens and
+larger text reduce the number of columns. Cards remain in the saved order,
+from left to right across the first row, then flowing into the next available
+space beneath shorter cards within the same Area. Cards keep their natural
+height. Document and keyboard order remain unchanged, and later cards are
+never placed above earlier cards.
+Long pages can still require scrolling.
+
+**Open additional settings on demand** is off by default. When enabled, the
+media input/source selector moves into **More settings**. Temperature, HVAC
+mode, brightness, volume, playback, and other everyday controls stay visible.
+The dialog supports keyboard navigation and Escape to close, and appears as a
+bottom sheet on phones. This setting changes presentation only; it does not
+add devices, capabilities, or guest permissions.
+
 ## Configuration reference
 
 ### `theme`

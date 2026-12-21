@@ -792,6 +792,9 @@ class BrokerGuestSessionTests(unittest.TestCase):
         )
 
     def test_page_view_and_camera_are_session_and_policy_bound(self):
+        page = self.policy.load("page-a")
+        page.update(columns="3", show_branding=False, expandable_details=True)
+        self.policy.replace("page-a", page)
         session = self.exchange(self.cap_a, "page-a", self.grant_a, self.secret_a)[1]["session"]
         ha_broker.HA_CLIENT.get_states.return_value = [
             {"entity_id": "sensor.temperature", "state": "72",
@@ -803,6 +806,9 @@ class BrokerGuestSessionTests(unittest.TestCase):
         })
         self.assertEqual(status, 200)
         self.assertEqual(view["id"], "page-a")
+        self.assertEqual(view["columns"], "3")
+        self.assertFalse(view["show_branding"])
+        self.assertTrue(view["expandable_details"])
         self.assertEqual({item["id"] for item in view["resources"]},
                          {"temperature", "front_camera", "garden", "level"})
         self.assertEqual(view["resources"][0]["state_attributes"]["unit_of_measurement"], "F")

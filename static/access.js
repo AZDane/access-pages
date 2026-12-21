@@ -3,6 +3,12 @@ import {AccessConnectionError, createAccessApi} from "./access-api.js";
 const title = document.getElementById("title");
 const description = document.getElementById("description");
 const resources = document.getElementById("resources");
+const guestBranding = document.getElementById("guest-branding");
+const deviceDetails = document.getElementById("device-details");
+const deviceDetailsTitle = document.getElementById("device-details-title");
+const deviceDetailsContent = document.getElementById("device-details-content");
+const deviceDetailsClose = document.getElementById("device-details-close");
+const deviceDetailsStatus = document.getElementById("device-details-status");
 const statusBox = document.getElementById("status");
 const actionFeedback = document.getElementById("action-feedback");
 const actionFeedbackMessage = document.getElementById("action-feedback-message");
@@ -46,6 +52,12 @@ let cachedProximity = null;
 let proximityDisclosureAccepted = false;
 const parameterDrafts = new Map();
 const cameraFrames = new Map();
+let detailPanels = new Map();
+let openDetailsId = null;
+let detailsSignature = null;
+const cardSizeObserver = new ResizeObserver(entries => {
+  updateCardSpans(entries.map(entry => entry.target));
+});
 const homeAssistantAppearance = document.documentElement.dataset.theme === "home_assistant";
 
 // Fixed, decorative outlines. Entity data never supplies SVG markup or a path.
@@ -125,6 +137,9 @@ function showActionFeedback(actionName, error) {
 actionFeedbackDismiss.addEventListener("click", clearActionFeedback);
 
 function clearCachedControls() {
+  closeDeviceDetails();
+  detailPanels.clear();
+  cardSizeObserver.disconnect();
   resources.replaceChildren();
   parameterDrafts.clear();
   cameraFrames.forEach(({image, timer, imageUrl}) => {
@@ -1223,16 +1238,127 @@ function renderClimateControls(page, resource, card) {
   return false;
 }
 
+function closeDeviceDetails() {
+  const resourceId = openDetailsId;
+  openDetailsId = null;
+  detailsSignature = null;
+  if (deviceDetails.open) deviceDetails.close();
+  deviceDetailsContent.replaceChildren();
+  // Polling replaces cards; the original opener may no longer be connected.
+  [...resources.querySelectorAll(".device-details-open")]
+    .find(button => button.dataset.resourceId === resourceId)?.focus({preventScroll: true});
+}
+
+deviceDetailsClose.addEventListener("click", closeDeviceDetails);
+deviceDetails.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  closeDeviceDetails();
+});
+function updateDeviceDetailsStatus() {
+  // Announce connection/command changes, not every polling timestamp.
+  const message = statusBox.classList.contains("connected")
+    ? "Live status connected" : statusBox.textContent;
+  if (deviceDetailsStatus.textContent !== message) deviceDetailsStatus.textContent = message;
+}
+new MutationObserver(updateDeviceDetailsStatus)
+  .observe(statusBox, {childList: true, characterData: true, subtree: true});
+
+function refreshDeviceDetails() {
+  if (openDetailsId === null) return;
+  const details = detailPanels.get(openDetailsId);
+  if (!details) {
+    closeDeviceDetails();
+    return;
+  }
+  deviceDetailsTitle.textContent = `${details.name} settings`;
+  if (detailsSignature === details.signature) return;
+  const focusedLabel = deviceDetailsContent.contains(document.activeElement)
+    ? document.activeElement.getAttribute("aria-label") : null;
+  deviceDetailsContent.replaceChildren(details.panel);
+  detailsSignature = details.signature;
+  if (focusedLabel) {
+    [...deviceDetailsContent.querySelectorAll("[aria-label]")]
+      .find(control => control.getAttribute("aria-label") === focusedLabel)
+      ?.focus({preventScroll: true});
+  }
+}
+
+// Move only already-approved supplementary controls. Temperature, HVAC mode,
+// brightness, volume and playback stay in the overview.
+function prepareDeviceDetails(page, resource, card) {
+  if (page.expandable_details !== true) return;
+  const source = card.querySelector(".media-source-parameter");
+  if (!source) return;
+  const panel = document.createElement("div");
+  panel.className = "parameter-controls";
+  panel.appendChild(source);
+  const inlineControls = card.querySelector(".parameter-controls");
+  if (inlineControls && !inlineControls.childElementCount) inlineControls.remove();
+  detailPanels.set(resource.id, {
+    name: resource.name, panel, signature: JSON.stringify([page.id, resource]),
+  });
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "device-details-open";
+  button.dataset.resourceId = resource.id;
+  button.textContent = "More settings";
+  button.setAttribute("aria-label", `${resource.name}: More settings`);
+  button.setAttribute("aria-haspopup", "dialog");
+  button.setAttribute("aria-controls", "device-details");
+  button.addEventListener("click", () => {
+    if (!controlsFresh || accessEnded || connectionUnavailable || commandInProgress) return;
+    openDetailsId = resource.id;
+    refreshDeviceDetails();
+    updateDeviceDetailsStatus();
+    deviceDetails.showModal();
+  });
+  card.appendChild(button);
+}
+
+function updateCardSpans(cards) {
+  // One-pixel grid rows let a following card occupy the space below a shorter
+  // card. Sparse row placement preserves DOM and top-to-bottom visual order;
+  // unlike dense placement, later cards never jump ahead to fill earlier holes.
+  const spans = cards.map(card => [card, Math.ceil(card.getBoundingClientRect().height + 12)]);
+  spans.forEach(([card, span]) => {
+    const value = `span ${span}`;
+    if (card.style.gridRowEnd !== value) card.style.gridRowEnd = value;
+  });
+}
+
+function arrangeCardStacks() {
+  cardSizeObserver.disconnect();
+  resources.classList.remove("stacked-cards");
+  if (resources.dataset.columns === "auto") return;
+  const groups = resources.querySelectorAll(".resource-area-grid");
+  const grids = groups.length ? [...groups] : [resources];
+  grids.forEach(grid => grid.classList.add("stacked-cards"));
+  const cards = [...resources.querySelectorAll(".resource-card")];
+  updateCardSpans(cards);
+  cards.forEach(card => cardSizeObserver.observe(card, {box: "border-box"}));
+}
+
 function render(page) {
+  const focused = document.activeElement;
+  const focusedCard = focused?.closest(".resource-card");
+  const focusKey = focusedCard ? [focusedCard.dataset.resourceId,
+    focused.tagName, focused.getAttribute("aria-label"), focused.textContent] : null;
   proximityPolicy = page.proximity || {
     required: false,
     verification_ttl_seconds: 300,
   };
   document.title = page.title;
   title.textContent = page.title;
-  description.textContent =
-    page.description ||
-    "Only the controls approved for this link are available.";
+  description.textContent = page.description || "";
+  description.classList.toggle("hidden", !page.description);
+  guestBranding.classList.toggle("hidden", page.show_branding === false);
+  const columns = ["1", "2", "3", "4"].includes(page.columns) ? page.columns : "auto";
+  const shell = resources.closest(".shell");
+  shell.classList.toggle("page-columns", columns !== "auto");
+  shell.style.setProperty("--maximum-columns", columns === "auto" ? "1" : columns);
+  resources.dataset.columns = columns;
+  resources.style.setProperty("--maximum-columns", columns === "auto" ? "1" : columns);
+  detailPanels = new Map();
 
   resources.classList.toggle("compact-cards", page.compact_cards === true);
   const activeCameraIds = new Set(
@@ -1250,11 +1376,14 @@ function render(page) {
   });
 
   if (!page.resources.length) {
+    cardSizeObserver.disconnect();
+    resources.classList.remove("stacked-cards");
     const empty = document.createElement("div");
     empty.className = "empty";
     empty.textContent =
       "No controls have been assigned to this access page.";
     resources.replaceChildren(empty);
+    closeDeviceDetails();
     return;
   }
 
@@ -1290,6 +1419,7 @@ function render(page) {
     );
     const card = document.createElement("article");
     card.className = "resource-card";
+    card.dataset.resourceId = resource.id;
     if (resource.domain === "media_player") card.classList.add("media-player-resource-card");
     if (resource.domain === "remote") card.classList.add("remote-resource-card");
     if (homeAssistantAppearance) card.dataset.domain = resource.domain;
@@ -1403,12 +1533,24 @@ function render(page) {
       }
     }
     if (mediaPowerGrid.childElementCount) card.appendChild(mediaPowerGrid);
+    prepareDeviceDetails(page, resource, card);
     container.appendChild(card);
   });
   const scrollY = window.scrollY;
   const previousHeight = resources.offsetHeight;
   resources.style.minHeight = `${previousHeight}px`;
   resources.replaceChildren(cards);
+  arrangeCardStacks();
+  refreshDeviceDetails();
+  if (focusKey && !deviceDetails.open) {
+    const card = [...resources.querySelectorAll(".resource-card")]
+      .find(candidate => candidate.dataset.resourceId === focusKey[0]);
+    const controls = [...(card?.querySelectorAll("button, input, select") || [])];
+    const replacement = controls.find(control => !control.disabled &&
+      control.tagName === focusKey[1] && control.getAttribute("aria-label") === focusKey[2] &&
+      control.textContent === focusKey[3]);
+    (replacement || controls.find(control => !control.disabled))?.focus({preventScroll: true});
+  }
   window.scrollTo(0, scrollY);
   window.requestAnimationFrame(() => {
     resources.style.minHeight = "";
@@ -1493,7 +1635,7 @@ function setPageButtonsDisabled(disabled) {
     ".action-grid button, .climate-controls button, " +
     ".climate-controls select, .parameter-controls button, " +
     ".parameter-controls select, .parameter-controls input, " +
-    ".remote-pad button, .remote-extras button",
+    ".remote-pad button, .remote-extras button, .device-details-open",
   )
     .forEach((control) => {
       if (disabled) {
@@ -1587,6 +1729,8 @@ async function runAction(
   {onSuccess = null} = {},
 ) {
   if (accessEnded || !controlsFresh || connectionUnavailable || commandInProgress || document.hidden || !navigator.onLine) return;
+  const detailsFocusLabel = deviceDetailsContent.contains(document.activeElement)
+    ? document.activeElement.getAttribute("aria-label") : null;
   invalidateState({clear: false});
   const generation = stateGeneration;
   const isSelect = button.tagName === "SELECT";
@@ -1646,6 +1790,12 @@ async function runAction(
       if (controlsFresh && !connectionUnavailable) {
         setPageButtonsDisabled(false);
         resumeCameraRefresh();
+        if (detailsFocusLabel && deviceDetails.open &&
+            [document.body, deviceDetails].includes(document.activeElement)) {
+          [...deviceDetailsContent.querySelectorAll("[aria-label]")]
+            .find(control => control.getAttribute("aria-label") === detailsFocusLabel)
+            ?.focus({preventScroll: true});
+        }
       }
       if (generation !== stateGeneration) resumeStatusChecks();
       else schedulePoll();

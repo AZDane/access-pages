@@ -120,27 +120,6 @@ body {
   border-radius: 12px;
 }
 
-.brand-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 11px;
-  margin-bottom: 24px;
-}
-
-.brand-row > img {
-  width: auto;
-  height: 92px;
-  object-fit: contain;
-}
-
-.brand-row > .access-pages-wordmark {
-  display: block;
-  width: auto;
-  height: 52px;
-  object-fit: contain;
-}
-
 footer .powered-by {
   display: flex;
   align-items: center;
@@ -816,21 +795,6 @@ footer a:hover {
     padding: 0 12px;
   }
 
-  .brand-row {
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-
-  .brand-row > img {
-    width: auto;
-    height: 72px;
-  }
-
-  .brand-row > .access-pages-wordmark {
-    width: auto;
-    height: 40px;
-  }
-
   header {
     margin-bottom: 14px;
   }
@@ -1175,14 +1139,100 @@ footer a:hover {
     grid-template-columns: 1fr;
   }
 
-  .brand-row > img {
-    width: auto;
-    height: 57px;
-  }
+}
 
-  .brand-row > .access-pages-wordmark {
-    width: auto;
-    height: 32px;
-  }
+/* Guest presentation. Auto retains the existing card arrangement. Explicit
+   column counts opt into a wider, ordered grid with content-sized cards. */
+.guest-header { margin-bottom: 10px; }
+.guest-header h1 { font-size: clamp(1.5rem, 4vw, 1.8rem); overflow-wrap: anywhere; }
+.guest-header p { margin: 6px 0 0; overflow-wrap: anywhere; }
+#description:empty { display: none; }
+.guest-branding {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: .8rem;
+}
+.guest-branding img { width: 24px; height: 24px; object-fit: contain; }
 
+:root[data-theme] body:has(#resources) .shell.page-columns {
+  width: min(100%, max(42.5rem, calc(var(--maximum-columns, 4) * 22rem + 3rem)));
+}
+#resources:not([data-columns="auto"])[data-columns],
+#resources:not([data-columns="auto"])[data-columns] .resource-area-grid {
+  --card-grid-columns: repeat(auto-fill, minmax(min(100%, max(18rem,
+    (100% - (var(--maximum-columns) - 1) * 12px) / var(--maximum-columns))), 1fr));
+  grid-template-columns: var(--card-grid-columns);
+  align-items: start;
+  gap: 12px;
+}
+#resources:not([data-columns="auto"])[data-columns].stacked-cards,
+#resources:not([data-columns="auto"])[data-columns] .resource-area-grid.stacked-cards {
+  grid-auto-rows: 1px;
+  grid-auto-flow: row;
+  row-gap: 0;
+  align-content: start;
+}
+#resources:not([data-columns="auto"])[data-columns] .resource-card {
+  container: guest-card / inline-size;
+  grid-column: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+}
+#resources:not([data-columns="auto"])[data-columns] .resource-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  height: auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#resources:not([data-columns="auto"])[data-columns] .entity-state {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#resources:not([data-columns="auto"])[data-columns] .climate-controls {
+  grid-template-columns: minmax(0, 1fr);
+}
+#resources:not([data-columns="auto"])[data-columns] .choice-buttons {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+}
+@container guest-card (max-width: 26rem) {
+  .resource-header { flex-direction: column; align-items: stretch; }
+  .resource-card .entity-state { align-self: flex-start; text-align: left; }
+  .resource-card .entity-state strong,
+  .resource-card .entity-state span:not(.state-dot) { text-align: left; }
+  .resource-card .parameter-group { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .resource-card .parameter-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .resource-card .parameter-group select { grid-column: auto; width: 100%; min-width: 0; }
+  .resource-card .action-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+  .resource-card .choice-buttons { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); }
+  .resource-card .temperature-adjuster { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; }
+  .resource-card .temperature-value { font-size: 1.5rem; overflow-wrap: anywhere; }
+  .resource-card button { min-height: 44px; min-width: 0; padding: 8px; overflow-wrap: anywhere; }
+}
+
+.device-details-open { width: 100%; min-height: 44px; margin-top: 12px; }
+.device-details { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.device-details-heading { display: flex; align-items: flex-start; gap: 16px; }
+.device-details-heading h2 { flex: 1; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+#device-details-close { min-height: 44px; padding: 8px 16px; }
+#device-details-status { color: var(--muted); font-size: .9rem; }
+.device-details .parameter-group { grid-template-columns: minmax(0, 1fr); }
+.device-details select { width: 100%; min-width: 0; min-height: 48px; }
+.device-details :focus-visible,
+.device-details-open:focus-visible { outline: 3px solid var(--accent, #38c8ef); outline-offset: 3px; }
+@media (max-width: 520px) {
+  .device-details {
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 16px);
+    margin: auto 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+  .device-details .proximity-dialog-content { padding: 20px 16px max(20px, env(safe-area-inset-bottom)); }
 }

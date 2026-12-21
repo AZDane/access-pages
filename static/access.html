@@ -20,18 +20,9 @@
       </button>
     </aside>
 
-    <div class="brand-row">
-      <img src="/static/access-pages-mark.png" alt="">
-      <img class="access-pages-wordmark" src="/static/access-pages-wordmark.png"
-           alt="Access Pages">
-    </div>
-
-    <header>
-      <p class="eyebrow">Purpose-limited access</p>
+    <header class="guest-header">
       <h1 id="title">Access Page</h1>
-      <p id="description">
-        Only the controls approved for this link are available.
-      </p>
+      <p id="description"></p>
     </header>
 
     <div id="status" class="status">Loading available controls…</div>
@@ -80,8 +71,22 @@
       </div>
     </dialog>
 
+    <dialog id="device-details" class="proximity-dialog device-details" aria-labelledby="device-details-title">
+      <div class="proximity-dialog-content">
+        <div class="device-details-heading">
+          <h2 id="device-details-title">Device settings</h2>
+          <button id="device-details-close" type="button" autofocus>Close</button>
+        </div>
+        <p id="device-details-status" role="status"></p>
+        <div id="device-details-content"></div>
+      </div>
+    </dialog>
+
     <footer>
-      <p>Only the controls approved for this guest link are available.</p>
+      <div id="guest-branding" class="guest-branding hidden">
+        <img src="/static/access-pages-mark.png" alt="">
+        <span>Access Pages</span>
+      </div>
       <div class="powered-by"><!-- guest-provider --></div>
     </footer>
   </main>
