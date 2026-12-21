@@ -274,7 +274,8 @@
     "No active visit": "No active visit",
     "QR appears on the paired tablet": "QR appears on the paired tablet",
     "Waiting for a fresh tablet connection…": "Waiting for a fresh tablet connection…",
-    "Wall Tablet": "Wall Tablet"
+    "Wall Tablet": "Wall Tablet",
+    "Tablet access unavailable": "Tablet access unavailable"
   },
   "th": {
     "Language": "ภาษา",
@@ -551,7 +552,8 @@
     "No active visit": "ไม่มีการเข้าพักที่ใช้งานอยู่",
     "QR appears on the paired tablet": "รหัส QR จะแสดงบนแท็บเล็ตที่จับคู่แล้ว",
     "Waiting for a fresh tablet connection…": "กำลังรอการเชื่อมต่อแท็บเล็ตล่าสุด…",
-    "Wall Tablet": "แท็บเล็ตติดผนัง"
+    "Wall Tablet": "แท็บเล็ตติดผนัง",
+    "Tablet access unavailable": "ไม่สามารถเข้าถึงผ่านแท็บเล็ตได้"
   },
   "nl": {
     "Language": "Taal",
@@ -828,7 +830,8 @@
     "No active visit": "Geen actief bezoek",
     "QR appears on the paired tablet": "De QR-code verschijnt op de gekoppelde tablet",
     "Waiting for a fresh tablet connection…": "Wachten op een actuele tabletverbinding…",
-    "Wall Tablet": "Wandtablet"
+    "Wall Tablet": "Wandtablet",
+    "Tablet access unavailable": "Tablettoegang niet beschikbaar"
   },
   "es": {
     "Language": "Idioma",
@@ -1105,7 +1108,8 @@
     "No active visit": "No hay visita activa",
     "QR appears on the paired tablet": "El QR aparece en la tableta vinculada",
     "Waiting for a fresh tablet connection…": "Esperando una conexión actualizada de la tableta…",
-    "Wall Tablet": "Tableta de pared"
+    "Wall Tablet": "Tableta de pared",
+    "Tablet access unavailable": "Acceso de la tableta no disponible"
   },
   "fr": {
     "Language": "Langue",
@@ -1382,7 +1386,8 @@
     "No active visit": "Aucune visite en cours",
     "QR appears on the paired tablet": "Le code QR apparaît sur la tablette associée",
     "Waiting for a fresh tablet connection…": "En attente de reconnexion de la tablette…",
-    "Wall Tablet": "Tablette murale"
+    "Wall Tablet": "Tablette murale",
+    "Tablet access unavailable": "Accès de la tablette indisponible"
   },
   "de": {
     "Language": "Sprache",
@@ -1659,7 +1664,8 @@
     "No active visit": "Kein aktiver Besuch",
     "QR appears on the paired tablet": "QR-Code erscheint auf dem gekoppelten Tablet",
     "Waiting for a fresh tablet connection…": "Warten auf eine aktuelle Tablet-Verbindung…",
-    "Wall Tablet": "Wandtablet"
+    "Wall Tablet": "Wandtablet",
+    "Tablet access unavailable": "Tablet-Zugriff nicht verfügbar"
   },
   "da": {
     "Language": "Sprog",
@@ -1936,6 +1942,7 @@
     "No active visit": "Intet aktivt besøg",
     "QR appears on the paired tablet": "QR-koden vises på den tilknyttede tablet",
     "Waiting for a fresh tablet connection…": "Venter på en opdateret tabletforbindelse…",
-    "Wall Tablet": "Vægtablet"
+    "Wall Tablet": "Vægtablet",
+    "Tablet access unavailable": "Tabletadgang er ikke tilgængelig"
   }
 }

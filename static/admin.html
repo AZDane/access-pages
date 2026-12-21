@@ -676,7 +676,7 @@
   <dialog id="schedule-dialog" class="user-dialog" aria-labelledby="schedule-title">
     <form id="schedule-form" class="panel" novalidate>
       <div class="secure-access-heading"><h2 id="schedule-title">Schedule guest</h2><button id="close-schedule" class="secondary" type="button">Close</button></div>
-      <p>A fresh invitation is emailed at your chosen delivery time. Access opens only at the scheduled start. Permissions and proximity follow this Access Page. Delivery may arrive late; access always ends at the original time.</p>
+      <p id="schedule-delivery-help">A fresh invitation is emailed at your chosen delivery time. Access opens only at the scheduled start. Permissions and proximity follow this Access Page. Delivery may arrive late; access always ends at the original time.</p>
       <div class="schedule-fields">
         <label class="wide">Guest<select id="schedule-guest"><option value="">New guest</option></select><small id="schedule-guest-help">Choose an existing guest to add another schedule to their timeline.</small></label>
         <label>Guest name<input id="schedule-name" required maxlength="120" autocomplete="name"></label>
@@ -705,7 +705,7 @@
           <label><input type="checkbox" name="schedule-event" value="failed_action">Failed or blocked actions</label>
         </fieldset>
       </div>
-      <p>Weekly times follow this timezone. Ambiguous or nonexistent daylight-saving times are skipped. An offline App may send up to 15 minutes late, with at least one minute remaining. Editing, pausing, or deleting cancels invitations whose access has not started. Currently active invitations continue to their original end unless revoked.</p>
+      <p>Weekly times follow this timezone. Ambiguous or nonexistent daylight-saving times are skipped. An offline App may prepare invitations up to 15 minutes late, with at least one minute remaining. Editing cancels invitations whose access has not started; active invitations keep their original end. Pausing or deleting a Wall Tablet schedule also ends its active access. On ordinary pages, active invitations continue unless revoked.</p>
       <p id="schedule-form-status" tabindex="-1" class="status" role="status" aria-live="polite"></p><div id="schedule-preview" class="activity-list"></div>
       <div class="editor-actions"><button id="preview-schedule" class="secondary" type="button">Review upcoming times</button>
         <button id="save-schedule" class="primary" type="submit">Save schedule</button></div>

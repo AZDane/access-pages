@@ -414,6 +414,8 @@ class ScheduleStore:
             if row is None or row["state"] != "accepted" or row["schedule_status"] not in {"enabled", "paused"}:
                 raise ValueError("This invitation is not available for replacement")
             record = json.loads(row["record"])
+            if record.get("channel") == "tablet":
+                raise ValueError("Wall Tablet invitations are controlled by the calendar and cannot be replaced by email")
             if transport is None or record.get("transport", "layerv") != transport:
                 raise ValueError("Guest access mode changed; this invitation cannot be replaced")
             if (row["end"] <= now + 60 or not record.get("accepted_at")
@@ -508,7 +510,7 @@ class ScheduleStore:
             record = json.loads(row["record"])
             prior = json.loads(row["prior"]) if row["prior"] else None
             event = {key: row[key] for key in ("at", "key", "start", "end", "state", "due", "send_at")}
-            event.update(type="delivery", occurrence_id=row["id"], label=record.get("label"),
+            event.update(type="delivery", channel=record.get("channel", "email"), occurrence_id=row["id"], label=record.get("label"),
                          reason=record.get("reason"), attempts=record.get("attempts"),
                          email_attempts=record.get("email_attempts"), accepted_at=record.get("accepted_at"),
                          timezone=record.get("timezone"), can_replace=False)
@@ -516,7 +518,7 @@ class ScheduleStore:
                 event.update(state="accepted", due=0, reason="Accepted by email server; link later replaced",
                              email_attempts=prior["email_attempts"], accepted_at=prior["accepted_at"])
             else:
-                event["can_replace"] = (row["state"] == "accepted" and row["schedule_status"] in {"enabled", "paused"}
+                event["can_replace"] = (record.get("channel", "email") == "email" and row["state"] == "accepted" and row["schedule_status"] in {"enabled", "paused"}
                     and row["end"] > now + 60 and record.get("replacement_count", 0) < MAX_REPLACEMENTS
                     and record.get("accepted_at", 0) <= now - 60)
             result.append(event)

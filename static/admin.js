@@ -3394,6 +3394,9 @@ function updateScheduleChannel() {
   const select = document.getElementById("schedule-channel");
   select.querySelector('option[value="tablet"]').disabled = !currentPage?.wall_tablet || activeGuestMode !== "local";
   const tablet = select.value === "tablet";
+  document.getElementById("schedule-delivery-help").textContent = tablet
+    ? "One shared QR appears on paired tablets during this visit. Phones receive separate browser sessions without approval. Access ends at the scheduled end; scanning does not extend it."
+    : "A fresh invitation is emailed at your chosen delivery time. Access opens only at the scheduled start. Permissions and proximity follow this Access Page. Delivery may arrive late; access always ends at the original time.";
   for (const id of ["schedule-email", "schedule-language", "schedule-delivery", "schedule-verification", "schedule-single-use"]) {
     const input = document.getElementById(id); input.disabled = tablet;
     input.closest("label").classList.toggle("hidden", tablet);
@@ -3527,14 +3530,14 @@ async function previewSchedule() {
   const preview = document.getElementById("schedule-preview");
   preview.replaceChildren();
   const overdue = data.upcoming.some(window => window.delivery_overdue);
-  if (overdue) {
+  if (overdue && definition.channel !== "tablet") {
     const notice = document.createElement("p"); notice.className = "schedule-delivery-notice";
     notice.setAttribute("role", "status");
     notice.textContent = "The chosen email time has already passed. This invitation will be queued for immediate delivery after saving. Access still begins and ends at the times below.";
     preview.append(notice);
   }
   for (const window of data.upcoming) {
-    const item = document.createElement("p"); item.textContent = `Email: ${scheduleTime(window.send_at, definition.timezone)} · ${definition.timezone}. Access: ${scheduleWindowText(window, definition.timezone)}`; preview.append(item);
+    const item = document.createElement("p"); item.textContent = `${definition.channel === "tablet" ? "QR available" : "Email"}: ${scheduleTime(window.send_at, definition.timezone)} · ${definition.timezone}. Access: ${scheduleWindowText(window, definition.timezone)}`; preview.append(item);
   }
   if (!data.upcoming.length) throw guestInputError("No future occurrences. Choose a future unprocessed date or access window.", [document.getElementById("schedule-kind").value === "once" ? "schedule-date" : "schedule-last-field"]);
   setScheduleStatus(data.warning || "Review these times, then choose Save schedule. This preview has not saved your changes.");
@@ -3563,14 +3566,15 @@ function deliveryDescription(row) {
   if (row.accepted_at) {
     const now = Date.now() / 1000;
     const access = now >= row.end ? "Access ended" : now < row.start ? `Access starts ${scheduleTime(row.start, row.timezone)}` : "Access window open";
-    return `Accepted by email server · ${access}`;
+    return `${row.channel === "tablet" ? "Tablet QR ready" : "Accepted by email server"} · ${access}`;
   }
   return {pending: row.due > Date.now() / 1000 ? "Scheduled to send" : "Preparing invitation", creating: "Preparing invitation", created: "Invitation created",
-    committing: "Preparing invitation", ready: "Email pending", sending: "Sending email", skipped: "Invitation skipped",
+    committing: "Preparing invitation", ready: row.channel === "tablet" ? "Preparing tablet QR" : "Email pending", sending: "Sending email", skipped: "Invitation skipped",
     failed: "Delivery failed; needs attention", ended: "Access ended"}[row.state] || row.state;
 }
 
-function scheduleImpactText(impact = {}) {
+function scheduleImpactText(impact = {}, ending = false) {
+  if (ending && currentPage?.wall_tablet) return `${impact.future || 0} outstanding future invitation(s) will be canceled. ${impact.active || 0} currently active invitation(s) will be revoked, including tablet controls and phone access. History is retained.`;
   return `${impact.future || 0} outstanding future invitation(s) will be canceled. ${impact.active || 0} currently active invitation(s) continue to their original end. History is retained.`;
 }
 
@@ -3594,11 +3598,11 @@ async function loadScheduledTimeline(state, more = false) {
       const window = document.createElement("small"); window.textContent = `Access window: ${scheduleWindowText(event, event.timezone)}`;
       const detail = document.createElement("p");
       detail.textContent = event.type === "delivery"
-        ? `${event.reason || ""} · Creation attempts: ${event.attempts || 0}; email attempts: ${event.email_attempts || 0}` +
+        ? `${event.reason || ""} · Creation attempts: ${event.attempts || 0}${event.channel === "tablet" ? "" : `; email attempts: ${event.email_attempts || 0}`}` +
           (event.due > Date.now() / 1000 ? ` · Retry: ${scheduleTime(event.due, event.timezone)}` : "")
         : [event.type === "action" ? activityParameters(event.details) : humanize(event.details?.reason || ""), event.error || ""].filter(Boolean).join(" · ");
       item.append(title, when, window, detail);
-      if (event.type === "delivery" && event.can_replace) {
+      if (event.type === "delivery" && event.channel !== "tablet" && event.can_replace) {
         const replace = scheduleControl("Send replacement email", async () => {
           if (!await confirmAction(`Replace this scheduled invitation? The old link and any sessions using it will stop working. A new link will be emailed to the original recipient for this access window, who may differ from the guest's current contact. Access still ends ${scheduleTime(event.end, event.timezone)}.`, {
             title: "Replace scheduled invitation?", acceptLabel: "Replace and email", safeDefault: true,
@@ -3708,19 +3712,19 @@ function renderScheduledGuests(data) {
       }
       const actions = document.createElement("div"); actions.className = "editor-actions";
       actions.append(scheduleControl("Edit", () => openSchedule(row)), scheduleControl(row.status === "enabled" ? "Pause" : "Resume", async () => {
-        if (row.status === "enabled" && !await confirmAction(`Pause this schedule? ${scheduleImpactText(row.impact)}`)) return;
+        if (row.status === "enabled" && !await confirmAction(`Pause this schedule? ${scheduleImpactText(row.impact, true)}`)) return;
         await scheduleRequest({action: row.status === "enabled" ? "pause" : "resume"}, row.id); await loadSchedules();
       }));
       const menu = document.createElement("details"); menu.className = "schedule-more";
       const caption = document.createElement("summary"); caption.textContent = "More"; menu.append(caption);
       const options = document.createElement("div"); options.className = "editor-actions";
-      if (data.smtp_configured) options.append(scheduleControl("Duplicate schedule", () => openSchedule(row, true)));
+      if (data.smtp_configured || row.definition.channel === "tablet") options.append(scheduleControl("Duplicate schedule", () => openSchedule(row, true)));
       options.append(scheduleControl("Pause and end current access", async () => {
         if (!await confirmAction(`Pause this schedule for ${guest.label} and revoke its ${row.impact?.active || 0} active and ${row.impact?.future || 0} outstanding future invitation(s)? Other schedules for this guest are unaffected.`)) return;
         await scheduleRequest({action: "pause", revoke_active: true}, row.id); await loadSchedules();
       }));
       const remove = scheduleControl("Delete schedule", async () => {
-        if (!await confirmAction(`Delete this schedule for ${guest.label} (${scheduleRuleText(row)})? This stops future delivery for this schedule. Other schedules for this guest are unaffected. ${scheduleImpactText(row.impact)}`, {
+        if (!await confirmAction(`Delete this schedule for ${guest.label} (${scheduleRuleText(row)})? This stops future delivery for this schedule. Other schedules for this guest are unaffected. ${scheduleImpactText(row.impact, true)}`, {
           title: "Delete schedule?", acceptLabel: "Delete schedule", safeDefault: true,
         })) return;
         await scheduleRequest({action: "delete"}, row.id); await loadSchedules();
@@ -3816,7 +3820,7 @@ document.getElementById("preview-schedule").addEventListener("click", async () =
 document.getElementById("refresh-schedules").addEventListener("click", () => loadSchedules().catch(error => setStatus(error.message, "error")));
 document.getElementById("pause-schedules").addEventListener("click", async () => {
   const impact = (scheduleData.guests || []).reduce((total, guest) => ({future: total.future + (guest.impact?.future || 0), active: total.active + (guest.impact?.active || 0)}), {future: 0, active: 0});
-  if (!await confirmAction(`Pause scheduled invitations for this page? ${scheduleImpactText(impact)}`)) return;
+  if (!await confirmAction(`Pause scheduled invitations for this page? ${scheduleImpactText(impact, true)}`)) return;
   try { await scheduleRequest({action: "pause_all"}, null); await loadSchedules(); }
   catch (error) { setStatus(error.message, "error"); }
 });
@@ -3827,9 +3831,12 @@ document.getElementById("schedule-form").addEventListener("submit", async event 
     validateScheduleInputs();
     setGuestBusy(scheduleDialog, true);
     const data = await previewSchedule();
-    const previewText = data.upcoming.map(window => `${window.delivery_overdue ? "The chosen email time has already passed. " : ""}Email: ${window.send_immediately ? "Immediately after saving (queued)" : scheduleTime(window.send_at, scheduleFields().timezone)}. Access: ${scheduleWindowText(window, scheduleFields().timezone)}`).join("\n");
-    if (!await confirmAction(`${previewText}\n${data.warning || ""}\n${editingSchedule ? scheduleImpactText(data.impact) : "Invitations are sent in the background after saving when due."}`, {title: "Save scheduled invitations?", acceptLabel: "Save schedule"})) return;
     const definition = scheduleFields();
+    const tablet = definition.channel === "tablet";
+    const previewText = data.upcoming.map(window => tablet
+      ? `Tablet QR access: ${scheduleWindowText(window, definition.timezone)}`
+      : `${window.delivery_overdue ? "The chosen email time has already passed. " : ""}Email: ${window.send_immediately ? "Immediately after saving (queued)" : scheduleTime(window.send_at, definition.timezone)}. Access: ${scheduleWindowText(window, definition.timezone)}`).join("\n");
+    if (!await confirmAction(`${previewText}\n${data.warning || ""}\n${editingSchedule ? scheduleImpactText(data.impact) : tablet ? "The QR will appear automatically during the visit. No email will be sent." : "Invitations are sent in the background after saving when due."}`, {title: "Save scheduled invitations?", acceptLabel: "Save schedule"})) return;
     const guestId = document.getElementById("schedule-guest").value || null;
     const guest = scheduleData.guests?.find(item => item.id === guestId);
     if (editingSchedule && guest && (guest.label !== definition.label || guest.email !== definition.email) &&
@@ -3838,7 +3845,7 @@ document.getElementById("schedule-form").addEventListener("submit", async event 
     await scheduleRequest({action: "save", definition, guest_id: guestId});
     guestSaved(scheduleDialog);
     scheduleDialog.close();
-    setStatus(data.upcoming.some(window => window.send_immediately)
+    setStatus(tablet ? "Schedule saved. The guest QR will appear on paired tablets during the visit." : data.upcoming.some(window => window.send_immediately)
       ? "Schedule saved. The invitation is queued for immediate delivery; access times are unchanged."
       : "Schedule saved. Invitations will be emailed at the chosen delivery time.", "success");
   } catch (error) {

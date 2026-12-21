@@ -70,8 +70,8 @@ Expected evidence hashes:
 
 | Architecture | runtime.json | native.json |
 | --- | --- | --- |
-| amd64 | `04e2f49dc87b7feaffb95309e874dc3cbf945e7dd6b78fef81b9f3ade483b76d` | `1e05b2e508ef42950d5eec15a875c385e806f9930f5a2082bc0bad8d04763b4a` |
-| arm64 | `cbebc88ea805939127759bb5b9419cdad0e095f8472ae49b6b48395c8fc71171` | `24ba33a2f7b2264921a38cf6191a4b064e1eca39a706a5155c4242d97bfa010d` |
+| amd64 | `78d90af15c2946f41f9f355b50b77909b8f0c3c3f7e13fad27f702c72b3ac9e4` | `1e05b2e508ef42950d5eec15a875c385e806f9930f5a2082bc0bad8d04763b4a` |
+| arm64 | `3b0b0b5fe34228604d2f3fb3dc3f2a468e6971659bd0ab0988e93e827bf55606` | `24ba33a2f7b2264921a38cf6191a4b064e1eca39a706a5155c4242d97bfa010d` |
 
 No advisory entry, package pin, collector, fail-closed rule, branch protection or
 security gate is removed or relaxed. See the owner guide for existing calendar
@@ -86,3 +86,10 @@ Storage filenames now use a fixed prefix and the SHA-256 hexadecimal digest of
 the validated page ID, eliminating request characters from filesystem paths.
 This is an identifier mapping, not a credential or new authentication scheme.
 Resolved-parent containment and traversal/symlink tests remain in force.
+
+Final calendar review: delivery history now explicitly identifies the invitation
+channel and rejects email replacement of a tablet invitation before any state
+mutation. The new regression test verifies its existing accepted grant survives
+the rejected request. Fresh runtime evidence changes only `schedules.py`; native
+evidence remains identical. Calendar UI now describes tablet QR availability and
+revocation accurately, including pages without SMTP.

@@ -119,6 +119,18 @@ class WallCalendarTests(WallCalendarFixture, unittest.TestCase):
         second = self.tablets.load('cat-sitter')['projection']
         self.assertNotEqual(first['url'], second['url'])
 
+    def test_tablet_history_and_email_replacement_are_separate(self):
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        row = self.store.work()[0]
+        guest = self.store.schedules('cat-sitter')[0]['guest_id']
+        events = self.store.delivery_timeline('cat-sitter', guest, None, (self.now + 1000, 'z'), now=self.now + 120)
+        self.assertEqual(events[0]['channel'], 'tablet')
+        self.assertFalse(events[0]['can_replace'])
+        with self.assertRaisesRegex(ValueError, 'cannot be replaced by email'):
+            self.store.replace_invitation('cat-sitter', row['id'], self.now + 120, 'local', {row['record']['grant_id']})
+        self.assertEqual(self.store.work()[0]['state'], 'accepted')
+
     def test_back_to_back_visits_switch_without_retaining_previous_invitation(self):
         self.store.save('cat-sitter', {**self.d, 'start_time': '12:00', 'end_time': '13:00'}, self.now)
         self.start_window()
