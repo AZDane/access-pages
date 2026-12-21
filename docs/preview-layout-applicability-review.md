@@ -79,3 +79,16 @@ Any other scope fingerprint still blocks publication. Exact module hashes,
 fresh image-bound runtime proof, scope/package checks, watch-list checks and
 the existing review deadline are required for either record. A regression test
 accepts only the two reviewed states and rejects an altered fixed boundary.
+
+## Closed advisory feed transition
+
+Final-commit CI run 50882268572 confirmed that OSV now omits the reviewed fixed
+HTTP advisory for the installed package (`watch_missing_from_osv` contained
+only the corresponding HTTP record). Remove only `CGA-p76g-c237-jqf3` and
+`CGA-fh8c-8553-wx8j` from the open-advisory watch list, following the explicit
+closure review above. Every other watched advisory retains the missing-record
+gate. The collector now unconditionally fetches all `PATCHED_IDS` in addition
+to feed/watch records, so removing these closed entries does not remove their
+publisher evidence or exact fingerprint/module/runtime verification. Missing
+publisher records still fail; this is covered by a regression test. No scan
+finding or unresolved advisory is suppressed by this change.

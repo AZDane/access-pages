@@ -137,6 +137,11 @@ class BackportEvidenceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'publisher advisory changed'):
                 verify(self.inventory, IMAGE, 'amd64', self.directory, closed, now=NOW)
 
+    def test_closed_fix_still_requires_original_publisher_record(self):
+        del self.publisher['CGA-p76g-c237-jqf3']
+        with self.assertRaisesRegex(ValueError, 'Missing original publisher record'):
+            self.verify()
+
     def test_expired_or_modified_manifest_is_not_a_resolution(self):
         with self.assertRaises(ValueError):
             self.verify(now=datetime(2027, 2, 26, tzinfo=timezone.utc))

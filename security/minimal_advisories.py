@@ -22,11 +22,11 @@ from urllib.request import Request, urlopen
 
 try:
     from .image_evidence import bind_report, fingerprint, inspect_archive
-    from .backport_evidence import verify as verify_backports
+    from .backport_evidence import PATCHED_IDS, verify as verify_backports
     from .applicability_decisions import verify as verify_applicability, verify_qurl
 except ImportError:
     from image_evidence import bind_report, fingerprint, inspect_archive
-    from backport_evidence import verify as verify_backports
+    from backport_evidence import PATCHED_IDS, verify as verify_backports
     from applicability_decisions import verify as verify_applicability, verify_qurl
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -146,7 +146,8 @@ def collect(image, report_path, architecture, output, runtime_evidence, applicab
                     records[record['id']] = record
 
     watch = json.loads((ROOT / 'packaging/minimal/advisory-watch.json').read_text())
-    ids = set(records) | set(watch[architecture])
+    # Retain and validate reviewed fix records even after OSV closes them.
+    ids = set(records) | set(watch[architecture]) | set(PATCHED_IDS[architecture])
     publisher = {}
     for advisory_id in sorted(ids):
         if advisory_id.startswith('CGA-'):
