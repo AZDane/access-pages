@@ -32,6 +32,7 @@ from ha import (
     HomeAssistantClient,
     HomeAssistantError,
     normalize_capabilities,
+    device_control_data,
     public_state_fields,
     public_resource_state,
     public_page_area_resources,
@@ -222,6 +223,12 @@ def _service_data(resource, action, supplied):
         {item["service"] for item in resource["actions"]},
     )
     service = action["service"]
+    try:
+        device_data = device_control_data(domain, service, supplied, capabilities)
+    except HomeAssistantError as error:
+        raise BrokerPolicyError(str(error), error.status) from error
+    if device_data is not None:
+        return device_data
     allowed_keys = set()
     result = {}
 
@@ -270,19 +277,6 @@ def _service_data(resource, action, supplied):
         if value not in capabilities.get("fan_percentage", {}).get("values", []):
             raise BrokerPolicyError("Unsupported fan percentage")
         result["percentage"] = value
-    elif (
-        domain == "light"
-        and service == "turn_on"
-        and "brightness_pct" in supplied
-    ):
-        allowed_keys = {"brightness_pct"}
-        try:
-            value = int(supplied.get("brightness_pct"))
-        except (TypeError, ValueError, OverflowError) as error:
-            raise BrokerPolicyError("Invalid brightness") from error
-        if value < 1 or value > 100:
-            raise BrokerPolicyError("Brightness is outside capability")
-        result["brightness_pct"] = value
     elif domain == "media_player" and service == "volume_set":
         allowed_keys = {"volume_level"}
         value = _finite(supplied.get("volume_level"), "Invalid volume")

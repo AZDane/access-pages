@@ -654,6 +654,11 @@ function visibleActions(resource) {
     "volume_set",
     "volume_mute",
     "select_source",
+    "set_color",
+    "set_color_temperature",
+    "set_preset_mode",
+    "set_fan_mode",
+    "set_swing_mode",
   ]);
   return resource.actions
     .filter((action) => normalizedActionId(action) !== "view")
@@ -748,7 +753,8 @@ function renderParameterControls(page, resource, card) {
     displayValue = (raw) => String(raw),
     quickStep = 0,
   }) => {
-    if (!action || !Number.isFinite(value)) return;
+    if (!action) return;
+    const known = Number.isFinite(value);
     const draftKey =
       `${page.id}:${resource.id}:${action.id}:${payloadKey}`;
     const draft = parameterDrafts.get(draftKey);
@@ -759,19 +765,22 @@ function renderParameterControls(page, resource, card) {
     const label = document.createElement("label");
     label.textContent = labelText;
     const output = document.createElement("output");
-    output.textContent = displayValue(initialValue);
+    output.textContent = initialValue == null ? "Current value unavailable" : displayValue(initialValue);
     const input = document.createElement("input");
-    input.type = "range";
+    input.type = known ? "range" : "number";
+    input.setAttribute("aria-label", `${resource.name} ${labelText}`);
+    input.placeholder = "Choose a value";
     input.min = String(minimum);
     input.max = String(maximum);
     input.step = String(step);
-    input.value = String(initialValue);
+    input.value = initialValue == null ? "" : String(initialValue);
     const actions = document.createElement("div");
     actions.className = "parameter-actions";
     input.addEventListener("input", () => {
       parameterDrafts.set(draftKey, input.value);
       group.classList.add("dirty");
       cancel.disabled = false;
+      apply.disabled = input.value === "" || !input.validity.valid;
       if (quickStep) {
         decrease.hidden = true;
         increase.hidden = true;
@@ -783,7 +792,9 @@ function renderParameterControls(page, resource, card) {
     const apply = document.createElement("button");
     apply.type = "button";
     apply.textContent = "Apply";
+    apply.disabled = initialValue == null;
     apply.addEventListener("click", () => {
+      if (!input.value || !input.validity.valid) return;
       runAction(
         page.id,
         resource.id,
@@ -802,8 +813,9 @@ function renderParameterControls(page, resource, card) {
     cancel.disabled = draft === undefined;
     cancel.addEventListener("click", () => {
       parameterDrafts.delete(draftKey);
-      input.value = String(value);
-      output.textContent = displayValue(value);
+      input.value = known ? String(value) : "";
+      output.textContent = known ? displayValue(value) : "Current value unavailable";
+      apply.disabled = !known;
       group.classList.remove("dirty");
       cancel.disabled = true;
       if (quickStep) {
@@ -1283,15 +1295,123 @@ function refreshDeviceDetails() {
   }
 }
 
+// These controls have separate saved grants. Keep their labels separate from
+// integration values: a human-readable option must never become a service value.
+function renderAdditionalControls(page, resource, panel) {
+  const capabilities = resource.capabilities || {};
+  const addMode = (service, key, labelText) => {
+    const action = approvedAction(resource, service);
+    const capability = capabilities.climate?.[key];
+    if (!action || !capability?.options?.length) return;
+    const group = document.createElement("label");
+    group.className = "parameter-group";
+    group.textContent = labelText;
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", `${resource.name} ${labelText}`);
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Choose an option";
+    placeholder.disabled = true;
+    placeholder.selected = !capability.options.includes(capability.value);
+    select.appendChild(placeholder);
+    capability.options.forEach(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = humanize(value);
+      option.selected = value === capability.value;
+      select.appendChild(option);
+    });
+    select.addEventListener("change", () => {
+      runAction(page.id, resource.id, action.id, select, {[key]: select.value});
+    });
+    group.appendChild(select);
+    panel.appendChild(group);
+  };
+  if (resource.domain === "climate") {
+    addMode("set_preset_mode", "preset_mode", "Preset");
+    addMode("set_fan_mode", "fan_mode", "Fan mode");
+    addMode("set_swing_mode", "swing_mode", "Swing mode");
+  }
+  if (resource.domain !== "light") return;
+  for (const [service, capKey, key, labelText] of [
+    ["set_color", "color", "rgb_color", "Colour"],
+    ["set_color_temperature", "color_temperature", "color_temp_kelvin", "Colour temperature (K)"],
+  ]) {
+    const action = approvedAction(resource, service);
+    const capability = capabilities[capKey];
+    if (!action || !capability) continue;
+    const color = capKey === "color";
+    const draftKey = `${page.id}:${resource.id}:${action.id}:${key}`;
+    const current = color && Array.isArray(capability.value)
+      ? `#${capability.value.map(value => value.toString(16).padStart(2, "0")).join("")}`
+      : capability.value;
+    const draft = parameterDrafts.get(draftKey);
+    const group = document.createElement("div");
+    group.className = "parameter-group additional-light-setting";
+    const label = document.createElement("label");
+    label.textContent = labelText;
+    const input = document.createElement("input");
+    input.setAttribute("aria-label", `${resource.name} ${labelText}`);
+    input.type = color ? "color" : "number";
+    if (!color) {
+      input.min = String(capability.min);
+      input.max = String(capability.max);
+      input.step = "1";
+      input.placeholder = `${capability.min}–${capability.max}`;
+    }
+    input.value = String(draft ?? current ?? (color ? "#ffffff" : ""));
+    label.appendChild(input);
+    const output = document.createElement("span");
+    output.className = "setting-value";
+    output.textContent = draft !== undefined ? "New selection" : current == null ? "Current value unavailable" : String(current);
+    const apply = document.createElement("button");
+    apply.type = "button";
+    apply.textContent = "Apply";
+    apply.disabled = draft === undefined;
+    input.addEventListener("input", () => {
+      parameterDrafts.set(draftKey, input.value);
+      apply.disabled = !input.value || !input.validity.valid;
+      output.textContent = "New selection";
+    });
+    apply.addEventListener("click", () => {
+      if (!input.value || !input.validity.valid) return;
+      const value = color
+        ? [1, 3, 5].map(index => Number.parseInt(input.value.slice(index, index + 2), 16))
+        : Number(input.value);
+      runAction(page.id, resource.id, action.id, apply, {[key]: value}, {
+        onSuccess: () => {
+          parameterDrafts.delete(draftKey);
+          detailsSignature = null;
+        },
+      });
+    });
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "secondary";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => {
+      parameterDrafts.delete(draftKey);
+      input.value = String(current ?? (color ? "#ffffff" : ""));
+      output.textContent = current == null ? "Current value unavailable" : String(current);
+      apply.disabled = true;
+    });
+    const actions = document.createElement("div");
+    actions.className = "parameter-actions";
+    actions.append(apply, cancel);
+    group.append(label, output, actions);
+    panel.appendChild(group);
+  }
+}
+
 // Move only already-approved supplementary controls. Temperature, HVAC mode,
 // brightness, volume and playback stay in the overview.
 function prepareDeviceDetails(page, resource, card) {
-  if (page.expandable_details !== true) return;
-  const source = card.querySelector(".media-source-parameter");
-  if (!source) return;
   const panel = document.createElement("div");
   panel.className = "parameter-controls";
-  panel.appendChild(source);
+  const source = page.expandable_details === true && card.querySelector(".media-source-parameter");
+  if (source) panel.appendChild(source);
+  renderAdditionalControls(page, resource, panel);
+  if (!panel.childElementCount) return;
   const inlineControls = card.querySelector(".parameter-controls");
   if (inlineControls && !inlineControls.childElementCount) inlineControls.remove();
   detailPanels.set(resource.id, {
@@ -1472,7 +1592,9 @@ function render(page) {
 
     renderCameraFrame(page, resource, card);
 
-    if (resource.domain === "climate" && renderClimateControls(page, resource, card)) {
+    if (resource.domain === "climate") {
+      renderClimateControls(page, resource, card);
+      prepareDeviceDetails(page, resource, card);
       container.appendChild(card);
       return;
     }

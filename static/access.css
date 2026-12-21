@@ -682,6 +682,22 @@ footer a:hover {
   touch-action: pan-y;
 }
 
+.parameter-group input[type="number"],
+.parameter-group input[type="color"] {
+  min-height: 44px;
+  min-width: 44px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-low, #0c1b34);
+  color: var(--text, inherit);
+  font: inherit;
+  padding: 8px;
+}
+.additional-light-setting label { display: grid; gap: 8px; }
+
 .parameter-group input[type="range"]::-webkit-slider-thumb {
   width: 28px;
   height: 28px;

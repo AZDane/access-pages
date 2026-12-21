@@ -233,3 +233,89 @@ test('legacy defaults keep inline settings and preview new layouts', async ({pag
   }
   expect(session.errors).toEqual([]);
 });
+
+test('supported device details and unknown dimming preserve raw values and approval', async ({page}) => {
+  const data = guestPage();
+  const air = data.resources[0];
+  air.state = 'off';
+  air.state_attributes = {current_temperature: 23, temperature: 24};
+  air.capabilities.climate.hvac_modes = ['off', 'auto', 'cool', 'dry', 'fan_only'];
+  Object.assign(air.capabilities.climate, {
+    preset_mode: {value: 'none', options: ['none', 'sleep', 'quiet', 'smart', 'speed', 'nano', 'nanosleep', 'drycomfort']},
+    fan_mode: {value: 'auto', options: ['auto', 'low', 'medium', 'high', 'turbo']},
+    swing_mode: {value: 'off', options: ['off', 'vertical', 'horizontal', 'both']},
+  });
+  air.actions.push(...actions('set_preset_mode', 'set_fan_mode', 'set_swing_mode'));
+  const light = data.resources[2];
+  light.name = 'Reading light';
+  light.state = 'off';
+  light.capabilities.brightness.value = null;
+  light.capabilities.color = {value: null};
+  light.capabilities.color_temperature = {min: 2200, max: 6500, step: 1, value: null};
+  light.actions.push(...actions('set_color', 'set_color_temperature'));
+  const session = await showGuest(page, data);
+  const commands = [];
+  await page.route(/\/api\/access\/page-a\/(air|light)\//, async route => {
+    commands.push({path: new URL(route.request().url()).pathname, payload: route.request().postDataJSON()});
+    await route.fulfill({json: {success: true}});
+  });
+  const lightCard = page.locator('.resource-card[data-resource-id="light"]');
+  const brightness = lightCard.getByRole('spinbutton', {name: 'Reading light Brightness %'});
+  await expect(brightness).toHaveValue('');
+  await expect(lightCard.getByText('Current value unavailable')).toBeVisible();
+  await expect(lightCard.getByRole('button', {name: 'Apply', exact: true})).toBeDisabled();
+  await brightness.fill('45');
+  await session.refresh();
+  await expect(brightness).toHaveValue('45');
+  await lightCard.getByRole('button', {name: 'Apply', exact: true}).click();
+  await expect.poll(() => commands.at(-1)?.payload).toEqual({brightness_pct: 45});
+  await expect(brightness).toHaveValue('');
+  await page.getByRole('button', {name: 'Air conditioner: More settings'}).click();
+  let dialog = page.getByRole('dialog');
+  const preset = dialog.getByRole('combobox', {name: 'Air conditioner Preset'});
+  await preset.focus();
+  await preset.selectOption('nano');
+  await expect.poll(() => commands.at(-1)?.payload).toEqual({preset_mode: 'nano'});
+  await expect(preset).toBeFocused();
+  await dialog.getByRole('combobox', {name: 'Air conditioner Fan mode'}).selectOption('turbo');
+  await expect.poll(() => commands.at(-1)?.payload).toEqual({fan_mode: 'turbo'});
+  await dialog.getByRole('combobox', {name: 'Air conditioner Swing mode'}).selectOption('both');
+  await expect.poll(() => commands.at(-1)?.payload).toEqual({swing_mode: 'both'});
+  await expect(dialog.getByRole('combobox').first()).toBeEnabled();
+  if (process.env.LAYOUT_SCREENSHOT_DIR) {
+    await page.screenshot({path: path.join(process.env.LAYOUT_SCREENSHOT_DIR, 'climate-details.png')});
+  }
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', {name: 'Reading light: More settings'}).click();
+  dialog = page.getByRole('dialog');
+  const colorGroup = dialog.locator('.additional-light-setting').nth(0);
+  await expect(colorGroup.getByRole('button', {name: 'Apply', exact: true})).toBeDisabled();
+  await colorGroup.getByLabel('Reading light Colour', {exact: true}).fill('#12ab56');
+  await colorGroup.getByRole('button', {name: 'Apply', exact: true}).click();
+  await expect.poll(() => commands.at(-1)?.payload).toEqual({rgb_color: [18, 171, 86]});
+  const temperatureGroup = dialog.locator('.additional-light-setting').nth(1);
+  const temperature = temperatureGroup.getByRole('spinbutton');
+  await temperature.fill('2700');
+  await session.refresh();
+  await expect(temperature).toHaveValue('2700');
+  await temperatureGroup.getByRole('button', {name: 'Apply', exact: true}).click();
+  await expect.poll(() => commands.at(-1)?.payload).toEqual({color_temp_kelvin: 2700});
+  await expect(temperature).toBeEnabled();
+  await page.setViewportSize({width: 390, height: 844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  if (process.env.LAYOUT_SCREENSHOT_DIR) {
+    await page.screenshot({path: path.join(process.env.LAYOUT_SCREENSHOT_DIR, 'light-details-phone.png')});
+  }
+  // Live removal closes the panel; advertised capabilities alone grant nothing.
+  light.actions = actions('turn_on', 'turn_off');
+  await session.refresh();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', {name: 'Reading light: More settings'})).toHaveCount(0);
+  if (process.env.LAYOUT_SCREENSHOT_DIR) {
+    light.actions.push(...actions('set_color', 'set_color_temperature'));
+    await session.refresh();
+    await page.setViewportSize({width: 1180, height: 820});
+    await page.screenshot({path: path.join(process.env.LAYOUT_SCREENSHOT_DIR, 'device-controls-tablet.png'), fullPage: true});
+  }
+  expect(session.errors).toEqual([]);
+});

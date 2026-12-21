@@ -148,6 +148,11 @@ def main():
         guest = test_guest_cutover.GuestCutoverTests()
         guest.setUp()
         stack.callback(guest.tearDown)
+        # UI cases deliberately bootstrap many isolated browsers in one minute.
+        # Production rate limits are covered by broker tests, not this fixture.
+        from rate_limit import SlidingWindowRateLimiter
+        stack.enter_context(patch.object(ha_broker, "GUEST_SESSION_RATE_LIMITER",
+                                         SlidingWindowRateLimiter(1000, 60)))
         page = broker.pages.load("page-a")
         page["description"] = "Welcome! Use the approved guest controls below."
         page["resources"] = [item for item in page["resources"] if item["id"] == "garden"]

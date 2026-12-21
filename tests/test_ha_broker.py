@@ -647,6 +647,7 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
 
     def test_broker_derives_upstream_target_from_saved_policy(self):
         """Keep native HA authority out of the caller-controlled protocol."""
+        self.client.get_states.return_value[0]["attributes"]["supported_color_modes"] = ["brightness"]
         with (
             patch("ha_broker.PAGE_STORE", self.store),
             patch("ha_broker.HA_CLIENT", self.client),

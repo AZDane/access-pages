@@ -950,3 +950,17 @@ before starting the restored App. Copying the database together with a matching
 permit outside Home Assistant bypasses automatic restore detection. A significant
 backward clock jump also blocks schedules and cancels their outstanding access;
 correct system time before resuming.
+
+#### Additional device settings
+
+When Home Assistant reports support, the page editor offers separate controls
+for climate presets, fan modes and swing modes, and light colour and colour
+temperature. Select and save each additional control deliberately. Existing
+pages do not gain these permissions automatically. Guests open **More settings**
+to use them; temperature, HVAC mode and brightness stay on the main card.
+Mode names follow the integration's reported options.
+
+Dimmable lights keep their brightness control while off. If Home Assistant does
+not report the current value, the page says **Current value unavailable** and
+lets the guest choose a value explicitly. Colour and colour-temperature changes
+can turn a light on, as Home Assistant's light service does.
