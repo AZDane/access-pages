@@ -6,7 +6,7 @@ const actions = (...ids) => ids.map(id => ({id, name: id === 'media_pause' ? 'Pa
 function guestPage() {
   return {
     id: 'page-a', title: 'Guestroom Bom', description: '',
-    columns: '4', show_branding: true, expandable_details: true,
+    columns: '4', show_branding: true, expandable_details: true, show_language_selector: true,
     compact_cards: true, group_by_area: true,
     resources: [
       {id: 'air', name: 'Air conditioner', domain: 'climate', state: 'cool',
@@ -481,7 +481,7 @@ test('hidden language selector uses owner language and footer branding stays vis
   });
   const data = guestPage();
   data.guest_language = 'da';
-  data.show_language_selector = false;
+  delete data.show_language_selector; // Missing settings default to hidden.
   const session = await showGuest(page, data);
   await expect(page.locator('html')).toHaveAttribute('lang', 'da');
   await expect(page.locator('#guest-language')).toBeHidden();

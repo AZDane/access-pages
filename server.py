@@ -689,7 +689,7 @@ class Handler(BaseHTTPRequestHandler):
             "columns": page.get("columns", "auto"),
             "show_branding": page.get("show_branding", True),
             "guest_language": page.get("guest_language", "auto"),
-            "show_language_selector": page.get("show_language_selector", True),
+            "show_language_selector": page.get("show_language_selector", False),
             "expandable_details": page.get("expandable_details", False),
             "translations": page.get("translations", {}),
             "proximity": {

@@ -1674,7 +1674,7 @@ function blankPage() {
     columns: "auto",
     show_branding: true,
     guest_language: "auto",
-    show_language_selector: true,
+    show_language_selector: false,
     expandable_details: false,
     proximity: {enabled: false, radius_meters: 500},
     resources: [],
@@ -2770,7 +2770,7 @@ function prepareEditor(page, existing) {
   guestColumnsInput.value = page.columns || "auto";
   showBrandingInput.checked = page.show_branding !== false;
   defaultGuestLanguageInput.value = page.guest_language || "auto";
-  showLanguageSelectorInput.checked = page.show_language_selector !== false;
+  showLanguageSelectorInput.checked = page.show_language_selector === true;
   expandableDetailsInput.checked = page.expandable_details === true;
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
   proximityRadiusInput.value = page.proximity?.radius_meters || 500;

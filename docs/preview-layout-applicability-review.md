@@ -92,3 +92,17 @@ to feed/watch records, so removing these closed entries does not remove their
 publisher evidence or exact fingerprint/module/runtime verification. Missing
 publisher records still fail; this is covered by a regression test. No scan
 finding or unresolved advisory is suppressed by this change.
+
+## Stable release language selector default
+
+The final presentation adjustment changes the missing `show_language_selector`
+default from true to false in pages.py, server.py and ha_broker.py. Explicit
+settings are preserved. Only those source hashes change in the expected runtime
+inventories; imports and AST calls are identical. Fresh final-image collection
+must match these inventories before publication:
+
+- amd64: `e9606fa7f2ef0756f07e3940d09556c07f4d6fe00d7aa5a57b3de2ea2fdeb874`
+- arm64: `2305d512d76ecc7b8c6e22629f8f7b1f7279a81d9fb621aa7e7928e600f6138a`
+
+Native evidence, advisory decisions, collector hashes and review deadlines
+remain unchanged.

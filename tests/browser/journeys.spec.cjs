@@ -50,6 +50,8 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   await app.getByLabel('Description shown to the guest').fill('Saved through real ingress');
   await app.locator('#guest-columns').selectOption('3');
   await app.locator('#show-branding').uncheck();
+  await expect(app.locator('#show-language-selector')).not.toBeChecked();
+  await app.locator('#show-language-selector').check();
   await app.getByLabel('Default guest language', {exact: true}).selectOption('da');
   await app.locator('#expandable-details').check();
   await app.locator('#guest-translations-editor summary').click();
@@ -65,6 +67,7 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   await expect(app.locator('#guest-columns')).toHaveValue('3');
   await expect(app.locator('#show-branding')).not.toBeChecked();
   await expect(app.getByLabel('Default guest language', {exact: true})).toHaveValue('da');
+  await expect(app.locator('#show-language-selector')).toBeChecked();
   await expect(app.locator('#expandable-details')).toBeChecked();
   await app.locator('#guest-translations-editor summary').click();
   await app.locator('#translation-language').selectOption('th');
@@ -604,7 +607,7 @@ test('owner can hide the guest language selector and keep a fixed language after
   const edit = () => app.locator('.page-card').filter({hasText: 'Fixed language'}).getByRole('button', {name: 'Edit', exact: true}).click();
   await edit();
   await app.getByLabel('Default guest language', {exact: true}).selectOption('da');
-  await app.locator('#show-language-selector').uncheck();
+  await expect(app.locator('#show-language-selector')).not.toBeChecked();
   await app.locator('#show-branding').uncheck();
   await app.locator('#save').click();
   await expect(app.locator('#status')).toHaveText('Page saved.');

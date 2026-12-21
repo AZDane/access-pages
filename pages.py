@@ -663,7 +663,7 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
     guest_language = payload.get("guest_language", "auto")
     if guest_language not in ("auto", *LANGUAGES):
         raise PageConfigError("Choose a supported guest language or auto")
-    show_language_selector = payload.get("show_language_selector", True)
+    show_language_selector = payload.get("show_language_selector", False)
     if not isinstance(show_language_selector, bool):
         raise PageConfigError("show_language_selector must be true or false")
     try:
@@ -712,7 +712,7 @@ def page_admin_view(page: dict) -> dict:
         "columns": page.get("columns", "auto"),
         "show_branding": page.get("show_branding", True),
         "guest_language": page.get("guest_language", "auto"),
-        "show_language_selector": page.get("show_language_selector", True),
+        "show_language_selector": page.get("show_language_selector", False),
         "expandable_details": page.get("expandable_details", False),
         "translations": page.get("translations", {}),
         "proximity": page.get("proximity", {

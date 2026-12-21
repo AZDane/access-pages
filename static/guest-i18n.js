@@ -3,7 +3,7 @@ let catalog = {};
 let language = "en";
 let preference = null;
 let pageLanguage = "auto";
-let showSelector = true;
+let showSelector = false;
 const storageKey = "access-pages-language";
 
 export function chooseLanguage(preferred, browserLanguages = []) {
@@ -48,7 +48,7 @@ function translateStatic() {
 
 export function configureGuestLanguage(page) {
   pageLanguage = Object.hasOwn(languages, page.guest_language) ? page.guest_language : "auto";
-  showSelector = page.show_language_selector !== false;
+  showSelector = page.show_language_selector === true;
   const selected = showSelector ? (preference || pageLanguage) : pageLanguage;
   const nextLanguage = chooseLanguage(selected, navigator.languages || [navigator.language]);
   const select = document.getElementById("guest-language");
