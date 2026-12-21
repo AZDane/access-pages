@@ -1,3 +1,11 @@
+# Changelog
+
+## 0.1.189
+
+- Keep the Preview toolbar and Arrange layout buttons compact and within the screen on phones and tablets.
+- Dropping on any part of a card now moves the dragged card into that position, including across rows.
+- Replace ambiguous up/down arrows with Earlier/Later ordering controls.
+
 ## 0.1.188
 
 - Add owner preview layout arrangement: drag cards within areas, reorder whole areas, and adjust columns and compact cards with Save/Cancel.
@@ -5,7 +13,6 @@
 - Enclose grouped areas in subtle boxes and preserve current permissions and guest access when saving layouts.
 - Detect conflicting layout/resource edits before saving.
 
-# Changelog
 
 ## 0.1.187
 

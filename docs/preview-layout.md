@@ -2,9 +2,11 @@
 
 Open a saved page's **Preview**, then choose **Arrange layout**.
 
-- Drag a card using its handle, or use its Move up / Move down buttons.
+- Drag a card using its handle and drop anywhere on another card to take its
+  place in the order. Other cards shift to make room. Earlier / Later moves
+  one place in that order without implying a direction on screen.
 - When grouping by area, cards stay within their Home Assistant area. Move
-  entire area sections using the area's handle or arrow buttons.
+  entire area sections using the area's handle or Earlier / Later buttons.
 - Change Columns and Compact cards while viewing the result.
 - Choose Fit window, Phone (390 × 844), Tablet portrait (768 × 1024), or
   Tablet landscape (1024 × 768). The frame uses these actual CSS viewport

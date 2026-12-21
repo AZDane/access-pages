@@ -985,7 +985,7 @@ still need fluent-speaker review, particularly device terminology and Thai tone.
 ## Arrange layout in Preview
 
 Open a saved page's Preview and select **Arrange layout**. Drag cards within
-an area, move whole area sections, or use the arrow buttons. Adjust Columns
+an area, move whole area sections, or use the Earlier / Later buttons. Adjust Columns
 and Compact cards, and check Phone, Tablet portrait, or Tablet landscape.
 These sizes preview the same responsive layout; they do not create separate
 layouts per device. Device controls pause while arranging. **Save layout**

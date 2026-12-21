@@ -51,10 +51,10 @@ export function createPreviewLayout({rootUrl, pageId, redraw, refresh}) {
     bar.className = "layout-move-controls";
     const handle = button("⠿ Drag", `Drag ${name}`, () => {});
     handle.className = "layout-drag-handle";
-    handle.title = "Drag to reorder, or use Move up and Move down";
+    handle.title = "Drag to reorder, or use Earlier and Later";
     const index = siblings.indexOf(node);
-    const up = button("↑", `Move ${name} up`, () => move(node, siblings[index - 1], false));
-    const down = button("↓", `Move ${name} down`, () => move(node, siblings[index + 1], true));
+    const up = button("Earlier", `Move ${name} earlier`, () => move(node, siblings[index - 1], false));
+    const down = button("Later", `Move ${name} later`, () => move(node, siblings[index + 1], true));
     up.disabled = index === 0;
     down.disabled = index === siblings.length - 1;
     handle.addEventListener("pointerdown", event => {
@@ -73,6 +73,11 @@ export function createPreviewLayout({rootUrl, pageId, redraw, refresh}) {
     });
     const finish = (event, commit) => {
       if (!drag || event.pointerId !== drag.pointerId) return;
+      if (commit) {
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+        trackDrop();
+      }
       const finished = drag;
       drag = null;
       finished.node.classList.remove("layout-dragging");
@@ -96,8 +101,8 @@ export function createPreviewLayout({rootUrl, pageId, redraw, refresh}) {
     drag.target = target;
     if (!target) return;
     target.classList.add("layout-drop-target");
-    const box = target.getBoundingClientRect();
-    drag.after = drag.y > box.top + box.height / 2;
+    // Insert at the target's original index, regardless of where it is touched.
+    drag.after = drag.siblings.indexOf(drag.node) < drag.siblings.indexOf(target);
   }
   function scrollDrag() {
     if (drag) {
@@ -205,7 +210,7 @@ export function createPreviewLayout({rootUrl, pageId, redraw, refresh}) {
       toolbar.append(handlesLabel);
       const help = document.createElement("p");
       help.className = "layout-help";
-      help.textContent = "Drag cards within their area, or drag an entire area. Use the arrow buttons for precise ordering. Device controls are paused while arranging. Hide the arrange handles to see the final spacing. Changes apply to all screen sizes.";
+      help.textContent = "Drop onto a card to take its position within the area, or drag an entire area. Earlier and Later move one place in the order; the columns determine where cards appear. Device controls are paused while arranging. Hide the arrange handles to see the final spacing. Changes apply to all screen sizes.";
       const message = document.createElement("p");
       message.className = "layout-message";
       message.setAttribute("role", "status");
