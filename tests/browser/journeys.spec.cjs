@@ -50,6 +50,7 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   await app.getByLabel('Description shown to the guest').fill('Saved through real ingress');
   await app.locator('#guest-columns').selectOption('3');
   await app.locator('#show-branding').uncheck();
+  await app.getByLabel('Default guest language', {exact: true}).selectOption('da');
   await app.locator('#expandable-details').check();
   await app.locator('#guest-translations-editor summary').click();
   await app.locator('#translation-language').selectOption('th');
@@ -63,6 +64,7 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   await expect(app.getByLabel('Description shown to the guest')).toHaveValue('Saved through real ingress');
   await expect(app.locator('#guest-columns')).toHaveValue('3');
   await expect(app.locator('#show-branding')).not.toBeChecked();
+  await expect(app.getByLabel('Default guest language', {exact: true})).toHaveValue('da');
   await expect(app.locator('#expandable-details')).toBeChecked();
   await app.locator('#guest-translations-editor summary').click();
   await app.locator('#translation-language').selectOption('th');
@@ -73,6 +75,8 @@ test('owner creates, edits and previews a page inside an ingress iframe', async 
   await expect(app.getByText('Saved through real ingress', {exact: true})).toBeVisible();
   await expect(app.locator('#resources')).toHaveAttribute('data-columns', '3');
   await expect(app.locator('#guest-branding')).toBeHidden();
+  await expect(app.locator('#guest-footer-branding')).toBeVisible();
+  await expect(app.locator('html')).toHaveAttribute('lang', 'da');
   await app.locator('#guest-language').selectOption('th');
   await expect(app.getByRole('heading', {name: 'ห้องพัก', exact: true})).toBeVisible();
   await app.locator('#guest-language').selectOption('en');
@@ -584,4 +588,33 @@ test('mobile guest can use only saved controls and loses access after owner revo
   })).status, guestRoot);
   expect(revoked).toBe(401);
   expect((await (await request.get('/__calls')).json()).length).toBe(count + 1);
+});
+
+
+test('owner can hide the guest language selector and keep a fixed language after reload', async ({page, request}) => {
+  const prefix = '/api/hassio_ingress/browser-test';
+  expect((await request.post(`${prefix}/api/admin/pages`, {data: {
+    id: 'fixed-language', title: 'Fixed language', description: '', resources: [{
+      id: 'other', name: 'Other light', entity_id: 'switch.other', domain: 'switch',
+      actions: [{id: 'turn_on', service: 'turn_on', name: 'Turn on'}],
+    }],
+  }})).ok()).toBe(true);
+  await page.goto('/ha');
+  const app = page.frameLocator('iframe[title="Access Pages"]');
+  const edit = () => app.locator('.page-card').filter({hasText: 'Fixed language'}).getByRole('button', {name: 'Edit', exact: true}).click();
+  await edit();
+  await app.getByLabel('Default guest language', {exact: true}).selectOption('da');
+  await app.locator('#show-language-selector').uncheck();
+  await app.locator('#show-branding').uncheck();
+  await app.locator('#save').click();
+  await expect(app.locator('#status')).toHaveText('Page saved.');
+  await page.reload();
+  await edit();
+  await expect(app.getByLabel('Default guest language', {exact: true})).toHaveValue('da');
+  await expect(app.locator('#show-language-selector')).not.toBeChecked();
+  await app.locator('#preview').click();
+  await expect(app.locator('html')).toHaveAttribute('lang', 'da');
+  await expect(app.locator('#guest-language')).toBeHidden();
+  await expect(app.locator('#guest-branding')).toBeHidden();
+  await expect(app.locator('#guest-footer-branding')).toBeVisible();
 });

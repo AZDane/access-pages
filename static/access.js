@@ -1,4 +1,4 @@
-import {t, initializeLanguages, translatedPage, guestLanguage} from "./guest-i18n.js";
+import {t, initializeLanguages, translatedPage, guestLanguage, configureGuestLanguage} from "./guest-i18n.js";
 import {AccessConnectionError, createAccessApi} from "./access-api.js";
 
 const title = document.getElementById("title");
@@ -1522,6 +1522,7 @@ function arrangeCardStacks() {
 function render(page) {
   lastLayoutPage = page;
   if (previewLayout.dragging) return;
+  configureGuestLanguage(page);
   page = translatedPage(previewLayout.apply(page));
   const focused = document.activeElement;
   const focusedCard = focused?.closest(".resource-card");

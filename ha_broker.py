@@ -1132,6 +1132,8 @@ def _guest_page_view(page_id, grant_id, session):
         "compact_cards": bool(page.get("compact_cards", False)),
         "columns": page.get("columns", "auto"),
         "show_branding": page.get("show_branding", True),
+        "guest_language": page.get("guest_language", "auto"),
+        "show_language_selector": page.get("show_language_selector", True),
         "expandable_details": page.get("expandable_details", False),
         "translations": page.get("translations", {}),
         "proximity": {

@@ -24,7 +24,11 @@
     </aside>
 
     <header class="guest-header">
-      <label class="guest-language-label"><span data-i18n="Language">Language</span>
+      <div id="guest-branding" class="guest-header-branding hidden">
+        <img class="guest-brand-mark" src="/static/access-pages-mark.png" alt="">
+        <img class="access-pages-wordmark" src="/static/access-pages-wordmark.png" alt="Access Pages">
+      </div>
+      <label class="guest-language-label hidden"><span data-i18n="Language">Language</span>
         <select id="guest-language" aria-label="Language" data-i18n-aria="Language">
           <option value="auto" data-i18n="Automatic">Automatic</option>
           <option value="en">English</option><option value="th">ไทย</option>
@@ -93,7 +97,7 @@
     </dialog>
 
     <footer>
-      <div id="guest-branding" class="guest-branding hidden">
+      <div id="guest-footer-branding" class="guest-branding">
         <img src="/static/access-pages-mark.png" alt="">
         <span>Access Pages</span>
       </div>

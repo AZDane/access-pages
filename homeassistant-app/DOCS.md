@@ -995,3 +995,21 @@ and reopen before saving. Device selection and permissions stay in the main
 editor. The owner session is required; a preview link alone cannot save.
 
 Turn off **Show arrange handles** to check the final guest spacing before saving.
+
+
+### Guest logo and language
+
+In **Edit**, **Show Access Pages branding** controls the logo at the top of
+the guest page. The small Access Pages logo in the footer is always visible.
+
+**Default guest language** offers Automatic (the guest's browser), English,
+Thai, Dutch, Spanish, French, German and Danish. **Show language selector on
+guest page** lets guests change the language and remember their choice in
+that browser. When hidden, the owner-selected language always applies,
+including when the browser has a previously saved choice. Automatic still
+uses the browser's language when the selector is hidden. Existing pages
+continue with Automatic and a visible selector.
+
+These settings change the interface language. Add translated titles, welcome
+messages and device names under **Optional guest translations** when needed;
+otherwise the original owner wording is used.

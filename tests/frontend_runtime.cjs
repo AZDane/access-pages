@@ -139,6 +139,7 @@ function harness(name, api) {
     t: (key, values = {}) => key.replace(/\{([a-z_]+)\}/g, (match, name) => values[name] ?? match),
     translatedPage: page => page,
     guestLanguage: () => "en",
+    configureGuestLanguage: () => {},
     initializeLanguages: () => Promise.resolve(),
     AccessConnectionError: class AccessConnectionError extends Error {},
   });

@@ -39,6 +39,8 @@ const areaOrderList = document.getElementById("area-order-list");
 const areaOrderUnavailable = document.getElementById("area-order-unavailable");
 const compactCardsInput = document.getElementById("compact-cards");
 const guestColumnsInput = document.getElementById("guest-columns");
+const defaultGuestLanguageInput = document.getElementById("default-guest-language");
+const showLanguageSelectorInput = document.getElementById("show-language-selector");
 const showBrandingInput = document.getElementById("show-branding");
 const expandableDetailsInput = document.getElementById("expandable-details");
 const pageIdInput = document.getElementById("page-id");
@@ -1586,7 +1588,7 @@ function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
     proximityEnabledInput.checked, proximityRadiusInput.value,
     groupByAreaInput.checked, compactCardsInput.checked, guestColumnsInput.value,
-    showBrandingInput.checked, expandableDetailsInput.checked, translationsDraft, resourceDraft()]);
+    showBrandingInput.checked, defaultGuestLanguageInput.value, showLanguageSelectorInput.checked, expandableDetailsInput.checked, translationsDraft, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -1671,6 +1673,8 @@ function blankPage() {
     compact_cards: false,
     columns: "auto",
     show_branding: true,
+    guest_language: "auto",
+    show_language_selector: true,
     expandable_details: false,
     proximity: {enabled: false, radius_meters: 500},
     resources: [],
@@ -2765,6 +2769,8 @@ function prepareEditor(page, existing) {
   compactCardsInput.checked = Boolean(page.compact_cards);
   guestColumnsInput.value = page.columns || "auto";
   showBrandingInput.checked = page.show_branding !== false;
+  defaultGuestLanguageInput.value = page.guest_language || "auto";
+  showLanguageSelectorInput.checked = page.show_language_selector !== false;
   expandableDetailsInput.checked = page.expandable_details === true;
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
   proximityRadiusInput.value = page.proximity?.radius_meters || 500;
@@ -2933,6 +2939,8 @@ function buildPagePayload() {
     compact_cards: compactCardsInput.checked,
     columns: guestColumnsInput.value,
     show_branding: showBrandingInput.checked,
+    guest_language: defaultGuestLanguageInput.value,
+    show_language_selector: showLanguageSelectorInput.checked,
     expandable_details: expandableDetailsInput.checked,
     translations: structuredClone(translationsDraft),
     proximity: {

@@ -2,6 +2,9 @@
 
 ## 0.1.189
 
+- Restore the top guest-page logo under Show Access Pages branding; always keep the small footer logo visible.
+- Choose the default guest language in Edit and optionally hide the guest language selector. A hidden selector always uses the owner's selected language.
+
 - Keep the Preview toolbar and Arrange layout buttons compact and within the screen on phones and tablets.
 - Dropping on any part of a card now moves the dragged card into that position, including across rows.
 - Replace ambiguous up/down arrows with Earlier/Later ordering controls.

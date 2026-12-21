@@ -155,9 +155,25 @@
                     placeholder="Front-door and cat-feeding access while we are away."></textarea>
         </label>
 
+        <label>
+          <span>Default guest language</span>
+          <select id="default-guest-language" aria-label="Default guest language">
+            <option value="auto">Automatic (guest's browser)</option>
+            <option value="en">English</option><option value="th">Thai — ไทย</option>
+            <option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option>
+            <option value="fr">French — Français</option><option value="de">German — Deutsch</option>
+            <option value="da">Danish — Dansk</option>
+          </select>
+          <small>Used unless the guest chooses another language. When the selector is hidden, this setting always applies.</small>
+        </label>
+        <label class="proximity-toggle">
+          <input id="show-language-selector" type="checkbox" checked>
+          <span>Show language selector on guest page<small>Let guests choose their language.</small></span>
+        </label>
+
         <details id="guest-translations-editor" class="wide">
           <summary>Optional guest translations</summary>
-          <p>Guests can choose English, Thai, Dutch, Spanish, French or German. Add your own translated names and welcome text here. Empty fields use the original wording above.</p>
+          <p>The guest interface supports English, Thai, Dutch, Spanish, French, German and Danish. Add your own translated names and welcome text here. Empty fields use the original wording above.</p>
           <label>Translation language<select id="translation-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
           <div id="translation-fields" class="form-grid"></div>
         </details>
@@ -187,7 +203,7 @@
         </label>
         <label class="proximity-toggle">
           <input id="show-branding" type="checkbox" checked>
-          <span>Show Access Pages branding<small>Small branding in the guest-page footer.</small></span>
+          <span>Show Access Pages branding<small>Show the logo at the top of the guest page. The small footer logo is always shown.</small></span>
         </label>
         <label class="wide proximity-toggle">
           <input id="expandable-details" type="checkbox">

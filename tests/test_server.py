@@ -913,6 +913,7 @@ class ParameterValidationTests(unittest.TestCase):
             compact_result = object.__new__(Handler)._public_page({
                 **page, "compact_cards": True, "columns": "4",
                 "show_branding": False, "expandable_details": True,
+                "guest_language": "th", "show_language_selector": False,
             })
         self.assertFalse(result["compact_cards"])
         self.assertTrue(compact_result["compact_cards"])
@@ -921,6 +922,8 @@ class ParameterValidationTests(unittest.TestCase):
         self.assertFalse(result["expandable_details"])
         self.assertEqual(compact_result["columns"], "4")
         self.assertFalse(compact_result["show_branding"])
+        self.assertEqual(compact_result["guest_language"], "th")
+        self.assertFalse(compact_result["show_language_selector"])
         self.assertTrue(compact_result["expandable_details"])
 
         camera_page = {

@@ -659,7 +659,13 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
             resource["remote_profile"] = remote_profile
         resources.append(resource)
 
-    from localization import validate_translations
+    from localization import LANGUAGES, validate_translations
+    guest_language = payload.get("guest_language", "auto")
+    if guest_language not in ("auto", *LANGUAGES):
+        raise PageConfigError("Choose a supported guest language or auto")
+    show_language_selector = payload.get("show_language_selector", True)
+    if not isinstance(show_language_selector, bool):
+        raise PageConfigError("show_language_selector must be true or false")
     try:
         translations = validate_translations(payload.get("translations", {}), {r["id"] for r in resources})
     except ValueError as error:
@@ -673,6 +679,8 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
         "compact_cards": compact_cards,
         "columns": columns,
         "show_branding": show_branding,
+        "guest_language": guest_language,
+        "show_language_selector": show_language_selector,
         "expandable_details": expandable_details,
         "translations": translations,
         "proximity": {
@@ -703,6 +711,8 @@ def page_admin_view(page: dict) -> dict:
         "compact_cards": page.get("compact_cards", False),
         "columns": page.get("columns", "auto"),
         "show_branding": page.get("show_branding", True),
+        "guest_language": page.get("guest_language", "auto"),
+        "show_language_selector": page.get("show_language_selector", True),
         "expandable_details": page.get("expandable_details", False),
         "translations": page.get("translations", {}),
         "proximity": page.get("proximity", {

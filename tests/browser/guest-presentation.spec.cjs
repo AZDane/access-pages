@@ -66,7 +66,8 @@ async function showGuest(page, data, theme = 'midnight') {
     const previous = reads;
     await page.clock.fastForward(3100);
     await expect.poll(() => reads).toBeGreaterThan(previous);
-    await expect(page.locator('#status')).toContainText(status === 200 ? 'Live status' : 'expired');
+    if (status === 200) await expect(page.locator('#status')).toHaveClass(/connected/);
+    else await expect(page.locator('#status')).toContainText('expired');
   }};
 }
 
@@ -138,6 +139,7 @@ for (const [theme, colorScheme] of [['midnight', 'dark'], ['home_assistant', 'li
     await expect(page.locator('#description')).toHaveText(data.description);
     await expect(page.locator('#description')).toBeVisible();
     await expect(page.locator('#guest-branding')).toBeHidden();
+    await expect(page.locator('#guest-footer-branding')).toBeVisible();
     if (process.env.LAYOUT_SCREENSHOT_DIR) {
       await page.setViewportSize({width: 1180, height: 820});
       await page.screenshot({path: path.join(process.env.LAYOUT_SCREENSHOT_DIR, `${theme}-${colorScheme}-tablet.png`), fullPage: true});
@@ -471,3 +473,32 @@ for (const language of ['en', 'th', 'nl', 'es', 'fr', 'de', 'da']) {
     });
   });
 }
+
+
+test('hidden language selector uses owner language and footer branding stays visible', async ({page}) => {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('access-pages-language')) localStorage.setItem('access-pages-language', 'en');
+  });
+  const data = guestPage();
+  data.guest_language = 'da';
+  data.show_language_selector = false;
+  const session = await showGuest(page, data);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'da');
+  await expect(page.locator('#guest-language')).toBeHidden();
+  await expect(page.locator('#guest-branding')).toBeVisible();
+  await expect(page.locator('#guest-branding img[alt="Access Pages"]')).toBeVisible();
+  await expect(page.locator('#guest-footer-branding')).toBeVisible();
+  data.show_branding = false;
+  data.guest_language = 'de';
+  await session.refresh();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await expect(page.locator('#guest-branding')).toBeHidden();
+  await expect(page.locator('#guest-footer-branding')).toBeVisible();
+  data.show_language_selector = true;
+  await session.refresh();
+  await expect(page.locator('#guest-language')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.locator('#guest-language').selectOption('th');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'th');
+});

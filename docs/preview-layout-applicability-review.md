@@ -42,3 +42,23 @@ list, exact installed module checks, runtime checks, manifest, review deadline,
 and fail-closed handling remain unchanged. Original publisher records are
 retained in release artifacts. The updated commit must pass fresh validation
 of both final images before publication.
+
+## Guest presentation settings source review
+
+The added `guest_language` and `show_language_selector` fields change
+`/app/pages.py`, `/app/server.py`, and `/app/ha_broker.py`. They validate a
+supported language/Automatic and a strict boolean, persist them through the
+existing page store, and expose them as presentation fields in both guest
+response paths. There are no new imports or AST call names, network clients,
+parsers, subprocesses, or native-library calls. Authorization and resource
+selection are unchanged.
+
+Source-derived expected runtime inventories update only those three file
+hashes relative to the previously validated layout inventory. Fresh collection
+from each final image must match before publication:
+
+- amd64: `02ce0ee5082efdd156b832b55d2e73c96d20fd9170724d12ed96725aad33dfec`
+- arm64: `4577c96b9ffa7e84ff94473f0189be4052050111f85827ed736137b12ee5fcf6`
+
+Other inventory entries, collector hashes, native evidence, decisions and
+review deadlines remain unchanged.

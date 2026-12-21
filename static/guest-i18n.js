@@ -1,7 +1,9 @@
 export const languages = Object.freeze({en: "English", th: "ไทย", nl: "Nederlands", es: "Español", fr: "Français", de: "Deutsch", da: "Dansk"});
 let catalog = {};
 let language = "en";
-let preference = "auto";
+let preference = null;
+let pageLanguage = "auto";
+let showSelector = true;
 const storageKey = "access-pages-language";
 
 export function chooseLanguage(preferred, browserLanguages = []) {
@@ -44,8 +46,25 @@ function translateStatic() {
   });
 }
 
+export function configureGuestLanguage(page) {
+  pageLanguage = Object.hasOwn(languages, page.guest_language) ? page.guest_language : "auto";
+  showSelector = page.show_language_selector !== false;
+  const selected = showSelector ? (preference || pageLanguage) : pageLanguage;
+  const nextLanguage = chooseLanguage(selected, navigator.languages || [navigator.language]);
+  const select = document.getElementById("guest-language");
+  if (select.value !== selected) select.value = selected;
+  select.closest(".guest-language-label").classList.toggle("hidden", !showSelector);
+  if (language !== nextLanguage) {
+    language = nextLanguage;
+    translateStatic();
+  }
+}
+
 export async function initializeLanguages(onChange) {
-  try { preference = localStorage.getItem(storageKey) || "auto"; } catch { /* Private browsing can disable storage. */ }
+  try {
+    const stored = localStorage.getItem(storageKey);
+    preference = stored === "auto" || Object.hasOwn(languages, stored) ? stored : null;
+  } catch { /* Private browsing can disable storage. */ }
   language = chooseLanguage(preference, navigator.languages || [navigator.language]);
   try {
     const response = await fetch(new URL("./guest-translations.json", import.meta.url), {
@@ -56,6 +75,7 @@ export async function initializeLanguages(onChange) {
   const select = document.getElementById("guest-language");
   select.value = Object.hasOwn(languages, preference) ? preference : "auto";
   select.addEventListener("change", () => {
+    if (!showSelector) return;
     preference = select.value;
     try { localStorage.setItem(storageKey, preference); } catch { /* Optional preference only. */ }
     language = chooseLanguage(preference, navigator.languages || [navigator.language]);

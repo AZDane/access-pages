@@ -50,21 +50,28 @@ class PageStoreTests(unittest.TestCase):
         page = validate_page(VALID_PAGE)
         self.assertEqual(page["columns"], "auto")
         self.assertTrue(page["show_branding"])
+        self.assertEqual(page["guest_language"], "auto")
+        self.assertTrue(page["show_language_selector"])
         self.assertFalse(page["expandable_details"])
         for columns in ("auto", "1", "2", "3", "4"):
             with self.subTest(columns=columns), tempfile.TemporaryDirectory() as directory:
                 store = PageStore(Path(directory))
                 saved = store.create({**VALID_PAGE, "columns": columns,
-                                      "show_branding": False, "expandable_details": True})
+                                      "show_branding": False, "expandable_details": True,
+                                      "guest_language": "da", "show_language_selector": False})
                 loaded = page_admin_view(store.load(saved["id"]))
                 self.assertEqual(loaded["columns"], columns)
                 self.assertFalse(loaded["show_branding"])
+                self.assertEqual(loaded["guest_language"], "da")
+                self.assertFalse(loaded["show_language_selector"])
                 self.assertTrue(loaded["expandable_details"])
                 self.assertEqual(loaded["resources"], page["resources"])
                 self.assertEqual(loaded["description"], VALID_PAGE["description"])
         for key, values in {
             "columns": (0, 3, True, "5", "0", None, [], {}),
             "show_branding": ("false", 0, None),
+            "guest_language": ("xx", "", None, True, [], {}),
+            "show_language_selector": ("false", 0, None),
             "expandable_details": ("true", 1, None),
         }.items():
             for value in values:

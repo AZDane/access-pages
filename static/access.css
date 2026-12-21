@@ -1185,6 +1185,10 @@ footer a:hover {
 /* Guest presentation. Auto retains the existing card arrangement. Explicit
    column counts opt into a wider, ordered grid with content-sized cards. */
 .guest-header { margin-bottom: 10px; }
+.guest-header-branding { display: flex; align-items: center; justify-content: center;
+  gap: 12px; width: min(100%, 340px); margin: 0 auto 18px; }
+.guest-header-branding .guest-brand-mark { width: 56px; height: 56px; object-fit: contain; flex: 0 0 auto; }
+.guest-header-branding .access-pages-wordmark { width: calc(100% - 68px); height: auto; min-width: 0; }
 .guest-header h1 { font-size: clamp(1.5rem, 4vw, 1.8rem); overflow-wrap: anywhere; }
 .guest-header p { margin: 6px 0 0; overflow-wrap: anywhere; }
 #description:empty { display: none; }
