@@ -1,6 +1,6 @@
 # Guest languages — review candidate
 
-Guests can use English, Thai, Dutch, Spanish, French, or German. Automatic
+Guests can use English, Thai, Dutch, Spanish, French, German, or Danish. Automatic
 selection follows the browser's supported language preferences. The selector
 overrides that choice on the same browser; unavailable translations fall back
 to English. Administration remains in English.
@@ -27,7 +27,7 @@ contacted by guest browsers.
 
 ## Review before release
 
-All five non-English translations require fluent-speaker review, especially
+All six non-English translations require fluent-speaker review, especially
 climate modes, security/expiry wording, and the tone of Thai guest instructions.
 Automated completeness and placeholder checks do not establish translation
 quality. No physical Samsung device or Peter's light integrations were tested.

@@ -158,7 +158,7 @@
         <details id="guest-translations-editor" class="wide">
           <summary>Optional guest translations</summary>
           <p>Guests can choose English, Thai, Dutch, Spanish, French or German. Add your own translated names and welcome text here. Empty fields use the original wording above.</p>
-          <label>Translation language<select id="translation-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option></select></label>
+          <label>Translation language<select id="translation-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
           <div id="translation-fields" class="form-grid"></div>
         </details>
 
@@ -454,7 +454,7 @@
             <span><strong>Email guest invitation</strong><small id="invitation-email-help">Send the link without requiring email verification.</small></span>
             <input id="send-invitation" type="checkbox">
           </label>
-  <label>Invitation language<select id="invitation-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option></select><small>Used for invitation and verification emails. Guests can change the page language on their device.</small></label>
+  <label>Invitation language<select id="invitation-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select><small>Used for invitation and verification emails. Guests can change the page language on their device.</small></label>
         <label id="verification-email-field" class="wide hidden">
             <span>Guest email</span>
             <input id="verification-email" type="email" maxlength="254"
@@ -640,7 +640,7 @@
       <div class="schedule-fields">
         <label class="wide">Guest<select id="schedule-guest"><option value="">New guest</option></select><small id="schedule-guest-help">Choose an existing guest to add another schedule to their timeline.</small></label>
         <label>Guest name<input id="schedule-name" required maxlength="120" autocomplete="name"></label>
-        <label>Email language<select id="schedule-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option></select></label>
+        <label>Email language<select id="schedule-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
 <label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>
         <label>Schedule<select id="schedule-kind"><option value="once">One-time date</option><option value="weekly">Repeat weekly</option></select></label>
         <label>Send invitation<select id="schedule-delivery"><option value="day_before">24 hours before</option><option value="hour_before">1 hour before</option><option value="at_start">When access starts</option><option id="schedule-immediate" value="immediate">Immediately after saving</option></select><small>Email timing does not change the access window. If the chosen email time has already passed, the invitation is queued after saving. The configured invitation lifetime horizon applies; LayerV account limits apply in LayerV mode.</small></label>

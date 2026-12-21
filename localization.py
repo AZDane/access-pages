@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-LANGUAGES = ("en", "th", "nl", "es", "fr", "de")
+LANGUAGES = ("en", "th", "nl", "es", "fr", "de", "da")
 
 
 def language_code(value):
@@ -37,7 +37,7 @@ def translate(key, language="en", **values):
 
 def validate_translations(value, resource_ids):
     if not isinstance(value, dict) or set(value) - set(LANGUAGES):
-        raise ValueError("Choose only the six supported guest languages")
+        raise ValueError("Choose only supported guest languages")
     result = {}
     for language, fields in value.items():
         if not isinstance(fields, dict) or set(fields) - {"title", "description", "resource_names"}:

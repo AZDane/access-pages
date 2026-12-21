@@ -35,6 +35,8 @@ class LocalizationTests(unittest.TestCase):
         self.assertEqual(browser_language("ja, th-TH;q=0.9, en;q=0.5"), "th")
         self.assertEqual(browser_language("fr;q=0, de-DE;q=0.8"), "de")
         self.assertEqual(browser_language("unsupported;q=1"), "en")
+        self.assertEqual(browser_language("da-DK, en;q=0.5"), "da")
+        self.assertEqual(translate("Turn on", "da"), "Tænd")
         self.assertEqual(translate("Close", "unsupported"), "Close")
         self.assertEqual(translate("Unknown integration label", "th"), "Unknown integration label")
         self.assertIn("23", translate("Set to {value}", "nl", value=23))

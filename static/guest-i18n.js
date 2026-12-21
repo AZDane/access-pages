@@ -1,4 +1,4 @@
-export const languages = Object.freeze({en: "English", th: "ไทย", nl: "Nederlands", es: "Español", fr: "Français", de: "Deutsch"});
+export const languages = Object.freeze({en: "English", th: "ไทย", nl: "Nederlands", es: "Español", fr: "Français", de: "Deutsch", da: "Dansk"});
 let catalog = {};
 let language = "en";
 let preference = "auto";

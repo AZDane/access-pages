@@ -335,9 +335,9 @@ test.describe('guest language fallback', () => {
     expect(session.errors).toEqual([]);
   });
 });
-for (const language of ['en', 'th', 'nl', 'es', 'fr', 'de']) {
+for (const language of ['en', 'th', 'nl', 'es', 'fr', 'de', 'da']) {
   test.describe(`guest language ${language}`, () => {
-    test.use({locale: `${language}-${language === 'en' ? 'US' : language.toUpperCase()}`});
+    test.use({locale: `${language}-${language === 'en' ? 'US' : language === 'da' ? 'DK' : language.toUpperCase()}`});
     test('automatic language, owner copy, manual selection, expiry and responsive text', async ({page}) => {
       const data = guestPage();
       data.title = 'Owner original title';
