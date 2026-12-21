@@ -18,3 +18,27 @@ collector hashes, and review deadline remain unchanged.
 
 - arm64: `e9df5e9c2bae784f1c58aea669646406bbb5a72f0e3225828ad9394aa2e89701`
 - amd64: `bfd2f7f0014d24f6a704642484f854df5cbbed80cfcded8110e5c3a426efc958`
+
+## Publisher closure reviewed on 2026-12-21
+
+Preview 0.1.189 publication stopped when the publisher closed the HTTP advisory
+for the Python version already installed in the pinned base image. Direct
+publisher records and retained Preview 0.1.187 records were compared using the
+existing material-scope fingerprint. The only material differences in both
+records are `latest_event_status: fixed` and an affected-range fixed boundary
+of `3.15.3_git20261218-r0`. The failed candidate's package inventory has that
+exact version; its installed HTTP/IMAP hashes and runtime regression gate pass.
+No package, CVE, description, exploit condition, or other material field changed.
+
+Reviewed publisher records:
+
+- [amd64 HTTP advisory](https://advisories.cgr.dev/chainguard/v3/osv/CGA-p76g-c237-jqf3.json):
+  `bd4f6a2daffb2d1b6715455689f770372bb3d4c756cec26369535d3be8b6b345`
+- [ARM64 HTTP advisory](https://advisories.cgr.dev/chainguard/v3/osv/CGA-fh8c-8553-wx8j.json):
+  `0dc11a11242ab17ceeece8a5c6c07fde500fa4fec10cfc4a452cfe62ec5bf11d`
+
+Only these two expected publisher fingerprints are updated. The advisory watch
+list, exact installed module checks, runtime checks, manifest, review deadline,
+and fail-closed handling remain unchanged. Original publisher records are
+retained in release artifacts. The updated commit must pass fresh validation
+of both final images before publication.
