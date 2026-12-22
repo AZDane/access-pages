@@ -142,6 +142,40 @@ class BackportEvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Missing original publisher record'):
             self.verify()
 
+    def test_retained_imap_closure_requires_exact_reviewed_scope_on_both_architectures(self):
+        for architecture, machine, advisory_id in (
+                ('amd64', 'x86_64', 'CGA-m8px-jh69-pj3g'),
+                ('arm64', 'aarch64', 'CGA-6xgj-68hx-crr2')):
+            record = json.loads((ROOT / 'tests/fixtures/publisher-2026-12-22' /
+                                 (advisory_id + '.json')).read_text())
+            self.assertEqual(advisory_fingerprint(record),
+                             PATCHED_PUBLISHER_SHA256[architecture][advisory_id])
+            records = {key: {'id': key, 'upstream': [cve],
+                            'affected': [{'package': {'name': 'python-3.15'}}]}
+                       for key, cve in PATCHED_IDS[architecture].items()}
+            records[advisory_id] = record
+            self.decision['architecture'] = architecture
+            self.observations['machine'] = machine
+            self.write_evidence()
+            other_records = {key: advisory_fingerprint(value) for key, value in records.items()
+                             if key != advisory_id}
+            with patch.dict(PATCHED_PUBLISHER_SHA256[architecture], other_records):
+                verify(self.inventory, IMAGE, architecture, self.directory, records, now=NOW)
+                previous = deepcopy(record)
+                for affected in previous['affected']:
+                    affected['ranges'][0]['events'] = [{'introduced': '0'}]
+                    for component in affected['ecosystem_specific']['components']:
+                        component['latest_event_status'] = 'unfixed'
+                self.assertEqual(advisory_fingerprint(previous),
+                                 PATCHED_PUBLISHER_PRE_CLOSURE_SHA256[architecture][advisory_id])
+                verify(self.inventory, IMAGE, architecture, self.directory,
+                       {**records, advisory_id: previous}, now=NOW)
+                changed = deepcopy(record)
+                changed['affected'][0]['ranges'][0]['events'][1]['fixed'] = 'unreviewed-version'
+                with self.assertRaisesRegex(ValueError, 'publisher advisory changed'):
+                    verify(self.inventory, IMAGE, architecture, self.directory,
+                           {**records, advisory_id: changed}, now=NOW)
+
     def test_expired_or_modified_manifest_is_not_a_resolution(self):
         with self.assertRaises(ValueError):
             self.verify(now=datetime(2027, 2, 26, tzinfo=timezone.utc))
