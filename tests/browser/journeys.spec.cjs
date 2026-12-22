@@ -24,6 +24,14 @@ test.beforeEach(async ({context}) => {
   });
 });
 
+// A live refresh can still be in a route.fetch callback after the final
+// assertion. Finish those callbacks before Playwright disposes their responses.
+// Keep errors visible; do not use ignoreErrors or retry a failed journey.
+test.afterEach(async ({context}) => {
+  for (const page of context.pages()) await page.unrouteAll({behavior: 'wait'});
+  await context.unrouteAll({behavior: 'wait'});
+});
+
 test('owner creates, edits and previews a page inside an ingress iframe', async ({page, request}) => {
   const escapedRequests = [];
   page.on('request', req => {
