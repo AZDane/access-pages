@@ -2,7 +2,7 @@
 
 import importlib.util
 from email.message import Message
-from io import BytesIO
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import datetime
 from unittest.mock import Mock, patch
 
 from guest_access import BackupGeneration, GuestAccessState, certificate_expiry, durable_write, local_certificate_allowed, local_dns_allowed, validate_local_config
@@ -47,6 +48,94 @@ class GuestAccessSecurityTests(unittest.TestCase):
         self.assertEqual(generation.check(initialized=True), 'rollback')
         generation.included.write_bytes(backup)
         self.assertEqual(generation.check(initialized=True), 'rollback')
+
+    def test_dns_update_audit_records_observed_addresses_and_reason_without_secrets(self):
+        worker = load_worker('local_provisioner')
+        config = {'hostname': 'test.duckdns.org', 'private_ip': '192.168.1.5',
+                  'duckdns_token': 'synthetic-private-token', 'acme_email': 'private@example.com'}
+        output = StringIO()
+        def records(_host, kind, base):
+            if 'google' in base:
+                raise OSError('sensitive error synthetic-private-token')
+            return {'192.168.1.9'} if kind == 'A' else set()
+        with (patch.object(worker, '_resolver_records', side_effect=records),
+              patch.object(worker, '_duckdns_update') as update,
+              patch('sys.stdout', output)):
+            worker._update_dns(config, 'dns_mismatch')
+        update.assert_called_once_with(config)
+        events = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual([e['event'] for e in events],
+                         ['local_dns_update_started', 'local_dns_update_accepted'])
+        started = events[0]
+        self.assertEqual(started['reason'], 'dns_mismatch')
+        self.assertEqual(started['intended'], {'A': ['192.168.1.5'], 'AAAA': []})
+        self.assertEqual(started['observed_before'], [
+            {'resolver': 'cloudflare', 'A': ['192.168.1.9'], 'AAAA': []},
+            {'resolver': 'google', 'A': None, 'AAAA': None}])
+        for event in events:
+            self.assertTrue(event['timestamp'].endswith('Z'))
+            self.assertIsNotNone(datetime.fromisoformat(event['timestamp']).tzinfo)
+        for secret in ('synthetic-private-token', 'private@example.com', 'sensitive error'):
+            self.assertNotIn(secret, output.getvalue())
+
+    def test_failed_dns_update_is_logged_without_claiming_success_or_leaking_error(self):
+        worker = load_worker('local_provisioner')
+        output = StringIO()
+        with (patch.object(worker, '_observed_dns', return_value=[]),
+              patch.object(worker, '_duckdns_update', side_effect=RuntimeError('private-token')),
+              patch('sys.stdout', output)):
+            with self.assertRaises(RuntimeError):
+                worker._update_dns({'hostname': 'test.duckdns.org', 'private_ip': '192.168.1.5'}, 'startup')
+        events = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual([e['event'] for e in events],
+                         ['local_dns_update_started', 'local_dns_update_failed'])
+        self.assertEqual(events[-1]['error_type'], 'RuntimeError')
+        self.assertNotIn('private-token', output.getvalue())
+
+    def test_provisioner_audit_distinguishes_restart_mismatch_and_configuration(self):
+        worker = load_worker('local_provisioner')
+        config = {'hostname': 'test.duckdns.org', 'private_ip': '192.168.1.5'}
+        changed = {**config, 'private_ip': '192.168.1.6'}
+        config_file = self.root / 'config.json'
+        config_file.write_text('{}')
+        token = self.root / 'token'
+        token.write_text('synthetic-token')
+        sequence = []
+        with (patch.object(worker, 'CONFIG', config_file),
+              patch.object(worker, 'TOKEN', token),
+              patch.object(worker.os, 'getuid', return_value=2109),
+              patch.object(worker.os, 'getgid', return_value=2109),
+              patch.object(worker, 'validate_local_config', side_effect=[config, config, changed]),
+              patch.object(worker, 'verify_public_dns', side_effect=['good', 'mismatch', 'good']),
+              patch.object(worker, '_status', side_effect=lambda _c, state, *args: sequence.append(state)),
+              patch.object(worker, '_update_dns', side_effect=lambda _c, reason: sequence.append(reason)),
+              patch.object(worker, '_install_certificate'),
+              patch.object(worker.time, 'sleep', side_effect=[None, None, StopIteration]),
+              patch('sys.stdout', StringIO())):
+            with self.assertRaises(StopIteration):
+                worker.run()
+        self.assertEqual(sequence, ['pending', 'startup', 'good', 'mismatch',
+                                    'dns_mismatch', 'pending', 'configuration_changed', 'good'])
+
+    def test_certificate_audit_excludes_captured_tool_output(self):
+        worker = load_worker('local_provisioner')
+        config = {'hostname': 'test.duckdns.org', 'acme_email': 'private@example.com'}
+        for returncode in (0, 1):
+            output = StringIO()
+            result = Mock(returncode=returncode, stdout='private-key', stderr='private-token')
+            with (patch.object(worker.subprocess, 'run', return_value=result),
+                  patch('sys.stdout', output)):
+                if returncode:
+                    with self.assertRaises(RuntimeError):
+                        worker._lego(config, worker.PRODUCTION, self.root / 'production')
+                else:
+                    worker._lego(config, worker.PRODUCTION, self.root / 'production')
+            events = [json.loads(line) for line in output.getvalue().splitlines()]
+            self.assertEqual(events[0]['event'], 'local_certificate_operation_started')
+            self.assertEqual(events[-1]['event'], 'local_certificate_operation_' +
+                             ('failed' if returncode else 'completed'))
+            for secret in ('private-key', 'private-token', 'private@example.com'):
+                self.assertNotIn(secret, output.getvalue())
 
     def test_dns_good_is_bound_to_hostname_ip_and_freshness(self):
         path = self.root / 'dns.json'

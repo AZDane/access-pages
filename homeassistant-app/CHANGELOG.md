@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.193
+
+- Stable hotfix based on 0.1.189. Does not include Preview's Wall Tablet mode or multi-day calendar changes.
+- Fix guest pages stuck at “Loading available controls…” by allowing the guest language module, translations, theme stylesheet and Thai font through the isolated guest endpoint. Keep owner-only assets blocked.
+- Add UTC-stamped local DuckDNS update and certificate-operation diagnostics, including update triggers and observed DNS values, without logging credentials.
+
 ## 0.1.189
 
 - Restore the top guest-page logo under Show Access Pages branding; always keep the small footer logo visible.
