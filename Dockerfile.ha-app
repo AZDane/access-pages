@@ -12,6 +12,7 @@ FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d1bc0f00c05a24cd683
 WORKDIR /src
 COPY go.mod ./
 COPY cmd/guest-endpoint ./cmd/guest-endpoint
+COPY static ./static
 ARG TARGETOS
 ARG TARGETARCH
 RUN go test ./cmd/guest-endpoint \
