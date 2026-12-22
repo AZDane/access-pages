@@ -16,15 +16,20 @@ mode. A Wi-Fi QR joins the network; it does not grant network reachability.
 1. Complete the existing Local-only HTTPS setup in Access Pages Preview.
 2. Edit a page, select **Wall Tablet mode**, choose its approved controls and
    save. Existing branding, language, proximity and layout settings still apply.
-3. Select **Manage tablets and Wi-Fi**, enter a recognizable tablet name and
-   create a one-time pairing link. Open that link on the intended tablet within
-   ten minutes and select **Pair this tablet**. Bookmark the resulting clean URL.
-   Pair each tablet separately. Do not distribute pairing links to guests.
-4. Under **Guests → Add guest → Scheduled access**, choose **Wall Tablet QR**.
-   Set the visit's start, end and timezone. No email setup or guest-by-guest
-   approval is needed. Ordinary email schedules remain available; only visits
-   with Wall Tablet QR delivery drive the tablet display.
-5. Optionally save Wi-Fi details in Manage tablets and Wi-Fi. In Edit, enable
+3. From the page list, select **Wall Tablet** (or **Open Wall Tablet setup**
+   in Edit). In **1. Pair a tablet**, enter a recognizable tablet name and select
+   **Generate pairing QR**. Scan that QR with the intended tablet's camera,
+   open it in the browser the tablet will use, and select **Pair this tablet**.
+   If already using the tablet, select **Open pairing page** instead, or copy
+   the pairing link. The QR is single-use and expires after ten minutes; it is
+   owner setup, never a guest invitation. Bookmark the resulting clean URL.
+   Pairing does not require an active visit. Pair each tablet separately.
+4. In **2. Visits**, select **Add visit**. Set the visit name, start, end and
+   timezone. No email setup or guest-by-guest approval is needed. Edit, pause,
+   resume and delete tablet visits here. Ordinary email invitations remain under
+   **Guests → Add guest → Scheduled access** and do not offer tablet delivery.
+   Pausing scheduled email guests leaves tablet visits unchanged.
+5. Optionally save network details under **3. Wi-Fi (optional)**. In Edit, enable
    **Show a Join Wi-Fi card on the tablet** and optionally **Keep the Wi-Fi card
    visible between visits**. Passwords are never read back into the editor.
 6. Open Preview → Arrange layout to position the QR cards along with controls.
@@ -34,7 +39,7 @@ Pairing uses a page-scoped, Secure, HttpOnly browser cookie. Reloads, normal
 browser restarts and App restarts retain enrollment. Clearing browser data,
 private-browser eviction or browser privacy policies may remove it and require
 pairing again. The cookie is renewed while the tablet is used. Revoke a named
-tablet from Manage tablets and Wi-Fi. Disabling Wall Tablet mode, changing access
+tablet from **Wall Tablet → Pair a tablet → Enrolled tablets**. Disabling Wall Tablet mode, changing access
 mode or restoring a backup revokes enrollment; switching back does not revive it.
 
 ## Visit behavior and existing limits

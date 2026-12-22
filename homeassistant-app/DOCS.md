@@ -1030,6 +1030,11 @@ otherwise the original owner wording is used.
 
 Local-only pages can pair a dedicated wall tablet and show a shared guest QR during calendar visits, plus an optional Wi-Fi QR card. Each tablet has separate revocable authorization; phones use ordinary guest sessions. Tablets and phones must reach the local Access Pages HTTPS endpoint. Intended for trusted environments. Calendar visits can last from 2 minutes up to the configured qURL lifetime (default 30 days), including multi-day stays.
 
+Open **Wall Tablet** directly from the page list. Use **Pair a tablet** for its
+one-time setup QR, **Visits** for access dates, and **Wi-Fi** for optional network
+details. Pairing does not require an active visit. Regular scheduled email
+invitations remain under **Guests**.
+
 See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/codex/wall-tablet-local-preview/docs/wall-tablet.md).
 
 ## Local DNS diagnostics

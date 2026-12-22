@@ -44,7 +44,7 @@ test('wall pairing, QR separation, responsive layout, offline expiry and revocat
   }
 });
 
-test('owner arranges tablet QR placeholders and manages pairing without exposing Wi-Fi in Preview', async ({page,request}) => {
+test('owner arranges tablet QR placeholders and manages pairing without exposing Wi-Fi in Preview', async ({page,request}, testInfo) => {
   await request.post('/__wall/setup');
   const prefix = '/api/hassio_ingress/browser-test';
   try {
@@ -72,11 +72,31 @@ test('owner arranges tablet QR placeholders and manages pairing without exposing
     await expect(entry).toBeVisible();
     await entry.locator('..').locator('..').getByRole('button',{name:'Edit',exact:true}).click();
     await expect(page.getByLabel('Wall Tablet mode', {exact:false})).toBeChecked();
-    await page.getByRole('button',{name:'Manage tablets and Wi-Fi',exact:true}).click();
+    await page.getByRole('button',{name:'Open Wall Tablet setup',exact:true}).click();
     await expect(page.getByText('Browser tablet',{exact:false})).toBeVisible();
     await page.getByLabel('Tablet name',{exact:true}).fill('Owner test tablet');
-    await page.getByRole('button',{name:'Create one-time pairing link',exact:true}).click();
+    await page.clock.install();
+    await page.getByRole('button',{name:'Generate pairing QR',exact:true}).click();
     await expect(page.locator('#tablet-pair-result a')).toHaveAttribute('href', /#pair=/);
+    await expect(page.getByRole('img', {name:'One-time tablet pairing QR'})).toBeVisible();
+    await expect(page.locator('#tablet-pair-result')).toContainText('Owner setup only');
+    for (const viewport of [{width:390,height:844},{width:820,height:1180},{width:1180,height:820}]) {
+      await page.setViewportSize(viewport);
+      expect(await page.locator('#tablet-dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect((await page.getByRole('img', {name:'One-time tablet pairing QR'}).boundingBox()).width).toBeGreaterThan(180);
+      await page.locator('#tablet-dialog').screenshot({path:testInfo.outputPath(`tablet-setup-${viewport.width}.png`)});
+    }
+    await page.getByRole('button',{name:'3. Wi-Fi (optional)',exact:true}).click();
+    const checkbox = page.locator('#tablet-hidden');
+    expect((await checkbox.boundingBox()).width).toBeLessThan(30);
+    expect((await checkbox.boundingBox()).height).toBeLessThan(30);
+    await page.locator('#tablet-dialog').screenshot({path:testInfo.outputPath('tablet-wifi.png')});
+    await page.getByRole('button',{name:'1. Pair a tablet',exact:true}).click();
+    await page.clock.fastForward(601000);
+    await expect(page.locator('#tablet-pair-result')).toContainText('Pairing QR expired');
+    await expect(page.locator('#tablet-pair-result svg')).toHaveCount(0);
+    await page.getByRole('button',{name:'Close',exact:true}).click();
+    await expect(page.locator('#tablet-pair-result')).toBeEmpty();
     await expect(page.locator('#tablet-password')).toHaveValue('');
   } finally { await request.post('/__wall/reset'); }
 });
@@ -89,9 +109,13 @@ test('owner schedules and edits multi-day visits with responsive date fields', a
   try {
     await page.goto(`${prefix}/`);
     const card = page.locator('.page-card').filter({hasText:'Guestroom'});
-    await card.getByRole('button',{name:'Guests',exact:true}).click();
-    await page.locator('#add-user').click();
-    await page.locator('#add-schedule').click();
+    await card.getByRole('button',{name:'Wall Tablet',exact:true}).click();
+    await page.getByRole('button',{name:'2. Visits',exact:true}).click();
+    await page.getByRole('button',{name:'Add visit',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Add visit',exact:true})).toBeVisible();
+    await expect(page.locator('#schedule-email')).toBeHidden();
+    await expect(page.locator('#schedule-channel')).toBeHidden();
+    await expect(page.locator('#schedule-guest')).toBeHidden();
     await page.locator('#schedule-name').fill('Two week visit');
     await page.locator('#schedule-date').fill('2099-01-01');
     await page.locator('#schedule-end-date').fill('2099-01-15');
@@ -113,9 +137,10 @@ test('owner schedules and edits multi-day visits with responsive date fields', a
     const row = listing.schedules.find(s => s.definition.label === 'Two week visit');
     savedId = row.id;
     expect(row.definition.end_day_offset).toBe(14);
-    const guest = page.locator('.scheduled-guest').filter({hasText:'Two week visit'});
-    await guest.getByRole('button',{name:'View details for Two week visit',exact:true}).click();
-    await guest.getByRole('button',{name:'Edit',exact:true}).click();
+    expect(row.definition.channel).toBe('tablet');
+    await expect(page.locator('#schedule-list')).not.toContainText('Two week visit');
+    const guest = page.locator('.tablet-visit').filter({hasText:'Two week visit'});
+    await guest.getByRole('button',{name:'Edit visit',exact:true}).click();
     await expect(page.locator('#schedule-end-date')).toHaveValue('2099-01-15');
     await page.locator('#schedule-kind').selectOption('weekly');
     await expect(page.locator('#schedule-end-date-field')).toBeHidden();

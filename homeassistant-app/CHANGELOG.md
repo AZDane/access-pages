@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.195
+
+- Give Wall Tablet its own setup entry on the page list, with separate Pair a tablet, Visits and Wi-Fi screens. Keep ordinary email scheduling in Guests.
+- Generate a locally rendered, one-time pairing QR with an expiry countdown and copy/open-link alternatives. Pairing works before a visit is scheduled.
+- Keep tablet visits out of the scheduled guest list and preserve them when pausing scheduled email guests. Clearly label page-wide access revocation.
+- Fix tablet setup button contrast, checkbox sizing and responsive layout. Preserve existing enrollment, visit dates, permissions and guest behavior.
+
 ## 0.1.194
 
 - Bring the 0.1.193 guest-loading hotfix and UTC DNS diagnostics into Preview while retaining Wall Tablet mode and multi-day calendar visits.

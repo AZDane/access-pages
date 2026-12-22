@@ -177,8 +177,8 @@
           <p>Tablets and phones must reach the local Access Pages HTTPS endpoint. Calendar visits cannot overlap. Visits use the configured qURL lifetime limit (up to 30 days).</p>
           <label class="proximity-toggle"><input id="tablet-wifi-enabled" type="checkbox"><span>Show a Join Wi-Fi card on the tablet</span></label>
           <label class="proximity-toggle"><input id="tablet-wifi-between-visits" type="checkbox"><span>Keep the Wi-Fi card visible between visits</span></label>
-          <button id="manage-tablets" type="button" class="secondary">Manage tablets and Wi-Fi</button>
-          <small>Save this page first. Use Guests → Add guest → Scheduled access → Wall Tablet QR to schedule visits. Arrange QR cards in Preview.</small>
+          <button id="manage-tablets" type="button" class="secondary">Open Wall Tablet setup</button>
+          <small>Save this page, then open Wall Tablet setup to pair a tablet and plan visits. You can also open it directly from the page list. Arrange QR cards in Preview.</small>
         </section>
         <details id="guest-translations-editor" class="wide">
           <summary>Optional guest translations</summary>
@@ -658,19 +658,37 @@
     </div>
   </dialog>
 
-  <dialog id="tablet-dialog" class="user-dialog">
-    <div class="panel"><div class="secure-access-heading"><h2>Wall tablets</h2><button type="button" id="close-tablets">Close</button></div>
-      <p>Pair each tablet separately. Open its one-time link in the browser you will use on the tablet. Clearing browser data requires pairing again.</p>
-      <label>Tablet name<input id="tablet-name" maxlength="80" autocomplete="off"></label>
-      <button type="button" id="pair-new-tablet">Create one-time pairing link</button>
-      <p id="tablet-pair-result" class="tablet-pair-result"></p><div id="tablet-list"></div>
-      <h3>Wi-Fi card</h3><p>These details are shown only on paired tablets. Use the page checkboxes to show the card and optionally keep it visible between visits.</p>
-      <label>Network name (SSID)<input id="tablet-ssid" autocomplete="off"></label>
-      <label>Security<select id="tablet-security"><option value="WPA">WPA / WPA2 Personal</option><option value="nopass">Open network</option></select></label>
-      <label>Password<input id="tablet-password" type="password" autocomplete="new-password"><small>Leave blank to keep the saved password.</small></label>
-      <label><input id="tablet-hidden" type="checkbox">Hidden network</label>
-      <button type="button" id="save-tablet-wifi">Save Wi-Fi details</button><button type="button" id="remove-tablet-wifi" class="secondary">Remove Wi-Fi details</button>
+  <dialog id="tablet-dialog" class="user-dialog" aria-labelledby="tablet-title">
+    <div class="panel">
+      <div class="secure-access-heading"><div><p class="eyebrow">Local-only access</p><h2 id="tablet-title">Wall Tablet</h2><p id="tablet-page-name"></p></div><button type="button" id="close-tablets" class="secondary">Close</button></div>
+      <p>Tablets and phones must reach your local Access Pages HTTPS address. Pairing stays in place between visits.</p>
+      <nav class="tablet-tabs" aria-label="Wall Tablet setup">
+        <button type="button" class="secondary" data-tablet-tab="pair" aria-pressed="true">1. Pair a tablet</button>
+        <button type="button" class="secondary" data-tablet-tab="visits" aria-pressed="false">2. Visits</button>
+        <button type="button" class="secondary" data-tablet-tab="wifi" aria-pressed="false">3. Wi-Fi (optional)</button>
+      </nav>
       <p id="tablet-status" role="status"></p>
+      <section id="tablet-panel-pair">
+        <div id="tablet-pair-form"><h3>Pair a tablet</h3>
+        <p>Give the tablet a name, then generate its setup QR. No visit is needed to pair it.</p>
+        <label>Tablet name<input id="tablet-name" maxlength="80" autocomplete="off" placeholder="For example, Guestroom iPad"></label>
+        <button type="button" id="pair-new-tablet" class="primary">Generate pairing QR</button></div>
+        <div id="tablet-pair-result" class="tablet-pair-result" aria-live="polite"></div>
+        <h3>Enrolled tablets</h3><p>Each tablet has its own authorization. Clearing its browser data requires pairing again.</p><div id="tablet-list"></div>
+      </section>
+      <section id="tablet-panel-visits" class="hidden">
+        <h3>Visits</h3><p>During a visit, the tablet shows room controls and an “Open room controls” QR for phones. Access ends with the visit; the tablet stays enrolled. Visits cannot overlap.</p>
+        <button type="button" id="add-tablet-visit" class="primary">Add visit</button><button type="button" id="refresh-tablet-visits" class="secondary">Refresh visits</button>
+        <p id="tablet-visit-help" role="status"></p><div id="tablet-visit-list"></div>
+      </section>
+      <section id="tablet-panel-wifi" class="hidden">
+        <h3>Wi-Fi card (optional)</h3><p>These details are shown only on paired tablets. In page settings, choose whether to show the card and keep it visible between visits. A Wi-Fi QR joins the network; it does not pair a tablet.</p>
+        <label>Network name (SSID)<input id="tablet-ssid" autocomplete="off"></label>
+        <label>Security<select id="tablet-security"><option value="WPA">WPA / WPA2 Personal</option><option value="nopass">Open network</option></select></label>
+        <label>Password<input id="tablet-password" type="password" autocomplete="new-password"><small>Leave blank to keep the saved password.</small></label>
+        <label class="tablet-check"><input id="tablet-hidden" type="checkbox"><span>Hidden network</span></label>
+        <button type="button" id="save-tablet-wifi" class="primary">Save Wi-Fi details</button><button type="button" id="remove-tablet-wifi" class="secondary">Remove Wi-Fi details</button>
+      </section>
     </div>
   </dialog>
   <dialog id="schedule-dialog" class="user-dialog" aria-labelledby="schedule-title">
@@ -679,9 +697,9 @@
       <p id="schedule-delivery-help">A fresh invitation is emailed at your chosen delivery time. Access opens only at the scheduled start. Permissions and proximity follow this Access Page. Delivery may arrive late; access always ends at the original time.</p>
       <div class="schedule-fields">
         <label class="wide">Guest<select id="schedule-guest"><option value="">New guest</option></select><small id="schedule-guest-help">Choose an existing guest to add another schedule to their timeline.</small></label>
-        <label>Guest name<input id="schedule-name" required maxlength="120" autocomplete="name"></label>
+        <label><span id="schedule-name-label">Guest name</span><input id="schedule-name" required maxlength="120" autocomplete="name"></label>
         <label>Email language<select id="schedule-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
-<label class="wide">Invitation delivery<select id="schedule-channel"><option value="email">Email invitation</option><option value="tablet">Wall Tablet QR</option></select><small>Wall Tablet QR appears during the visit. Anyone scanning it can use the shared controls until the scheduled end.</small></label>
+<label class="wide hidden">Invitation delivery<select id="schedule-channel" disabled><option value="email">Email invitation</option><option value="tablet">Wall Tablet QR</option></select><small>Wall Tablet QR appears during the visit. Anyone scanning it can use the shared controls until the scheduled end.</small></label>
 <label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>
         <label>Schedule<select id="schedule-kind"><option value="once">One-time date</option><option value="weekly">Repeat weekly</option></select></label>
         <label>Send invitation<select id="schedule-delivery"><option value="day_before">24 hours before</option><option value="hour_before">1 hour before</option><option value="at_start">When access starts</option><option id="schedule-immediate" value="immediate">Immediately after saving</option></select><small>Email timing does not change the access window. If the chosen email time has already passed, the invitation is queued after saving. The configured invitation lifetime horizon applies; LayerV account limits apply in LayerV mode.</small></label>
