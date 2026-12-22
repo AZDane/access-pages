@@ -1,0 +1,84 @@
+{
+  "affected": [
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "sqlite",
+            "component_purl": "pkg:apk/sqlite@3.55.0-r0",
+            "component_type": "apk",
+            "component_version": "3.55.0-r0",
+            "latest_event_status": "detection",
+            "latest_event_timestamp": "2026-12-22T12:02:33Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Chainguard",
+        "name": "sqlite",
+        "purl": "pkg:apk/chainguard/sqlite?arch=x86_64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    },
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "sqlite",
+            "component_purl": "pkg:apk/sqlite@3.55.0-r0",
+            "component_type": "apk",
+            "component_version": "3.55.0-r0",
+            "latest_event_status": "detection",
+            "latest_event_timestamp": "2026-12-22T12:02:33Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Wolfi",
+        "name": "sqlite",
+        "purl": "pkg:apk/wolfi/sqlite?arch=x86_64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    }
+  ],
+  "id": "CGA-v77q-hrc9-ccv8",
+  "modified": "2026-12-22T12:02:33Z",
+  "published": "2026-12-22T12:02:33Z",
+  "references": null,
+  "schema_version": "1.7.5",
+  "severity": null,
+  "upstream": [
+    "CVE-2026-152923",
+    "GHSA-fv2q-r7jf-cppj"
+  ]
+}

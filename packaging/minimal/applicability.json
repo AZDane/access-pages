@@ -81,6 +81,10 @@
         "CGA-xmhc-x696-2775": {
           "cve": "CVE-2026-146837",
           "sha256": "8351131259696cd1091e9898032686c36a713adfd26ca20ebbe8a288fefbfd62"
+        },
+        "CGA-v77q-hrc9-ccv8": {
+          "cve": "CVE-2026-152923",
+          "sha256": "c13df42037f75f4a0fcb712dfd3efaf0c408745918d56034f35c164e7809fe5e"
         }
       },
       "collector_sha256": {
@@ -174,6 +178,14 @@
         "CGA-w692-fvpv-j2jv": {
           "cve": "CVE-2026-146837",
           "sha256": "f60dcbc01a4c8be9431cb23800c56888ca42209f8c6913f12fb0fe99d89b14d9"
+        },
+        "CGA-q8r4-w6px-5j89": {
+          "cve": "CVE-2026-152923",
+          "sha256": "08c35e503f2531c8da7bdfda5d831fb70334ea888df1d818265e4376cb6e3f55"
+        },
+        "CGA-wq6r-2g26-jrf9": {
+          "cve": "CVE-2026-152923",
+          "sha256": "8223e5cb827671998be0fb93b86f9a8ac8ed1c856a25f885823b1b40a36ecbb4"
         }
       },
       "collector_sha256": {
@@ -197,7 +209,8 @@
     "packaging/minimal/prepare.py": "0b11b8a3b6a4e1f7305a45a090febf0f155fbd440f8427ec508cb5e7083e5aec",
     "security/runtime_backports.py": "72fa74b6242e0fafb0d99dd73aa4cf4b6d34d7415343c0a7e4693857d3d63ff4",
     "tests/check_packaged_image.sh": "919c90e5394bb85759d872cc036faf78ea2eb04fd2e69d88ca98ab1f26bde4ee",
-    "tests/packaged_local_worker_probe.py": "f394888234fcaf88ead31b480b9a5d55a7c3a6de9a8a07d126c6c37b3c82b9b7"
+    "tests/packaged_local_worker_probe.py": "f394888234fcaf88ead31b480b9a5d55a7c3a6de9a8a07d126c6c37b3c82b9b7",
+    "security/sqlite_fts_review.py": "2512ce68799a2e03f151563842518a9273c933cbf1fbef3d09e56e7bd41f9ff1"
   },
   "decisions": {
     "CVE-2026-115456": {
@@ -243,6 +256,10 @@
     "CVE-2026-19552": {
       "disposition": "unreachable",
       "reason": "No ssl.get_server_certificate consumer."
+    },
+    "CVE-2026-152923": {
+      "disposition": "unreachable",
+      "reason": "FTS5 is not used: all 190 application SQL calls are constant and contain no virtual tables, FTS or auxiliary search functions. Exact image-matched source, the sole stdlib SQLite binding consumer, no CLI, and no extension/deserialization paths are required by sqlite_fts_review.py. This does not assert that SQLite is patched."
     }
   },
   "owner": "Access Pages maintainer",

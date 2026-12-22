@@ -6,6 +6,8 @@
 - Fix guest pages stuck at “Loading available controls…” by allowing the guest language module, translations, theme stylesheet and Thai font through the isolated guest endpoint. Keep owner-only assets blocked.
 - Add UTC-stamped local DuckDNS update and certificate-operation diagnostics, including update triggers and observed DNS values, without logging credentials.
 
+- Refresh reviewed publisher closure records and add an image-bound assessment of the unused SQLite FTS5 path; retain security checks and existing review deadlines.
+
 ## 0.1.189
 
 - Restore the top guest-page logo under Show Access Pages branding; always keep the small footer logo visible.

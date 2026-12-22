@@ -67,14 +67,9 @@ and the verifier still requires its exact reviewed fingerprint.
 | arm64 | CGA-qhpf-j4c6-m43f | CVE-2026-146837 | 2.44-r38 | fb148d23caf6bd4799703ebb35fd07c60cf82f8189154c86e8a593f50a51cd9f |
 | arm64 | CGA-w692-fvpv-j2jv | CVE-2026-146837 | 2.44-r38 | f60dcbc01a4c8be9431cb23800c56888ca42209f8c6913f12fb0fe99d89b14d9 |
 
-## Publication remains blocked
+## SQLite follow-up
 
-The retained OSV results also contain a new, unresolved SQLite finding,
-CVE-2026-152923 / GHSA-fv2q-r7jf-cppj. The matching records are
-CGA-v77q-hrc9-ccv8 (amd64 sqlite), CGA-q8r4-w6px-5j89 (arm64 sqlite),
-and CGA-wq6r-2g26-jrf9 (arm64 sqlite-libs). These are not covered by this
-incremental review and remain unresolved in the release gate. No exclusion
-or new applicability decision has been added. A dependency remediation or
-separate evidence-backed assessment is required before publication.
-
-Upstream advisory: https://github.com/advisories/GHSA-fv2q-r7jf-cppj
+The new SQLite finding initially blocked this incremental review. Its separate
+source- and image-bound assessment is documented in
+[sqlite-fts5-review-2026-12-22.md](sqlite-fts5-review-2026-12-22.md).
+Fresh required CI and release-image checks must pass before publication.

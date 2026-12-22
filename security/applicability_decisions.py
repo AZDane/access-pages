@@ -11,9 +11,11 @@ from pathlib import Path
 import re
 
 try:
+    from .sqlite_fts_review import verify_sqlite_fts
     from .collect_applicability import validate_runtime
     from .advisory_scope import advisory_fingerprint
 except ImportError:
+    from sqlite_fts_review import verify_sqlite_fts
     from collect_applicability import validate_runtime
     from advisory_scope import advisory_fingerprint
 
@@ -25,7 +27,7 @@ GLIBC_RECIPE = '90dac8124b4045b40fd63e3cbd7ea5e506cd8d5b'
 REVIEWED_CVES = GLIBC_FIXES | {'CVE-2026-16052', 'CVE-2026-19552',
                  'CVE-2026-137951', 'CVE-2026-137992', 'CVE-2026-139881',
                  'CVE-2026-115456', 'CVE-2026-125709',
-                 'CVE-2026-141595', 'CVE-2026-141596'}
+                 'CVE-2026-141595', 'CVE-2026-141596', 'CVE-2026-152923'}
 
 
 def digest(data):
@@ -163,7 +165,7 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
     required = {'Dockerfile.ha-app', 'homeassistant-app/apparmor.txt',
                 '.dockerignore', 'packaging/minimal/prepare.py',
                 'packaging/minimal/apparmor.txt', 'security/runtime_backports.py',
-                'packaging/minimal/patches/manifest.json'}
+                'packaging/minimal/patches/manifest.json', 'security/sqlite_fts_review.py'}
     if not required <= set(policy['controls_sha256']):
         raise ValueError('Missing applicability controls')
     observed = json.loads((directory / 'evidence.json').read_text())
@@ -186,6 +188,7 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
     verify_glibc_fixes(runtime, native, architecture)
     verify_glibc_consumers(native)
     verify_expat_consumers(runtime, native)
+    verify_sqlite_fts(runtime, native, root)
     collectors = {'collect_applicability.py', 'runtime_applicability.py', 'verify_unreachable.py'}
     if set(observed['collector_sha256']) != collectors:
         raise ValueError('Incomplete collector provenance')
