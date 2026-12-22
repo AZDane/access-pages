@@ -1,0 +1,90 @@
+{
+  "affected": [
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "glibc-2.44",
+            "component_purl": "pkg:apk/glibc-2.44@2.44-r35",
+            "component_type": "apk",
+            "component_version": "2.44-r35",
+            "latest_event_status": "fixed",
+            "latest_event_timestamp": "2026-12-22T01:39:02Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Chainguard",
+        "name": "glibc-2.44",
+        "purl": "pkg:apk/chainguard/glibc-2.44?arch=x86_64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.44-r38"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    },
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "glibc-2.44",
+            "component_purl": "pkg:apk/glibc-2.44@2.44-r35",
+            "component_type": "apk",
+            "component_version": "2.44-r35",
+            "latest_event_status": "fixed",
+            "latest_event_timestamp": "2026-12-22T01:39:02Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Wolfi",
+        "name": "glibc-2.44",
+        "purl": "pkg:apk/wolfi/glibc-2.44?arch=x86_64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.44-r38"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    }
+  ],
+  "id": "CGA-xmhc-x696-2775",
+  "modified": "2026-12-22T09:19:55Z",
+  "published": "2026-12-17T13:35:54Z",
+  "references": null,
+  "schema_version": "1.7.5",
+  "severity": null,
+  "upstream": [
+    "CVE-2026-146837",
+    "GHSA-6x5v-fg4j-mr8r"
+  ]
+}

@@ -20,7 +20,7 @@
         },
         "CGA-fg25-xqx2-4xhv": {
           "cve": "CVE-2026-19552",
-          "sha256": "49c180d867cd835017859b2d5772bb7daf6ba6fb7f74a7a597e381c22379d289"
+          "sha256": "525040d04cfb5091c949efd3e27f2bbf716e8b81aefabccf012dc43459974e47"
         },
         "CGA-gprm-jj6v-qrhg": {
           "cve": "CVE-2026-139881",
@@ -28,15 +28,15 @@
         },
         "CGA-j2fc-7pmf-m8vx": {
           "cve": "CVE-2026-146837",
-          "sha256": "d32c1dd67bea55f7c19dceca74ca01c8e5529259fb842ec432175136e83b10cb"
+          "sha256": "2adf450f03140075dc0deaaa22ba8bf579a528bc07696a0807e89264eb2091f9"
         },
         "CGA-mj98-xvc8-76m8": {
           "cve": "CVE-2026-16052",
-          "sha256": "1b6c252c8b67f5bda123d48f95f0ef5c5d45bccf59d4a3612da5d8b3e5bfc077"
+          "sha256": "e1295494651228479a0f28058d48c2fc6fde9b5d1afcc9ce6db2154f39d48a33"
         },
         "CGA-mx57-2j7q-2rhp": {
           "cve": "CVE-2026-145112",
-          "sha256": "df9dd685f6cc590ae2b3f72c7b3ef307d5fc6bf4ffc383a67406efb7d20ab400"
+          "sha256": "802b2c2eecf4bb5728748dfd6fcd234d5b050187518aa856c7b2d944762d3e91"
         },
         "CGA-mxrq-8359-fj56": {
           "cve": "CVE-2026-115456",
@@ -44,7 +44,7 @@
         },
         "CGA-q5f8-h633-w9r7": {
           "cve": "CVE-2026-146837",
-          "sha256": "5526130ce132fb847e8789e98ab240d2b739f44b8ab96f2b125846e0e37f6cd2"
+          "sha256": "08dc0355bf2c8da6cf463f865e9cfcfcb5fae15898ae2b517acb060109f7634e"
         },
         "CGA-q5jg-3m24-m822": {
           "cve": "CVE-2026-141595",
@@ -52,7 +52,7 @@
         },
         "CGA-qr4r-229h-87g5": {
           "cve": "CVE-2026-145112",
-          "sha256": "a94f644d1131a2e8fd0bc6c076dc75ad2228969c7eed7d70d30d8ae800bdb5b0"
+          "sha256": "9bd95a13cc26915af96256823857ef6035c413f9b061390656553aefe317c47c"
         },
         "CGA-rx9x-336j-gvcq": {
           "cve": "CVE-2026-141595",
@@ -72,7 +72,7 @@
         },
         "CGA-xhm5-5mwj-gpg9": {
           "cve": "CVE-2026-145112",
-          "sha256": "b4504531ff8f433d8f485abe060327e836e934269cd830cd1258214186782e2e"
+          "sha256": "f09f239cb01336edd84dcda8e88197f93e2a98e1065e4a2a7bdd7c96d025acb8"
         },
         "CGA-xj93-rrvr-mvww": {
           "cve": "CVE-2026-139881",
@@ -80,7 +80,7 @@
         },
         "CGA-xmhc-x696-2775": {
           "cve": "CVE-2026-146837",
-          "sha256": "77341690225132ab78d65c02e42109ef1eb8d9d1c9f8225a3edfbff31c39bf48"
+          "sha256": "8351131259696cd1091e9898032686c36a713adfd26ca20ebbe8a288fefbfd62"
         }
       },
       "collector_sha256": {
@@ -89,8 +89,8 @@
         "verify_unreachable.py": "4f7bfffc89cf99cd5c776428482611084bba82fd2bd7252071edf21cd2665f0b"
       },
       "inputs_sha256": {
-        "native.json": "1e05b2e508ef42950d5eec15a875c385e806f9930f5a2082bc0bad8d04763b4a",
-        "runtime.json": "58facb462ca60c2be665323d754931dadab7662a8bcfb942136f0822d7e1733b"
+        "native.json": "346aaebb5a8c939c829e573ebd16390643f35079d843d091748ee273969181ff",
+        "runtime.json": "f6bf468e0bfed4a8799850f7c3168b0732e7158c2ea73cf8aff2004223eea040"
       }
     },
     "arm64": {
@@ -105,7 +105,7 @@
         },
         "CGA-6m32-3xmq-q2fw": {
           "cve": "CVE-2026-145112",
-          "sha256": "06f9b3a27709b4a26cf8dc1b933eed53b8f7091f713c7cc65095085dc6fcb2dd"
+          "sha256": "612f1ac04698052fa3ca9554c4b79255bbfe966cfaa683aa917d00296679faa8"
         },
         "CGA-7277-4rgw-f2cf": {
           "cve": "CVE-2026-139881",
@@ -113,11 +113,11 @@
         },
         "CGA-74hh-3h7m-hwp2": {
           "cve": "CVE-2026-19552",
-          "sha256": "f4910dea36fd6da8820be886a7c568c07aa58b557a65bb0f55aafc90d7a32536"
+          "sha256": "4d8d78c4c50885e302404772cf604c1a06ec166077fcc3e310e7eed72dc37129"
         },
         "CGA-8w8c-h2fm-635f": {
           "cve": "CVE-2026-145112",
-          "sha256": "4a73ddbd0dae98ebeea9be36c85789ac03106ee178dd6b25c2d32b54c59e0e75"
+          "sha256": "ee5bac47c22d07551fcecc8cb2f08f23f39a11c12bc8b903475bd293968e3e0a"
         },
         "CGA-952c-9x6v-3rxh": {
           "cve": "CVE-2026-137951",
@@ -129,7 +129,7 @@
         },
         "CGA-9m3c-7g25-798x": {
           "cve": "CVE-2026-16052",
-          "sha256": "7a6c5c34897195b9cab622b932dc4d133bf137f5490cd3bc75edd883ef20d211"
+          "sha256": "6e306fe80d3c2056070e000ccefe0936e3c8397c938685da0132f889ad4a2195"
         },
         "CGA-9q42-pjc3-4q8c": {
           "cve": "CVE-2026-141595",
@@ -141,7 +141,7 @@
         },
         "CGA-h638-88cj-g268": {
           "cve": "CVE-2026-145112",
-          "sha256": "3b9401d2f9b5eb62c3cf7c2313ddd43b760d9fe669503d3e27cb84f6757f79f5"
+          "sha256": "39ee145dc371065bfd7ce3d1fc235751665932ed65aa628cd3f4fa2f4dde5046"
         },
         "CGA-jjp2-fcfv-6qhw": {
           "cve": "CVE-2026-137951",
@@ -157,7 +157,7 @@
         },
         "CGA-m62m-76qq-qxqh": {
           "cve": "CVE-2026-146837",
-          "sha256": "12317515530ac966fb33e7765068133eafd99d0e71590bc17ff37d722ce46781"
+          "sha256": "1c6c2cc26edd860f2b77381d66f953baa9c76a0939ffd70cdbd27dda596fb2a7"
         },
         "CGA-mq4f-5m3j-4g4p": {
           "cve": "CVE-2026-141596",
@@ -169,11 +169,11 @@
         },
         "CGA-qhpf-j4c6-m43f": {
           "cve": "CVE-2026-146837",
-          "sha256": "46b803749eff9b51c4c2a649cbfb5d02491964913ae722b2639b433d5fb2bdf9"
+          "sha256": "fb148d23caf6bd4799703ebb35fd07c60cf82f8189154c86e8a593f50a51cd9f"
         },
         "CGA-w692-fvpv-j2jv": {
           "cve": "CVE-2026-146837",
-          "sha256": "5134c05f3f6da23583007bc3efc8be0c3446cf98ed5ef68b0388528c071533f6"
+          "sha256": "f60dcbc01a4c8be9431cb23800c56888ca42209f8c6913f12fb0fe99d89b14d9"
         }
       },
       "collector_sha256": {
@@ -182,14 +182,14 @@
         "verify_unreachable.py": "4f7bfffc89cf99cd5c776428482611084bba82fd2bd7252071edf21cd2665f0b"
       },
       "inputs_sha256": {
-        "native.json": "24ba33a2f7b2264921a38cf6191a4b064e1eca39a706a5155c4242d97bfa010d",
-        "runtime.json": "cbf709cefc49f94b906e8ca21bc13928a87c23a74e1fe1b7aa6a0e84c8c4fc05"
+        "native.json": "846c474ee116c1b280832d75c4e69c5f1ff02ea95575378632db4ccad7a56e39",
+        "runtime.json": "2a61681a1f7b0875e0457fd0d71eb321cc7c019896df1e8cc1e053848b0c1ea1"
       }
     }
   },
   "controls_sha256": {
     ".dockerignore": "0d263ae8a9e03d59745c88a6713e0aea3925955235102b2283cdd38a0b8bbc6d",
-    "Dockerfile.ha-app": "48692347ab5e2cc389b2206495a62f7a600157067124983b8fb78cff0e7e5290",
+    "Dockerfile.ha-app": "7e28508824208e02da492cd3ef40024cec2d24e8ec6def16dd4cb37871b90994",
     "homeassistant-app/apparmor.txt": "f92163348a49c2910f686b8cfc6efecb2330a529f490c8a76bf25529cb556b44",
     "packaging/minimal/apparmor.txt": "506f110b08c3788acdf51d76a4d31f0657b2df414974c71bc35a9e6d909c8852",
     "packaging/minimal/patches/CVE-2026-115559.patch": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
