@@ -1031,3 +1031,12 @@ otherwise the original owner wording is used.
 Local-only pages can pair a dedicated wall tablet and show a shared guest QR during calendar visits, plus an optional Wi-Fi QR card. Each tablet has separate revocable authorization; phones use ordinary guest sessions. Tablets and phones must reach the local Access Pages HTTPS endpoint. Intended for trusted environments. Calendar visits can last from 2 minutes up to the configured qURL lifetime (default 30 days), including multi-day stays.
 
 See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/codex/wall-tablet-local-preview/docs/wall-tablet.md).
+
+## Local DNS diagnostics
+
+Local-only DuckDNS updates now emit structured App log events with explicit UTC
+timestamps, the reason (`startup`, `configuration_changed`, or `dns_mismatch`),
+observed before/after A and AAAA answers, and the intended records. Unavailable
+observations are `null`; an observed empty answer is `[]`. Resolver caches mean
+these observations are not authoritative DNS history. Provisioner startup and
+certificate operations are logged separately, without credentials or tool output.

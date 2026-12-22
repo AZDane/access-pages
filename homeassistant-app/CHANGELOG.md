@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.192
+
+- Fix guest pages stuck at “Loading available controls…” by allowing the guest language module, translations, theme stylesheet and Thai font through the isolated guest endpoint. Keep owner-only assets blocked.
+- Log local DuckDNS update attempts and results with UTC timestamps, the trigger, observed A/AAAA records and intended records. Distinguish unavailable DNS observations from empty answers; never log credentials.
+- Log provisioner startup and certificate-operation start/completion/failure to help investigate unattended DNS activity.
+
 ## 0.1.191
 
 - Allow multi-day calendar visits in Local-only and LayerV modes, up to the configured qURL lifetime (default 30 days), instead of a separate 24-hour visit cap.
