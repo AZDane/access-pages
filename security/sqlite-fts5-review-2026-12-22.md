@@ -75,3 +75,15 @@ requires reassessment. Review expires with the unchanged applicability policy.
 This assessment must still pass on fresh native CI images and the final
 release images. Local verification against retained evidence is not sufficient
 to publish by itself.
+
+## Additional amd64 publisher package record
+
+Release run 51148234744 discovered CGA-9353-957v-cmhp for amd64
+`sqlite-libs` 3.55.0-r0, the same CVE-2026-152923 / GHSA-fv2q-r7jf-cppj
+FTS5 issue already assessed above. The record covers the Chainguard and Wolfi
+x86_64 package identities, not a new vulnerability or library consumer.
+Both complete amd64 runtime/native inventories are byte-for-byte identical to
+the reviewed Preview inventories from run 51131577543. The exact SQLite
+library, sole Python binding and all 194 constant SQL calls remain checked.
+The raw record is retained and its full scope fingerprint is pinned;
+unknown or changed records still stop publication.

@@ -85,6 +85,10 @@
         "CGA-v77q-hrc9-ccv8": {
           "cve": "CVE-2026-152923",
           "sha256": "c13df42037f75f4a0fcb712dfd3efaf0c408745918d56034f35c164e7809fe5e"
+        },
+        "CGA-9353-957v-cmhp": {
+          "cve": "CVE-2026-152923",
+          "sha256": "8817663d0eb98c0f051b5260905ebe8398fc74aad9a2a16e139d6eb417d2c09a"
         }
       },
       "collector_sha256": {
