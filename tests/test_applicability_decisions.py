@@ -13,6 +13,7 @@ from security.applicability_decisions import (
     verify_glibc_consumers, verify_qurl,
 )
 from security.advisory_scope import advisory_fingerprint
+from security.sqlite_fts_review import SQL_COUNTS, verify_sqlite_fts
 
 
 class ApplicabilityDecisionTests(unittest.TestCase):
@@ -30,7 +31,11 @@ class ApplicabilityDecisionTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'reviewed control')
             self.policy['controls_sha256'][name] = digest(path.read_bytes())
-        files = {f'/app/{index}.py': 'b' * 64 for index in range(20)}
+        files = {}
+        for filename, count in {**{f'{i}.py': 0 for i in range(20)}, **SQL_COUNTS}.items():
+            source = ('db.execute("SELECT 1")\n' * count).encode()
+            (self.root / filename).write_bytes(source)
+            files['/app/' + filename] = digest(source)
         runtime = {'schema': 1, 'architecture': 'amd64',
                    'application': {'files': files, 'imports': {name: [] for name in files},
                                    'calls': {name: [] for name in files}},
@@ -44,6 +49,9 @@ class ApplicabilityDecisionTests(unittest.TestCase):
                    'python_tls': {'default_ciphers': ['TLS_AES_256_GCM_SHA384']}}
         self.write('runtime.json', runtime)
         self.write('native.json', [
+            {'path': '/usr/lib/libsqlite3.so.3.55.0', 'sha256': 'e' * 64, 'undefined': [], 'needed': []},
+            {'path': '/usr/lib/python3.15/lib-dynload/_sqlite3.cpython-315-x86_64-linux-gnu.so',
+             'sha256': 'e' * 64, 'undefined': [], 'needed': ['libsqlite3.so.0']},
             {'path': '/usr/lib/libc.so.6', 'sha256': 'e' * 64, 'undefined': [], 'needed': []},
             {'path': '/usr/lib/ld-linux-x86-64.so.2', 'sha256': 'd' * 64, 'undefined': [], 'needed': []},
             {'path': '/usr/lib/libexpat.so.1.14.0', 'sha256': 'e' * 64,
@@ -166,6 +174,33 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         self.save()
         with self.assertRaises(ValueError):
             self.check()
+
+    def test_sqlite_fts_rejects_dynamic_sql_extensions_and_changed_consumers(self):
+        runtime = json.loads((self.evidence / 'runtime.json').read_text())
+        native = json.loads((self.evidence / 'native.json').read_text())
+        verify_sqlite_fts(runtime, native, self.root)
+        source = self.root / 'activity.py'
+        original = source.read_bytes()
+        cases = [b'db.execute("SELECT 1")', b'db.execute(user_sql)', b'db.execute("CREATE VIRTUAL TABLE x USING fts5(y)")',
+                 b'db.execute("SELECT highlight(x,0) FROM x")', b'db.load_extension("module")',
+                 b'db.deserialize(data)', b'import ctypes', b'db.execute("ATTACH DATABASE x AS y")']
+        for bad in cases:
+            with self.subTest(source=bad):
+                source.write_bytes(original + bad)
+                runtime['application']['files']['/app/activity.py'] = digest(source.read_bytes())
+                with self.assertRaises(ValueError):
+                    verify_sqlite_fts(runtime, native, self.root)
+        source.write_bytes(original)
+        runtime['application']['files']['/app/activity.py'] = digest(original)
+        runtime['commands']['sqlite3'] = '/usr/bin/sqlite3'
+        with self.assertRaises(ValueError):
+            verify_sqlite_fts(runtime, native, self.root)
+        runtime['commands']['sqlite3'] = None
+        with self.assertRaises(ValueError):
+            verify_sqlite_fts(runtime, native + [{'path': '/app/new', 'needed': ['libsqlite3.so.0']}], self.root)
+        source.write_bytes(original + b'\n')
+        with self.assertRaises(ValueError):
+            verify_sqlite_fts(runtime, native, self.root)
 
     def test_expat_review_rejects_new_xml_import_or_native_consumer(self):
         runtime = json.loads((self.evidence / 'runtime.json').read_text())

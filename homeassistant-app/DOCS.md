@@ -1015,3 +1015,12 @@ choice to show the selector is preserved.
 These settings change the interface language. Add translated titles, welcome
 messages and device names under **Optional guest translations** when needed;
 otherwise the original owner wording is used.
+
+## Local DNS diagnostics
+
+Local-only DuckDNS updates now emit structured App log events with explicit UTC
+timestamps, the reason (`startup`, `configuration_changed`, or `dns_mismatch`),
+observed before/after A and AAAA answers, and the intended records. Unavailable
+observations are `null`; an observed empty answer is `[]`. Resolver caches mean
+these observations are not authoritative DNS history. Provisioner startup and
+certificate operations are logged separately, without credentials or tool output.

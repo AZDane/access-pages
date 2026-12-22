@@ -95,6 +95,23 @@ def unresolved_high_findings(report):
             if v['Severity'] in ('HIGH', 'CRITICAL')]
 
 
+def collect_publisher_records(records, watch, architecture):
+    # Retain and validate reviewed fix records even after OSV closes them.
+    policy = json.loads((ROOT / 'packaging/minimal/applicability.json').read_text())
+    ids = (set(records) | set(watch[architecture]) | set(PATCHED_IDS[architecture])
+           | set(policy['architectures'][architecture]['advisories']))
+    publisher = {}
+    for advisory_id in sorted(ids):
+        if advisory_id.startswith('CGA-'):
+            if not re.fullmatch(r'CGA-[a-z0-9-]+', advisory_id):
+                raise ValueError('Malformed Chainguard advisory ID')
+            data = fetch(BASE + advisory_id + '.json')
+            if data.get('id') != advisory_id or not data.get('affected'):
+                raise ValueError('Missing publisher advisory detail')
+            publisher[advisory_id] = data
+    return publisher
+
+
 def collect(image, report_path, architecture, output, runtime_evidence, applicability_evidence, version=None):
     output.mkdir(parents=True, exist_ok=False)
     report = json.loads(report_path.read_text())
@@ -146,17 +163,7 @@ def collect(image, report_path, architecture, output, runtime_evidence, applicab
                     records[record['id']] = record
 
     watch = json.loads((ROOT / 'packaging/minimal/advisory-watch.json').read_text())
-    # Retain and validate reviewed fix records even after OSV closes them.
-    ids = set(records) | set(watch[architecture]) | set(PATCHED_IDS[architecture])
-    publisher = {}
-    for advisory_id in sorted(ids):
-        if advisory_id.startswith('CGA-'):
-            if not re.fullmatch(r'CGA-[a-z0-9-]+', advisory_id):
-                raise ValueError('Malformed Chainguard advisory ID')
-            data = fetch(BASE + advisory_id + '.json')
-            if data.get('id') != advisory_id or not data.get('affected'):
-                raise ValueError('Missing publisher advisory detail')
-            publisher[advisory_id] = data
+    publisher = collect_publisher_records(records, watch, architecture)
     (output / 'publisher-advisories.json').write_text(json.dumps(publisher, indent=2, sort_keys=True))
     # Never silently accept a watch record disappearing from the matching feed.
     # A new fix or applicability decision needs a review of the watch list too.
