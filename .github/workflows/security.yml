@@ -90,6 +90,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-coverage-${{ github.sha }}
+          retention-days: 14
           path: coverage.xml
           if-no-files-found: error
 
@@ -140,6 +141,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: go-coverage-${{ github.sha }}
+          retention-days: 14
           path: coverage-go.out
           if-no-files-found: error
 
@@ -299,7 +301,7 @@ jobs:
             runtime-standalone/
             runtime-app/
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 14
 
       - name: Validate packaged application
         run: bash tests/check_packaged_image.sh access-pages-app:${{ matrix.arch }} ${{ matrix.arch }}
