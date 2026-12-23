@@ -696,10 +696,10 @@
     <form id="schedule-form" class="panel" novalidate>
       <div class="secure-access-heading"><h2 id="schedule-title">Schedule guest</h2><button id="close-schedule" class="secondary" type="button">Close</button></div>
       <p id="schedule-delivery-help">A fresh invitation is emailed at your chosen delivery time. Access opens only at the scheduled start. Permissions and proximity follow this Access Page. Delivery may arrive late; access always ends at the original time.</p>
+        <label><span id="schedule-name-label">Guest name</span><input id="schedule-name" required maxlength="120" autocomplete="name"></label>
       <div id="schedule-occupied-calendar" class="occupancy-calendar hidden"></div><p id="schedule-conflict" role="status"></p>
       <div class="schedule-fields">
         <label class="wide">Guest<select id="schedule-guest"><option value="">New guest</option></select><small id="schedule-guest-help">Choose an existing guest to add another schedule to their timeline.</small></label>
-        <label><span id="schedule-name-label">Guest name</span><input id="schedule-name" required maxlength="120" autocomplete="name"></label>
         <label>Email language<select id="schedule-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
 <label class="wide hidden">Invitation delivery<select id="schedule-channel" disabled><option value="email">Email invitation</option><option value="tablet">Wall Tablet QR</option></select><small>Wall Tablet QR appears during the visit. Anyone scanning it can use the shared controls until the scheduled end.</small></label>
 <label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>

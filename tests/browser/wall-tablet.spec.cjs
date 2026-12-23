@@ -292,3 +292,60 @@ test('calendar selects a same-day slot and a cross-month stay; Start now uses sa
     await request.post(`${endpoint}/${row.id}`,{data:{action:'delete'}});
   }finally{await request.post('/__wall/reset');}
 });
+
+test('guest colors, diagonal changeovers and selected stays agree across calendars', async ({page,request},testInfo)=>{
+  await request.post('/__wall/setup');
+  const prefix='/api/hassio_ingress/browser-test', endpoint=`${prefix}/api/admin/pages/wall-room/schedules`, ids=[];
+  try {
+    for(const [label,date,end_date,start_time,end_time] of [
+      ['Family A','2099-01-05','2099-01-10','12:00','10:00'],
+      ['Family B','2099-01-10','2099-01-13','10:00','09:00'],
+      ['Day visitor','2099-01-15','2099-01-15','10:00','14:00'],
+      ['Midnight stay','2099-01-20','2099-01-22','00:00','00:00'],
+    ]) {
+      const result=await request.post(endpoint,{data:{action:'save',definition:{label,date,end_date,start_time,end_time,kind:'once',timezone:'UTC',channel:'tablet',delivery:'at_start',verification_required:false}}});
+      expect(result.ok(),await result.text()).toBe(true);
+    }
+    const listing=await(await request.get(endpoint)).json();ids.push(...listing.schedules.map(s=>s.id));
+    await page.goto(`${prefix}/`);
+    await page.locator('.page-card').filter({hasText:'Guestroom'}).getByRole('button',{name:'Guests',exact:true}).click();
+    const calendar=page.locator('#tablet-guest-calendar');
+    const familyA=page.locator('#tablet-visit-list .tablet-visit').filter({hasText:'Family A'});
+    const familyB=page.locator('#tablet-visit-list .tablet-visit').filter({hasText:'Family B'});
+    await familyA.locator('summary').click();
+    const cell=date=>calendar.locator(`[data-date="2099-01-${date}"]`);
+    expect(listing.timezone).toBe('UTC');
+    for(const [day,pattern] of [['05','arrival'],['06','full'],['10','changeover'],['13','departure'],['15','same-day'],['20','full']]) await expect(cell(day)).toHaveAttribute('data-occupancy',pattern);
+    await expect(cell('22')).not.toHaveClass(/occupied/);
+    await expect(calendar.locator('.selected-guest-day')).toHaveCount(6);
+    const colorA=await familyA.evaluate(el=>el.style.getPropertyValue('--guest-color'));
+    const colorB=await familyB.evaluate(el=>el.style.getPropertyValue('--guest-color'));
+    expect(colorA).not.toBe(colorB);
+    const background=await cell('10').evaluate(el=>el.style.getPropertyValue('--booking-background'));
+    expect(background).toContain(colorA);expect(background).toContain(colorB);
+    await familyB.locator('summary').click();
+    await expect(calendar.locator('.selected-guest-day')).toHaveCount(4);
+    await expect(cell('05')).not.toHaveClass(/selected-guest-day/);
+    await expect(calendar.locator('.calendar-detail')).toContainText('Selected guest: Family B');
+    await cell('10').click();
+    await expect(calendar.locator('.calendar-detail')).toContainText('Family A');
+    await expect(calendar.locator('.calendar-detail')).toContainText('Family B');
+    await page.setViewportSize({width:820,height:1180});
+    await calendar.screenshot({path:testInfo.outputPath('colored-calendar.png')});
+    await page.getByRole('button',{name:'Add guest',exact:true}).click();
+    await page.locator('#schedule-timezone').selectOption('UTC');
+    await page.locator('#schedule-occupied-calendar input[type="month"]').fill('2099-01');
+    const formCalendar=page.locator('#schedule-occupied-calendar');
+    await expect(formCalendar.locator('[data-date="2099-01-10"]')).toHaveAttribute('data-occupancy','changeover');
+    expect(await formCalendar.locator('[data-date="2099-01-10"]').evaluate(el=>el.style.getPropertyValue('--booking-background'))).toContain(colorA);
+    expect(await page.locator('#schedule-name').evaluate(el=>Boolean(el.compareDocumentPosition(document.getElementById('schedule-occupied-calendar')) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    for(const width of [390,820]) {
+      await page.setViewportSize({width,height:1180});
+      expect(await page.locator('#schedule-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+      await page.locator('#schedule-dialog').screenshot({path:testInfo.outputPath(`colored-form-${width}.png`)});
+    }
+  } finally {
+    for(const id of ids) await request.post(`${endpoint}/${id}`,{data:{action:'delete'}});
+    await request.post('/__wall/reset');
+  }
+});

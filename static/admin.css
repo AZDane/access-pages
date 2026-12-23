@@ -1630,3 +1630,15 @@ input:disabled {
 .calendar-day:disabled { opacity:.4; cursor:not-allowed; }
 .calendar-heading input[type="month"] { width:auto; min-width:0; max-width:180px; }
 #schedule-selection { white-space:pre-line; }
+
+/* Booking colors remain visible beneath the date-range/guest-selection outline. */
+.calendar-grid .calendar-day.occupied { background: var(--booking-background); box-shadow: none; color: #fff; text-shadow: 0 1px 2px #091525; }
+.calendar-grid .calendar-day.selected-guest-day { outline: 3px solid #ffe29a; outline-offset: -3px; }
+.calendar-grid .calendar-day.selected-range { outline: 3px solid #70eaff; outline-offset: -3px; }
+.calendar-grid .calendar-day.range-edge { border-color: #70eaff; }
+.calendar-day-note { display: block; font-size: .6rem; line-height: 1.2; }
+.calendar-guest-key { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .6rem; font-size: .8rem; }
+.calendar-guest-key > span { display: inline-flex; align-items: center; gap: .4rem; overflow-wrap: anywhere; }
+.calendar-guest-key > span::before { content: ''; width: .75rem; height: .75rem; flex: 0 0 .75rem; border-radius: 50%; background: var(--guest-color); border: 1px solid #b6c7db; }
+#tablet-visit-list .tablet-visit { border-left: 5px solid var(--guest-color); }
+#tablet-visit-list .tablet-visit.selected-guest { outline: 2px solid #ffe29a; }

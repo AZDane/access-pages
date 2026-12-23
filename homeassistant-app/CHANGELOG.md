@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.198
+
+- Preview: put the guest name above the booking calendar.
+- Match guest colors across calendar dates, a compact legend and the guest list.
+- Split arrival/departure and changeover days diagonally; retain exact times and distinguish same-day stays.
+- Select a guest below the calendar to open the relevant month and highlight their booked dates.
+
 ## 0.1.197
 
 - Preview: use the occupied calendar to select start/end dates and available times, including same-day changeovers and cross-month stays.

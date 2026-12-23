@@ -4032,6 +4032,7 @@ const tabletStatus = document.getElementById("tablet-status");
 const tabletGuestsDialog = document.getElementById("tablet-guests-dialog");
 let enrolledTablets = [];
 async function openTabletGuests() {
+  selectedTabletSchedule = null;
   document.getElementById("tablet-guests-title").textContent = `Guests · ${currentPage.title}`;
   document.getElementById("tablet-guests-status").textContent = "";
   tabletGuestsDialog.showModal();
@@ -4151,12 +4152,17 @@ document.getElementById("pair-new-tablet").addEventListener("click", async () =>
     result.scrollIntoView({block: "start", behavior: "instant"});
   }); } finally { button.disabled = false; }
 });
+let selectedTabletSchedule = null;
 function renderTabletVisits(data) {
+  if (!data.schedules.some(row => row.id === selectedTabletSchedule)) selectedTabletSchedule = null;
   const list = document.getElementById("tablet-visit-list"); list.replaceChildren();
   document.getElementById("add-tablet-visit").disabled = !data.supported || !currentPage?.wall_tablet || activeGuestMode !== "local";
   document.getElementById("tablet-visit-help").textContent = data.supported ? "Add a guest, family, or group and their stay dates. Everyone scanning the tablet QR shares access for that stay. Occupied dates below include exact arrival and departure times." : "Complete local-only HTTPS setup before adding a guest stay.";
   for (const row of data.schedules.filter(item => item.definition.channel === "tablet")) {
     const card = document.createElement("details"); card.className = "tablet-visit";
+    card.dataset.scheduleId = row.id;
+    card.style.setProperty("--guest-color", calendarGuestColor(row.guest_id || row.id));
+    card.classList.toggle("selected-guest", row.id === selectedTabletSchedule);
     const title = document.createElement("summary"); title.textContent = `${row.definition.label} · ${scheduleRuleText(row)} · ${humanize(row.status)}`;
     const times = document.createElement("p"); times.textContent = `${scheduleRuleText(row)} · ${humanize(row.status)}`;
     const actions = document.createElement("div"); actions.className = "editor-actions";
@@ -4167,6 +4173,7 @@ function renderTabletVisits(data) {
       if (!await confirmAction(`Delete ${row.definition.label}? ${scheduleImpactText(row.impact, true)}`, {title: "Delete guest?", acceptLabel: "Delete guest", safeDefault: true})) return;
       await scheduleRequest({action: "delete"}, row.id); await loadSchedules();
     }));
+    title.addEventListener("click", () => selectTabletStay(row).catch(showCalendarError));
     card.append(title, times, actions); list.append(card);
   }
   if (!list.children.length) list.textContent = "No guests yet. Add a guest stay to set when controls and the phone QR are available.";
@@ -4182,6 +4189,59 @@ document.getElementById("save-tablet-wifi").addEventListener("click", () => tabl
 document.getElementById("remove-tablet-wifi").addEventListener("click", () => tabletOperation(async () => {
   await tabletRequest({action: "wifi", wifi: null}); await refreshTablets(); tabletStatus.textContent = "Wi-Fi details removed.";
 }));
+
+// Stable identity-based colors shared by the calendar, legend and guest list.
+// Resolve palette collisions within this page instead of coloring by display name.
+const guestCalendarPalette = ['#27769b','#784eb0','#9a4d67','#367957','#966022','#575ea5','#1d7d7d','#8b5339','#596c24','#97518d','#4b6f89','#6d6460'];
+function calendarGuestColor(identity) {
+  const ids = [...new Set((scheduleData.schedules || []).map(row => row.guest_id || row.id))].sort();
+  if (!ids.includes(identity)) ids.push(identity);
+  const used = new Set(), colors = new Map();
+  for (const id of ids) {
+    const hash = [...String(id)].reduce((n,c) => ((n * 31) + c.charCodeAt(0)) >>> 0, 0);
+    let slot = hash % guestCalendarPalette.length;
+    if (used.size < guestCalendarPalette.length) while (used.has(slot)) slot = (slot + 1) % guestCalendarPalette.length;
+    used.add(slot);
+    colors.set(id, colors.size < guestCalendarPalette.length ? guestCalendarPalette[slot] : `hsl(${hash % 360} 35% 32%)`);
+  }
+  return colors.get(identity);
+}
+async function selectTabletStay(row) {
+  selectedTabletSchedule = row.id;
+  document.querySelectorAll('#tablet-visit-list [data-schedule-id]').forEach(card => {
+    card.classList.toggle('selected-guest', card.dataset.scheduleId === row.id);
+  });
+  const zone = scheduleData.timezone || 'UTC', today = calendarDate(Date.now()/1000, zone);
+  const next = (row.upcoming || []).find(w => w.start && !w.reason);
+  let date = next ? calendarDate(next.start, zone) : row.definition.date || row.definition.first_date || today;
+  if (row.definition.kind === 'once' && row.definition.date <= today && (row.definition.end_date || row.definition.date) >= today) date = today;
+  await showOccupiedCalendar('tablet-guest-calendar', date.slice(0,7));
+}
+function paintCalendarBookings(button, windows, date, zone) {
+  if (!windows.length) return;
+  const color = w => calendarGuestColor(w.guest_id || w.schedule_id);
+  const first = windows[0], last = windows[windows.length-1];
+  const startsHere = calendarDate(first.start, zone) === date && calendarClock(first.start, zone) !== '00:00';
+  const endsHere = calendarDate(last.end, zone) === date;
+  let pattern = 'full', background = color(first);
+  // First (upper-left) triangle is departure; second is arrival. Halves denote
+  // partial occupancy, not a claim that the booking takes precisely 12 hours.
+  if (windows.length > 1) {
+    pattern = 'changeover';
+    background = `linear-gradient(135deg, ${color(first)} 49%, #d5e4f2 49%, #d5e4f2 51%, ${color(last)} 51%)`;
+  } else if (startsHere || endsHere) {
+    pattern = startsHere && endsHere ? 'same-day' : startsHere ? 'arrival' : 'departure';
+    const before = startsHere ? '#152841' : color(first), after = startsHere ? color(first) : '#152841';
+    background = `linear-gradient(135deg, ${before} 49%, #d5e4f2 49%, #d5e4f2 51%, ${after} 51%)`;
+  }
+  button.dataset.occupancy = pattern;
+  button.style.setProperty('--booking-background', background);
+  if (pattern === 'same-day' || windows.length > 2) {
+    const count = document.createElement('small'); count.className = 'calendar-day-note';
+    count.textContent = windows.length > 2 ? `${windows.length} stays` : 'part day';button.append(count);
+  }
+  button.title = windows.map(w => `${w.label}: ${scheduleWindowText(w,zone)}`).join('\n');
+}
 
 // Month occupancy comes from the server's scheduling engine, including issued stays.
 const calendarMonths = new Map(), calendarRequests = new Map();
@@ -4212,7 +4272,7 @@ async function showOccupiedCalendar(id, month = null) {
     return showOccupiedCalendar(id,d.toISOString().slice(0,7));
   };
   header.append(scheduleControl('Previous month',()=>move(-1)),title,scheduleControl('Next month',()=>move(1)));
-  const legend = document.createElement('small'); legend.textContent = `Marked dates have occupied time · ${zone}. Select a date for exact times; same-day changeovers are allowed.`;
+  const legend = document.createElement('small'); legend.textContent = `Marked dates have occupied time · ${zone}. Diagonal halves mark arrival/departure days, not exact durations. Select a date for times.`;
   const grid = document.createElement('div'); grid.className = 'calendar-grid';
   for (const name of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']) { const cell=document.createElement('span');cell.textContent=name;grid.append(cell); }
   const offset = (new Date(Date.UTC(year,number-1,1)).getUTCDay()+6)%7;
@@ -4228,7 +4288,10 @@ async function showOccupiedCalendar(id, month = null) {
       const today=calendarDate(Date.now()/1000,zone);
       button.disabled=key<today || windows.some(w=>calendarDate(w.start,zone)<key && calendarDate(w.end,zone)>key);
     }
+    paintCalendarBookings(button,windows,key,zone);
+    button.classList.toggle('selected-guest-day', !inForm && windows.some(w=>w.schedule_id === selectedTabletSchedule));
     button.setAttribute('aria-label',`${key}: ${windows.length ? 'occupied time' : 'no occupied time'}`);
+    if(windows.length) button.setAttribute('aria-description',windows.map(w=>`${w.label}: ${scheduleWindowText(w,zone)}`).join('; '));
     button.addEventListener('click',()=>{
       if(inForm && isRangeCalendar()) selectGuestDate(key).catch(showCalendarError);
       grid.querySelectorAll('[aria-pressed]').forEach(b=>b.removeAttribute('aria-pressed'));
@@ -4240,9 +4303,21 @@ async function showOccupiedCalendar(id, month = null) {
   if (inForm) {
     const jump=document.createElement('input');jump.type='month';jump.value=month;jump.setAttribute('aria-label','Calendar month');
     jump.addEventListener('change',()=>{if(jump.value)showOccupiedCalendar(id,jump.value).catch(showCalendarError);});header.append(jump);
-    if(isRangeCalendar()) legend.textContent=`Select a start date, then an end date · ${zone}. Underlined dates have booked time; highlighted dates are your selection.`;
+    if(isRangeCalendar()) legend.textContent=`Select a start date, then an end date · ${zone}. Colors identify guests; diagonal halves mark partial days. Outlined dates are your selection.`;
   }
-  container.append(header,legend,grid,detail);
+  const guests = document.createElement('div'); guests.className = 'calendar-guest-key';
+  const seen = new Set();
+  for (const window of response.windows) {
+    const identity = window.guest_id || window.schedule_id;
+    if (seen.has(identity)) continue;seen.add(identity);
+    const entry = document.createElement('span');entry.textContent = window.label;
+    entry.style.setProperty('--guest-color', calendarGuestColor(identity));guests.append(entry);
+  }
+  container.append(header,legend,guests,grid,detail);
+  if (!inForm && selectedTabletSchedule) {
+    const selected = response.windows.filter(w=>w.schedule_id === selectedTabletSchedule);
+    detail.textContent = selected.length ? `Selected guest: ${selected[0].label}\n${selected.map(w=>scheduleWindowText(w,zone)).join('\n')}` : 'This guest has no booked time in the displayed month (the stay may be paused or ended).';
+  }
   if(inForm) paintSelectedRange();
   if (!inForm) {
     const now=Date.now()/1000, active=response.windows.find(w=>w.start<=now && now<w.end), next=response.windows.find(w=>w.start>now);

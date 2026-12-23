@@ -483,11 +483,15 @@ def occupied_month(store, page, month, zone_name, now, exclude=None):
     start = datetime.combine(first, datetime.min.time(), zone).timestamp()
     end = datetime.combine(following, datetime.min.time(), zone).timestamp()
     windows = {}
+    schedules = store.schedules(page)
+    guests = {row['id']: row['guest_id'] for row in schedules}
     def add(label, a, b, schedule, issued=False):
         if a < end and b > start and b > now:
             key = (schedule, a, b)
-            windows[key] = {'label': label, 'start': a, 'end': b, 'issued': issued or windows.get(key, {}).get('issued', False)}
-    for row in store.schedules(page):
+            windows[key] = {'label': label, 'start': a, 'end': b, 'schedule_id': schedule,
+                            'guest_id': guests.get(schedule, schedule),
+                            'issued': issued or windows.get(key, {}).get('issued', False)}
+    for row in schedules:
         if row['status'] != 'enabled' or row['id'] == exclude:
             continue
         d = row['definition']

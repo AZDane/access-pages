@@ -1056,3 +1056,15 @@ observed before/after A and AAAA answers, and the intended records. Unavailable
 observations are `null`; an observed empty answer is `[]`. Resolver caches mean
 these observations are not authoritative DNS history. Provisioner startup and
 certificate operations are logged separately, without credentials or tool output.
+
+### Reading the guest calendar
+
+Enter the guest or group name above the calendar. Colors match each guest in the
+calendar, legend and guest list. A diagonal split marks partial-day arrival or
+departure; two colors mark a changeover. These halves are indicators, not precise
+duration charts. Tap a date for exact times and all guests, including multiple
+same-day stays. Midnight departures do not occupy the following day.
+
+Select a guest row below the calendar to open the relevant month and highlight
+their booked dates with a gold outline. New date-range selections have a cyan
+outline. Paused or ended stays have no future occupied dates to highlight.

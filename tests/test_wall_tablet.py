@@ -356,6 +356,8 @@ class SingleTabletAndModeTests(WallCalendarFixture, unittest.TestCase):
         windows=occupied_month(self.store,'cat-sitter',month,'UTC',self.now,exclude=self.schedule_id)
         self.assertTrue(windows)
         self.assertTrue(windows[0]['issued'])
+        self.assertEqual(windows[0]['schedule_id'], self.schedule_id)
+        self.assertEqual(windows[0]['guest_id'], self.store.get(self.schedule_id)['guest_id'])
         self.assertLessEqual(windows[0]['start'],self.now)
         self.assertGreater(windows[0]['end'],self.now)
         self.assertTrue(occupied_month(self.store,'cat-sitter','2099-01','UTC',self.now))
