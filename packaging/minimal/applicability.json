@@ -84,7 +84,15 @@
         },
         "CGA-v77q-hrc9-ccv8": {
           "cve": "CVE-2026-152923",
-          "sha256": "c13df42037f75f4a0fcb712dfd3efaf0c408745918d56034f35c164e7809fe5e"
+          "sha256": "05e4f1a7262529c539ea3f9384b16fe232abd8f421b0dfdd37c39660de70cc23"
+        },
+        "CGA-9353-957v-cmhp": {
+          "cve": "CVE-2026-152923",
+          "sha256": "feea17f87ef552d1a9b50bf2525d2d953fdedc03ae078945bfaafe4c35b460ea"
+        },
+        "CGA-mc7p-cj9w-hx64": {
+          "cve": "CVE-2026-154165",
+          "sha256": "032c7f8e934098b01ee311f219c82f9d57983b3861d548aa0692d89ea530f9f9"
         }
       },
       "collector_sha256": {
@@ -93,8 +101,8 @@
         "verify_unreachable.py": "4f7bfffc89cf99cd5c776428482611084bba82fd2bd7252071edf21cd2665f0b"
       },
       "inputs_sha256": {
-        "native.json": "4fa4c8fabe37bad08dc17760809917b505aab32e8bc89fd085d902439ee1a329",
-        "runtime.json": "299dd6494e5e5cc5d76e635106ec82e8417a2a39efe0fe48ed002fc704a9094f"
+        "native.json": "346aaebb5a8c939c829e573ebd16390643f35079d843d091748ee273969181ff",
+        "runtime.json": "5f33263303fa4986e31f98990cf521c2253b0dadc31b8ceac29c6ffbe420314d"
       }
     },
     "arm64": {
@@ -181,11 +189,15 @@
         },
         "CGA-q8r4-w6px-5j89": {
           "cve": "CVE-2026-152923",
-          "sha256": "08c35e503f2531c8da7bdfda5d831fb70334ea888df1d818265e4376cb6e3f55"
+          "sha256": "c89d8cdc489122819d9101c6a730218d93f7f668ce593041049eea55734bcb2b"
         },
         "CGA-wq6r-2g26-jrf9": {
           "cve": "CVE-2026-152923",
-          "sha256": "8223e5cb827671998be0fb93b86f9a8ac8ed1c856a25f885823b1b40a36ecbb4"
+          "sha256": "1ecf02ab565598c7c0c9ce12310250d18f83c7bf49513971c4fbd681269bc611"
+        },
+        "CGA-w9jp-4wm8-65wh": {
+          "cve": "CVE-2026-154165",
+          "sha256": "33ab31e92696cbcd18ebbca89b1b34b590d02c8da94be22078a0c4fec066e170"
         }
       },
       "collector_sha256": {
@@ -194,14 +206,14 @@
         "verify_unreachable.py": "4f7bfffc89cf99cd5c776428482611084bba82fd2bd7252071edf21cd2665f0b"
       },
       "inputs_sha256": {
-        "native.json": "fbf1d67cb1e5a51259f2515be19e38b5afc4d1b028927b8737dd01516de04bb1",
-        "runtime.json": "ccb22aabc10f4280b0754a69238be4bb133450f91b77bbf1aa397ebac3ecc8dc"
+        "native.json": "846c474ee116c1b280832d75c4e69c5f1ff02ea95575378632db4ccad7a56e39",
+        "runtime.json": "af96c39c7ef242e6652395823c5d8f44518a69ee61034ad60c66748d972525fe"
       }
     }
   },
   "controls_sha256": {
     ".dockerignore": "0d263ae8a9e03d59745c88a6713e0aea3925955235102b2283cdd38a0b8bbc6d",
-    "Dockerfile.ha-app": "a818c549aafa9355884e99c1f479f7fc69ce56b8765fc15c2698fbfcdee49b9e",
+    "Dockerfile.ha-app": "7e28508824208e02da492cd3ef40024cec2d24e8ec6def16dd4cb37871b90994",
     "homeassistant-app/apparmor.txt": "f92163348a49c2910f686b8cfc6efecb2330a529f490c8a76bf25529cb556b44",
     "packaging/minimal/apparmor.txt": "506f110b08c3788acdf51d76a4d31f0657b2df414974c71bc35a9e6d909c8852",
     "packaging/minimal/patches/CVE-2026-115559.patch": "72131754daebae2c9456ce325bef9f1c455a72519ad4700ffa1cfb03f7f9e3e0",
@@ -210,7 +222,7 @@
     "security/runtime_backports.py": "72fa74b6242e0fafb0d99dd73aa4cf4b6d34d7415343c0a7e4693857d3d63ff4",
     "tests/check_packaged_image.sh": "919c90e5394bb85759d872cc036faf78ea2eb04fd2e69d88ca98ab1f26bde4ee",
     "tests/packaged_local_worker_probe.py": "f394888234fcaf88ead31b480b9a5d55a7c3a6de9a8a07d126c6c37b3c82b9b7",
-    "security/sqlite_fts_review.py": "2512ce68799a2e03f151563842518a9273c933cbf1fbef3d09e56e7bd41f9ff1"
+    "security/sqlite_fts_review.py": "a4cc264418065494c8850697a5e19905521010e817d3ef82bb73bef0adadc712"
   },
   "decisions": {
     "CVE-2026-115456": {
@@ -259,7 +271,11 @@
     },
     "CVE-2026-152923": {
       "disposition": "unreachable",
-      "reason": "FTS5 is not used: all 190 application SQL calls are constant and contain no virtual tables, FTS or auxiliary search functions. Exact image-matched source, the sole stdlib SQLite binding consumer, no CLI, and no extension/deserialization paths are required by sqlite_fts_review.py. This does not assert that SQLite is patched."
+      "reason": "FTS5 is not used: all 194 application SQL calls are constant and contain no virtual tables, FTS or auxiliary search functions. Exact image-matched source, the sole stdlib SQLite binding consumer, no CLI, and no extension/deserialization paths are required by sqlite_fts_review.py. This does not assert that SQLite is patched."
+    },
+    "CVE-2026-154165": {
+      "disposition": "unreachable",
+      "reason": "External DTD/parameter entity parsing requires libexpat. The exact packaged application has no XML imports or dynamic import paths, and pyexpat is the sole native libexpat consumer. The existing verify_expat_consumers gate rejects any new parser path; the library is not claimed patched."
     }
   },
   "owner": "Access Pages maintainer",

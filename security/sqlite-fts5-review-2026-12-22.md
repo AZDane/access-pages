@@ -14,11 +14,11 @@ Do not reuse it for arbitrary SQL, imported databases or another application.
 
 ## Exact application scope
 
-Reviewed stable 0.1.193 against the two image inventories retained by run
-51131587544 and the source hashes in their applicability runtime records.
+Reviewed Preview 0.1.194 against the two Preview image inventories retained by run
+51131577543 and the source hashes in their applicability runtime records.
 The image identities are listed in guest-assets-dns-review-2026-12-22.md.
-All 34 packaged Python sources match this checkout byte for byte. SQL calls
-exist only in six modules, with the following counts:
+All 35 packaged Python sources match this checkout byte for byte. SQL calls
+exist only in seven modules, with the following counts:
 
 | Module | Constant SQL calls |
 | --- | ---: |
@@ -28,14 +28,21 @@ exist only in six modules, with the following counts:
 | upstream_cleanup.py | 6 |
 | layerv_broker.py | 7 |
 | schedules.py | 69 |
+| wall_tablet.py | 4 |
 
-All 190 SQL statements are literal strings. Guest and owner values are bound
+All 194 SQL statements are literal strings. Guest and owner values are bound
 as data rather than executable SQL. The application creates ordinary tables
 and indexes; it does not create or query FTS virtual tables, call highlight,
 snippet or bm25, attach external databases, deserialize databases or load
 extensions. Database paths are application-owned state paths. Page imports
 are configuration, not SQLite database or SQL imports. Database file tampering
 by an already privileged host administrator is outside this guest input scope.
+
+The additional tablet statements set synchronous mode, create the ordinary
+`tablets` table, insert a consumed pairing/session record, and select its hashes.
+All input values use placeholders. The broker supplies the fixed
+`tablets.sqlite3` path beside its existing guest-session database; browser input
+does not select a database file. Scheduling retains 69 literal SQL calls.
 
 The complete native inventories show only the CPython `_sqlite3` binding
 linked to libsqlite3. The SQLite CLI is absent. Python sources contain no
@@ -68,3 +75,15 @@ requires reassessment. Review expires with the unchanged applicability policy.
 This assessment must still pass on fresh native CI images and the final
 release images. Local verification against retained evidence is not sufficient
 to publish by itself.
+
+## Additional amd64 publisher package record
+
+Release run 51148234744 discovered CGA-9353-957v-cmhp for amd64
+`sqlite-libs` 3.55.0-r0, the same CVE-2026-152923 / GHSA-fv2q-r7jf-cppj
+FTS5 issue already assessed above. The record covers the Chainguard and Wolfi
+x86_64 package identities, not a new vulnerability or library consumer.
+Both complete amd64 runtime/native inventories are byte-for-byte identical to
+the reviewed Preview inventories from run 51131577543. The exact SQLite
+library, sole Python binding and all 194 constant SQL calls remain checked.
+The raw record is retained and its full scope fingerprint is pinned;
+unknown or changed records still stop publication.

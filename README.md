@@ -41,6 +41,31 @@ To add the repository manually, or if the button cannot reach your Home Assistan
 5. Choose **Connect LayerV (Recommended)** using your dedicated API key,
    or follow the [local-only setup guide](homeassistant-app/LOCAL_ONLY_SETUP.md).
 
+## Wall Tablet mode
+
+For trusted local use, pair **one browser-based tablet per page** and manage its
+access through **Guests**. The tablet does not need the Home Assistant app or an
+administrator login. Enroll it once through **Tablet setup**, then add a guest,
+family, or group and their arrival/departure times in the calendar.
+
+During the stay, the tablet shows the shared controls and a QR that lets phones
+open those controls without individual approval. An optional Wi-Fi QR helps
+guests join the network. Both QR cards can be collapsed and arranged alongside
+the controls. At the end of the stay, controls and phone access expire; the tablet
+stays enrolled and automatically follows the next guest's dates.
+
+Stays cannot overlap; back-to-back guests are allowed. Calendar colors identify
+guests, and diagonal arrival/departure markers indicate partial days. Select a
+date to see exact times. Tablet enrollment and phone invitations are separate;
+sharing an active guest link never extends the stay.
+
+**Local-only HTTPS is required.** Anyone who can use the tablet or scan its guest
+QR is trusted to use the shared controls. Both tablets and phones must reach the
+local Access Pages HTTPS address, including from any separate guest Wi-Fi.
+
+Follow the [step-by-step setup and calendar guide](homeassistant-app/README.md#wall-tablet-mode)
+or the [detailed owner guide](docs/wall-tablet.md).
+
 ## What it looks like
 
 Access Pages lets you create purpose-specific pages for different guests,

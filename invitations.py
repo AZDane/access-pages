@@ -18,8 +18,8 @@ def scheduled_timestamp(value):
 def scheduled_window(not_before, expires_at, now, max_days=30):
     start = scheduled_timestamp(not_before) if not_before is not None else now
     end = scheduled_timestamp(expires_at)
-    if not 0 < (end - start).total_seconds() <= 86400:
-        raise ValueError("Scheduled access must last at most 24 hours")
+    if not 0 < (end - start).total_seconds() <= min(30, max_days) * 86400:
+        raise ValueError(f"Scheduled access must last at most {min(30, max_days)} days")
     if not 0 < (end - now).total_seconds() <= min(30, max_days) * 86400:
         raise ValueError(f"Invitation expiration must be within {min(30, max_days)} days of creation")
     return start, end

@@ -95,7 +95,7 @@ func TestGuestShellDependencies(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, prefix := range []string{"/g/airbnb/grant_mmmmmmmmmmmmmmmm/"} {
+		for _, prefix := range []string{"/g/airbnb/grant_mmmmmmmmmmmmmmmm/", "/t/airbnb/tablet_mmmmmmmmmmmmmmmm/"} {
 			response := probe(handler, prefix+"static/"+name, nil)
 			if response.Code != 200 || response.Body.String() != string(body) {
 				t.Fatalf("guest dependency %s: status %d", name, response.Code)
@@ -108,7 +108,7 @@ func TestGuestShellDependencies(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"admin.js", "admin-api.js", "preview-layout.js"} {
-		for _, prefix := range []string{"/g/airbnb/grant_mmmmmmmmmmmmmmmm/"} {
+		for _, prefix := range []string{"/g/airbnb/grant_mmmmmmmmmmmmmmmm/", "/t/airbnb/tablet_mmmmmmmmmmmmmmmm/"} {
 			if response := probe(handler, prefix+"static/"+name, nil); response.Code != 404 {
 				t.Fatalf("owner asset exposed: %s", name)
 			}
@@ -642,5 +642,25 @@ func TestDeadlineSummaryRequiresPositiveNoDispatchEvidence(t *testing.T) {
 		if record.Outcome != expected {
 			t.Fatalf("dispatch=%d outcome=%s", dispatch, record.Outcome)
 		}
+	}
+}
+
+func TestTabletPathsAreBoundToTheirPage(t *testing.T) {
+	root := "/t/room/tablet_aaaaaaaaaaaaaaaa/"
+	for _, suffix := range []string{"", "pair", "static/tablet-pair.js", "static/vendor/qrcodegen.js", "static/access.js", "api/access/room", "api/access/room/lamp/turn_on"} {
+		if !allowedGuestServicePath("room", root+suffix) {
+			t.Fatalf("tablet route rejected: %s", suffix)
+		}
+		if allowedGuestServicePath("other", root+suffix) {
+			t.Fatalf("cross-page route accepted: %s", suffix)
+		}
+	}
+	for _, suffix := range []string{"api/admin/pages", "api/access/other", "static/admin.js", "../", "%2e%2e/"} {
+		if allowedGuestServicePath("room", root+suffix) {
+			t.Fatalf("privileged or malformed route accepted: %s", suffix)
+		}
+	}
+	if guestOperation("POST", root+"api/access/room/lamp/turn_on", false) != "action" {
+		t.Fatal("tablet action lost deadline classification")
 	}
 }

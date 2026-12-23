@@ -56,7 +56,9 @@ class CalendarTests(unittest.TestCase):
 
     def test_long_dst_window_skipped_and_leap_date_supported(self):
         d = definition(timezone="America/New_York", start_time="12:00", end_time="12:00", next_day=True)
-        self.assertIn("duration", occurrence_window(d, date(2026, 10, 31))["reason"])
+        self.assertFalse(occurrence_window(d, date(2026, 10, 31))["reason"])
+        with patch("schedules.QURL_MAX_LIFETIME_DAYS", 1):
+            self.assertIn("duration", occurrence_window(d, date(2026, 10, 31))["reason"])
         d = definition(kind="once", date="2028-02-29")
         self.assertEqual(upcoming(d, instant("2026-01-01T00:00:00+00:00"))[0]["local_date"], "2028-02-29")
 
@@ -64,7 +66,7 @@ class CalendarTests(unittest.TestCase):
         for changes in ({"email": "bad"}, {"timezone": "../UTC"}, {"start_time": "24:00"},
                         {"end_time": "08:00"}, {"next_day": "false"}, {"weekdays": [True]},
                         {"first_date": "2026-02-30"}, {"weekdays": []}, {"label": ""},
-                        {"end_time": "10:00", "next_day": True}):
+                        {"end_time": "10:00", "end_day_offset": 30}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 definition(**changes)
 

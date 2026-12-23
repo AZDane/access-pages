@@ -1,7 +1,7 @@
 # Guest asset and DNS diagnostic review, 22 December 2026
 
-This review covers stable 0.1.193 image evidence from GitHub Actions
-run 51131587544, compared with the successful published baseline from run 50891412586.
+This review covers preview 0.1.192 image evidence from GitHub Actions
+run 51131577543, compared with the successful published baseline from run 50927902462.
 Both architecture inventories were compared field by field before updating
 `packaging/minimal/applicability.json`.
 
@@ -29,8 +29,8 @@ The separate publisher closure review documents the Python advisory update.
 
 Reviewed image identities:
 
-- amd64: `sha256:1340857a9defc80d9dca4b5021ea4b24a7f003d2316c103e89fcad06ad47d4af`
-- arm64: `sha256:b70dc07af2ed081ecd4de0f86e27af8f30bafa68160192b782ae807c85a0cd22`
+- amd64: `sha256:2e77bc319641f81472bebc1908cd46b90d20ccdfe74e1e5d177e0b3eb8c23338`
+- arm64: `sha256:5e993a623ccec089e3804f4f086192fb34f0f9d5ada6cd5fd815a6dfb00d83e2`
 
 ## Publisher closure records
 
@@ -70,6 +70,6 @@ and the verifier still requires its exact reviewed fingerprint.
 ## SQLite follow-up
 
 The new SQLite finding initially blocked this incremental review. Its separate
-source- and image-bound assessment is documented in
-[sqlite-fts5-review-2026-12-22.md](sqlite-fts5-review-2026-12-22.md).
+source- and image-bound assessment, including the Preview application, is
+recorded in [sqlite-fts5-review-2026-12-22.md](sqlite-fts5-review-2026-12-22.md).
 Fresh required CI and release-image checks must pass before publication.
