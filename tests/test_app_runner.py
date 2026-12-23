@@ -921,8 +921,9 @@ class AppRunnerTests(unittest.TestCase):
             self.assertRaisesRegex(app_runner.SetupError, "Unsafe"),
         ):
             app_runner._prepare_ha_guest_session_dir()
-        self.assertEqual(target.read_bytes(), b"must remain untouched")
+        # Reading the contents can update atime; inspect metadata before our read.
         self.assertEqual(target.stat(), original)
+        self.assertEqual(target.read_bytes(), b"must remain untouched")
 
     def test_guest_session_repair_rejects_fifo(self):
         self.paths["HA_GUEST_SESSION_DIR"].mkdir(parents=True)
