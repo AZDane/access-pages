@@ -39,11 +39,40 @@ quotes for an f-string than the image's Python. The actual image output for thos
 calls is identical to the prior reviewed image inventory. No executable change,
 new consumer, SQL statement or native binary explains or accompanies this formatting
 difference. The fingerprints below bind the actual retained image evidence.
-Collector hashes, control hashes, advisory fingerprints, decisions, review expiry
-and all fail-closed checks remain unchanged. Fresh CI and release collections must
+Collector hashes, control hashes, decisions, review expiry
+and all fail-closed checks remain unchanged. The advisory refresh below changes
+only the four explicitly reviewed SQLite fingerprints. Fresh CI and release collections must
 match these fingerprints before publication.
 
 | Architecture | Reviewed runtime.json | Unchanged native.json |
 | --- | --- | --- |
 | amd64 | `f4ba5cb300f18f7da86a8684777510ceb32b4a264f8078bb148090b404a1f133` | `346aaebb5a8c939c829e573ebd16390643f35079d843d091748ee273969181ff` |
 | arm64 | `4e18a777adb75d0d926a5af9aca3c714b84b95885075c3773d8f2f9932cbbea0` | `846c474ee116c1b280832d75c4e69c5f1ff02ea95575378632db4ccad7a56e39` |
+
+## Publisher advisory refresh
+
+CI run 51262991812 passed the corrected runtime/native inventory bindings and
+then detected changed publisher records for the already-reviewed SQLite FTS5
+CVE-2026-152923. All four architecture/package records gained the same CVSS v4
+rating: `AV:L/AC:L/AT:N/PR:L/UI:N/VC:L/VI:N/VA:L/SC:N/SI:N/SA:N`.
+Removing only the newly added severity field reproduces each prior reviewed
+advisory fingerprint exactly. Package names, affected ranges, component versions,
+upstream identifiers and all other decision-relevant facts are unchanged.
+
+The existing decision depends on not executing the affected FTS5 auxiliary
+function path, not on a severity threshold. The newly supplied local, low-privilege
+vector does not alter that prerequisite. The unchanged verifier continues to
+require image-matched source, constant SQL with no FTS/virtual-table operations,
+no extension/deserialization path and only the reviewed SQLite native consumer.
+All 194 application SQL calls remain within that verified scope. This review does
+not claim SQLite is patched. The complete existing applicability verifier now
+passes on both retained actual images and the updated publisher records.
+Fresh CI/release runs must repeat these checks; no finding is suppressed and the
+review expiry is not extended.
+
+| Architecture | Publisher record | Reviewed fingerprint |
+| --- | --- | --- |
+| amd64 | CGA-v77q-hrc9-ccv8 | `05e4f1a7262529c539ea3f9384b16fe232abd8f421b0dfdd37c39660de70cc23` |
+| amd64 | CGA-9353-957v-cmhp | `feea17f87ef552d1a9b50bf2525d2d953fdedc03ae078945bfaafe4c35b460ea` |
+| arm64 | CGA-q8r4-w6px-5j89 | `c89d8cdc489122819d9101c6a730218d93f7f668ce593041049eea55734bcb2b` |
+| arm64 | CGA-wq6r-2g26-jrf9 | `1ecf02ab565598c7c0c9ce12310250d18f83c7bf49513971c4fbd681269bc611` |

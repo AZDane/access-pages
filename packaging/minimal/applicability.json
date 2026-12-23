@@ -84,11 +84,11 @@
         },
         "CGA-v77q-hrc9-ccv8": {
           "cve": "CVE-2026-152923",
-          "sha256": "c13df42037f75f4a0fcb712dfd3efaf0c408745918d56034f35c164e7809fe5e"
+          "sha256": "05e4f1a7262529c539ea3f9384b16fe232abd8f421b0dfdd37c39660de70cc23"
         },
         "CGA-9353-957v-cmhp": {
           "cve": "CVE-2026-152923",
-          "sha256": "8817663d0eb98c0f051b5260905ebe8398fc74aad9a2a16e139d6eb417d2c09a"
+          "sha256": "feea17f87ef552d1a9b50bf2525d2d953fdedc03ae078945bfaafe4c35b460ea"
         }
       },
       "collector_sha256": {
@@ -185,11 +185,11 @@
         },
         "CGA-q8r4-w6px-5j89": {
           "cve": "CVE-2026-152923",
-          "sha256": "08c35e503f2531c8da7bdfda5d831fb70334ea888df1d818265e4376cb6e3f55"
+          "sha256": "c89d8cdc489122819d9101c6a730218d93f7f668ce593041049eea55734bcb2b"
         },
         "CGA-wq6r-2g26-jrf9": {
           "cve": "CVE-2026-152923",
-          "sha256": "8223e5cb827671998be0fb93b86f9a8ac8ed1c856a25f885823b1b40a36ecbb4"
+          "sha256": "1ecf02ab565598c7c0c9ce12310250d18f83c7bf49513971c4fbd681269bc611"
         }
       },
       "collector_sha256": {
