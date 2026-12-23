@@ -38,8 +38,23 @@ test('wall pairing, QR separation, responsive layout, offline expiry and revocat
       await expect(phone.getByRole('heading',{name:'Guestroom',exact:true})).toBeVisible();
       await expect(phone.locator('.wall-qr-card')).toHaveCount(0);
     }
+    // An active stay with an actually empty page retains the ordinary empty state.
+    const emptyActivePage = async route => {
+      const response = await route.fetch();
+      const data = await response.json();
+      expect(data.wall_tablet.active).toBe(true);
+      await route.fulfill({response, json:{...data, resources:[]}});
+    };
+    await page.route('**/api/access/wall-room', emptyActivePage);
+    await page.reload();
+    await expect(page.getByText('No controls have been assigned to this access page.',{exact:true})).toBeVisible();
+    await expect(page.getByText('Room controls will appear automatically when a scheduled guest stay begins.',{exact:true})).toHaveCount(0);
+    await page.unroute('**/api/access/wall-room', emptyActivePage);
     await request.post('/__wall/inactive');
-    await expect(page.getByText('Tablet ready. No guest access is currently active.',{exact:true})).toBeVisible();
+    await expect(page.getByText('Tablet ready',{exact:true})).toBeVisible();
+    await expect(page.getByText('Room controls will appear automatically when a scheduled guest stay begins.',{exact:true})).toBeVisible();
+    await expect(page.getByText('To activate access, add a guest and select their stay dates in Access Pages.',{exact:true})).toBeVisible();
+    await expect(page.getByText('No controls have been assigned to this access page.',{exact:true})).toHaveCount(0);
     await expect(qr).toHaveCount(0);
     await expect(page.locator('[data-resource-id="garden"]')).toHaveCount(0);
     await expect(page.getByRole('button', {name:'Join Wi-Fi',exact:true})).toHaveCount(0);
