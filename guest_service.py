@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from html import escape
+from localization import LANGUAGES, translate
+
 import json
 import http.client
 import mimetypes
@@ -311,6 +315,15 @@ class GuestHandler(HealthHandler):
                 "capability": capability, "page_id": page_id,
                 "grant_id": grant_id, "bootstrap": query["bootstrap"][0],
             })
+            if status == 200 and result.get("status") == "not_started":
+                language = result["language"]
+                starts = datetime.fromtimestamp(result["starts_at"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                heading = escape(translate("Your access has not started yet", language))
+                message = escape(translate("Your access starts on {start}. Please open this same link then.", language, start=starts))
+                html = (f'<!doctype html><html lang="{language}"><head><meta name="viewport" content="width=device-width, initial-scale=1">'
+                        f'<title>{heading}</title></head><body><main><h1>{heading}</h1><p>{message}</p></main></body></html>')
+                self._send(403, html.encode(), "text/html; charset=utf-8")
+                return
             if status != 200:
                 headers = ({"Retry-After": str(result["retry_after"])}
                            if result.get("retry_after") else None)
@@ -692,6 +705,12 @@ def _broker_guest_auth_scoped(path: str, payload: dict) -> tuple[int, dict]:
                 or result["pending"] is not True
             ):
                 raise RuntimeError("Guest broker returned invalid challenge status")
+            return 200, result
+        if path == "/broker-bootstrap" and isinstance(result, dict) and result.get("status") == "not_started":
+            if (set(result) != {"status", "starts_at", "language"}
+                    or type(result["starts_at"]) is not int or not 0 < result["starts_at"] < 253402300800
+                    or result["language"] not in LANGUAGES):
+                raise RuntimeError("Guest broker returned invalid pending invitation")
             return 200, result
         expected = {"page_id", "grant_id", "expires_at", "status"}
         if field_name == "bootstrap":

@@ -411,3 +411,51 @@ class StartNowTests(unittest.TestCase):
             start_now_at=now),now=now)
         self.assertNotIn('start_now_at',d)
         self.assertEqual(upcoming(d,now),[])
+
+
+class GuestSharingTests(WallCalendarFixture, unittest.TestCase):
+    route = calendar_fixture.ScheduleRoutesTests.route
+
+    def test_only_owner_can_share_current_stay_and_email_reuses_invitation(self):
+        self.route({'action':'share_guest'}, '/' + self.schedule_id, authorized=False).assert_not_called()
+        response = self.route({'action':'share_guest'}, '/' + self.schedule_id)
+        self.assertEqual(response.call_args.args[0], 400)
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        publish_projection(self.r, self.now)
+        original = self.grants()
+        result = self.route({'action':'share_guest'}, '/' + self.schedule_id).call_args.args
+        self.assertEqual(result[0], 200)
+        self.assertEqual(result[1]['url'], original[0]['qurl_link'])
+        self.assertNotIn('wifi', result[1])
+        self.assertNotIn('pair', result[1])
+        self.assertEqual(self.route({'action':'email_guest','email':'guest@example.test'}, '/' + self.schedule_id).call_args.args[0], 400)
+        self.r.SMTP_CONFIG_STORE.configured.return_value = True
+        with patch('schedule_routes.send_email') as send:
+            result = self.route({'action':'email_guest','email':'guest@example.test'}, '/' + self.schedule_id)
+            self.assertEqual(result.call_args.args, (200, {'sent':True}))
+            self.assertIn(original[0]['qurl_link'], send.call_args.args[3])
+            self.assertIn('local network', send.call_args.args[3])
+            self.assertIn('local network', send.call_args.kwargs['html_body'])
+            send.assert_called_once()
+        self.assertEqual(self.grants(), original)
+        self.assertEqual(self.route({'action':'share_guest'}, '/wrong').call_args.args[0], 400)
+        # Expired projection, paused stay, deleted grant, disabled page and mode
+        # changes must never return a retained invitation from disk.
+        projection = self.tablets.load('cat-sitter')['projection']
+        self.tablets.publish('cat-sitter', {**projection, 'valid_until':self.now})
+        self.assertEqual(self.route({'action':'share_guest'}, '/' + self.schedule_id).call_args.args[0], 400)
+        self.tablets.publish('cat-sitter', projection)
+        self.store.status(self.schedule_id, 'paused', self.now)
+        self.assertEqual(self.route({'action':'share_guest'}, '/' + self.schedule_id).call_args.args[0], 400)
+        self.store.status(self.schedule_id, 'enabled', self.now)
+        page = self.r.PAGE_STORE.load('cat-sitter')
+        for replacement in ({**page, 'wall_tablet':False}, {**page, 'access_grants':[]}):
+            self.r.PAGE_STORE.replace('cat-sitter', replacement)
+            self.assertEqual(self.route({'action':'share_guest'}, '/' + self.schedule_id).call_args.args[0], 400)
+        self.r.PAGE_STORE.replace('cat-sitter', page)
+        self.r.GUEST_ACCESS.set_mode('layerv')
+        self.assertEqual(self.route({'action':'share_guest'}, '/' + self.schedule_id).call_args.args[0], 400)
+        self.r.GUEST_ACCESS.set_mode('local')
+        self.now = projection['end']
+        self.assertEqual(self.route({'action':'share_guest'}, '/' + self.schedule_id).call_args.args[0], 400)

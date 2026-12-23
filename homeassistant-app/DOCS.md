@@ -1068,3 +1068,28 @@ same-day stays. Midnight departures do not occupy the following day.
 Select a guest row below the calendar to open the relevant month and highlight
 their booked dates with a gold outline. New date-range selections have a cyan
 outline. Paused or ended stays have no future occupied dates to highlight.
+
+### Tablet setup and guest sharing
+
+In **Tablet setup**, name the device and choose **Set up tablet**. Use **Send
+setup link…** to open supported device sharing (including AirDrop on compatible
+Apple devices), or use **Show QR code** / **Copy setup link**. Sharing availability
+depends on the browser and embedding app; the QR and copy options remain usable.
+Open the link in the browser that will run the tablet and confirm setup within
+ten minutes. No Home Assistant app or administrator login is needed on the
+tablet. Setup works before a stay begins; the tablet then shows “Tablet ready.
+No guest access is currently active.” It updates automatically when a stay starts.
+
+In **Guests**, expand the active guest and select **Share guest access**. Copy
+the link, show/download its QR, or email it when SMTP is configured. These share
+the existing stay invitation, preserving all current phones and the scheduled
+expiry. Sharing is unavailable before the stay starts or after it ends. The
+recipient must be able to reach the local Access Pages HTTPS endpoint; an email
+does not make the endpoint remotely accessible. Wi-Fi credentials and tablet
+authorization are never included in guest sharing.
+
+For ordinary local scheduled invitations sent in advance, a valid link opened
+early displays its start time (explicit UTC), without creating a session or
+consuming a one-time invitation. Reopen the same link at the scheduled time.
+Unknown, revoked and expired invitations remain denied. LayerV continues to
+enforce its own admission window; its hosted early-opening screen is unchanged.

@@ -12,9 +12,9 @@ test('wall pairing, QR separation, responsive layout, offline expiry and revocat
   const phones = [];
   try {
     await page.goto(setup.url);
-    await expect(page.getByRole('button', {name: 'Pair this tablet'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Confirm setup'})).toBeVisible();
     expect(page.url()).not.toContain('#pair=');
-    await page.getByRole('button', {name: 'Pair this tablet'}).click();
+    await page.getByRole('button', {name: 'Confirm setup'}).click();
     const qr = page.locator('[data-resource-id="wall-access"] .wall-qr-content svg');
     await page.getByRole('button', {name:'Use controls on your phone',exact:true}).click();
     await expect(qr).toBeVisible();
@@ -39,7 +39,7 @@ test('wall pairing, QR separation, responsive layout, offline expiry and revocat
       await expect(phone.locator('.wall-qr-card')).toHaveCount(0);
     }
     await request.post('/__wall/inactive');
-    await expect(page.getByText('No active guest stay',{exact:true})).toBeVisible();
+    await expect(page.getByText('Tablet ready. No guest access is currently active.',{exact:true})).toBeVisible();
     await expect(qr).toHaveCount(0);
     await expect(page.locator('[data-resource-id="garden"]')).toHaveCount(0);
     await expect(page.getByRole('button', {name:'Join Wi-Fi',exact:true})).toHaveCount(0);
@@ -87,11 +87,16 @@ test('owner arranges tablet QR placeholders and manages pairing without exposing
     await expect(page.getByText('Browser tablet',{exact:false})).toBeVisible();
     await page.getByLabel('Tablet name',{exact:true}).fill('Owner test tablet');
     await page.clock.install();
-    await page.getByRole('button',{name:'Replace tablet and generate QR',exact:true}).click();
+    await page.getByRole('button',{name:'Replace tablet',exact:true}).click();
     await page.locator('#accept-confirm').click();
     await expect(page.locator('#tablet-pair-result a')).toHaveAttribute('href', /#pair=/);
+    await page.getByText('Show QR code',{exact:true}).click();
     await expect(page.getByRole('img', {name:'One-time tablet pairing QR'})).toBeVisible();
     await expect(page.locator('#tablet-pair-result')).toContainText('Owner setup only');
+    await expect(page.locator('#tablet-pair-result')).toContainText('Setup works before a guest stay starts');
+    await page.evaluate(() => { navigator.share = async data => { window.sentSetup = data; }; });
+    await page.getByRole('button',{name:'Send setup link…',exact:true}).click();
+    expect((await page.evaluate(() => window.sentSetup)).url).toContain('#pair=');
     for (const viewport of [{width:390,height:844},{width:820,height:1180},{width:1180,height:820}]) {
       await page.setViewportSize(viewport);
       expect(await page.locator('#tablet-dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -105,7 +110,7 @@ test('owner arranges tablet QR placeholders and manages pairing without exposing
     await page.locator('#tablet-dialog').screenshot({path:testInfo.outputPath('tablet-wifi.png')});
     await page.getByRole('button',{name:'Tablet',exact:true}).click();
     await page.clock.fastForward(601000);
-    await expect(page.locator('#tablet-pair-result')).toContainText('Pairing QR expired');
+    await expect(page.locator('#tablet-pair-result')).toContainText('Setup link expired');
     await expect(page.locator('#tablet-pair-result svg')).toHaveCount(0);
     await page.getByRole('button',{name:'Close',exact:true}).click();
     await expect(page.locator('#tablet-pair-result')).toBeEmpty();
@@ -348,4 +353,78 @@ test('guest colors, diagonal changeovers and selected stays agree across calenda
     for(const id of ids) await request.post(`${endpoint}/${id}`,{data:{action:'delete'}});
     await request.post('/__wall/reset');
   }
+});
+
+
+test('early local invitation explains start without consuming the one-time link', async ({page, request}) => {
+  const setup = await (await request.post('/__wall/setup')).json();
+  try {
+    await request.post('/__wall/early');
+    const early = await page.goto(setup.guest_url);
+    expect(early.status()).toBe(403);
+    await expect(page.getByRole('heading',{name:'Your access has not started yet'})).toBeVisible();
+    await expect(page.getByText(/Please open this same link then/)).toBeVisible();
+    await expect(page.getByText(/UTC/)).toBeVisible();
+    expect((await page.context().cookies()).some(c => c.name === 'access_pages_guest')).toBe(false);
+    const bad = await request.get(setup.guest_url.replace(/bootstrap=.*/, 'bootstrap=' + 'x'.repeat(43)));
+    expect(bad.status()).toBe(401);
+    expect(await bad.text()).not.toContain('starts_at');
+    await page.reload();
+    await expect(page.getByRole('heading',{name:'Your access has not started yet'})).toBeVisible();
+    await request.post('/__wall/start-early');
+    await page.goto(setup.guest_url);
+    await expect(page.getByRole('heading',{name:'Guestroom',exact:true})).toBeVisible();
+    expect((await page.context().cookies()).some(c => c.name === 'access_pages_guest')).toBe(true);
+    await expect(page.locator('.wall-qr-card')).toHaveCount(0);
+  } finally { await request.post('/__wall/reset'); }
+});
+
+test('guest sharing shows local scope, downloads the same QR, emails and clears at expiry', async ({page, request}, testInfo) => {
+  const setup = await (await request.post('/__wall/setup')).json();
+  const prefix = '/api/hassio_ingress/browser-test';
+  const endpoint = `${prefix}/api/admin/pages/wall-room/schedules`;
+  const now = Math.floor(Date.now()/1000), end = now + 120;
+  const definition = {label:'Family stay', channel:'tablet', timezone:'UTC',kind:'once',date:new Date().toISOString().slice(0,10),start_time:'00:00',end_time:'23:59',end_day_offset:0};
+  let emailed;
+  // UI boundary fixture; real sharing authorization and unchanged grants are covered by GuestSharingTests.
+  await page.route('**/api/admin/pages/wall-room/schedules**', async route => {
+    const req=route.request();
+    if(req.method()==='GET') return route.fulfill({json:{schedules:[
+      {id:'active-test',guest_id:'family',status:'enabled',definition,upcoming:[],impact:{active:1},share_available_until:end},
+      {id:'future-test',guest_id:'future',status:'enabled',definition:{...definition,label:'Next guest'},upcoming:[{start:now+86400}],impact:{active:0}}
+    ],guests:[],scheduled_grants:{},active_invitations:[],smtp_configured:true,supported:true,timezone:'UTC',timezones:['UTC'],max_lifetime_days:30}});
+    const body=req.postDataJSON();
+    if(body.action==='availability') return route.fulfill({json:{windows:[]}});
+    if(body.action==='share_guest') return route.fulfill({json:{url:setup.guest_url,start:now-1,end,timezone:'UTC',language:'en'}});
+    if(body.action==='email_guest') { emailed=body; return route.fulfill({json:{sent:true}}); }
+    return route.continue();
+  });
+  try {
+    await page.goto(`${prefix}/`);
+    await page.locator('.page-card').filter({hasText:'Guestroom'}).getByRole('button',{name:'Guests',exact:true}).click();
+    const next=page.locator('[data-schedule-id="future-test"]'); await next.locator('summary').click();
+    await expect(next.getByRole('button',{name:'Share guest access'})).toBeDisabled();
+    await expect(next).toContainText('Guest access will be available to share on');
+    const active=page.locator('[data-schedule-id="active-test"]'); await active.locator('summary').click();
+    await active.getByRole('button',{name:'Share guest access'}).click();
+    const dialog=page.locator('#tablet-share-dialog');
+    await expect(dialog).toContainText('Works only when connected to the local network');
+    await dialog.getByText('Show QR code',{exact:true}).click();
+    await expect(dialog.getByRole('img',{name:'Guest access QR'})).toBeVisible();
+    const [download]=await Promise.all([page.waitForEvent('download'),dialog.getByRole('button',{name:'Download QR'}).click()]);
+    expect(download.suggestedFilename()).toBe('access-pages-guest-qr.svg');
+    await dialog.getByLabel('Guest email').fill('guest@example.test');
+    await dialog.getByRole('button',{name:'Email invitation'}).click();
+    await expect(dialog).toContainText('Invitation emailed');
+    expect(emailed).toEqual({action:'email_guest',email:'guest@example.test'});
+    for(const width of [390,820]) {
+      await page.setViewportSize({width,height:1180});
+      expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+      await dialog.screenshot({path:testInfo.outputPath(`share-${width}.png`)});
+    }
+    await page.clock.install(); await page.clock.fastForward(121000);
+    await expect(dialog).toContainText('This guest stay has ended');
+    await expect(dialog.locator('svg')).toHaveCount(0);
+    await expect(dialog.getByRole('button',{name:'Copy guest link'})).toHaveCount(0);
+  } finally { await request.post('/__wall/reset'); }
 });

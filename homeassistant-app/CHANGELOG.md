@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.199
+
+- Preview: simplify browser-only tablet setup with Send setup link, Show QR code and Copy setup link. Keep existing one-use, ten-minute pairing.
+- Share an active Wall Tablet guest invitation by link, downloadable QR or configured email without creating or extending access. Explain local-network reachability and withhold sharing before the stay starts.
+- Show a helpful enrolled-tablet waiting state between guest stays.
+- Show the start time for valid local invitations opened early without consuming one-time access or creating a session. LayerV admission remains unchanged.
+
 ## 0.1.198
 
 - Preview: put the guest name above the booking calendar.

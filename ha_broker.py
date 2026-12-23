@@ -1,4 +1,4 @@
-from invitations import grant_window_open
+from invitations import grant_window_open, scheduled_timestamp
 from http import HTTPStatus
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -790,6 +790,8 @@ class GuestHandler(BaseHTTPRequestHandler):
         try:
             if self.path == "/guest/v1/bootstrap":
                 result = _exchange_guest_bootstrap(page_id, grant_id, secret)
+                if result is None:
+                    result = _pending_guest_invitation(page_id, grant_id, secret)
             elif self.path == "/guest/v1/bootstrap-resume":
                 result = _resume_guest_bootstrap(
                     page_id, grant_id, secret, payload["bootstrap"]
@@ -903,7 +905,7 @@ def _guest_page_identity(capability):
     return matches[0][0]
 
 
-def _current_guest_grant(page_id, grant_id):
+def _configured_guest_grant(page_id, grant_id):
     """Read current admin-owned grant definitions; never copy their authority."""
     try:
         mode = _guest_access().mode()
@@ -941,10 +943,35 @@ def _current_guest_grant(page_id, grant_id):
         expiry = int(datetime.fromisoformat(
             grant["expires_at"].replace("Z", "+00:00")
         ).timestamp())
-        if not grant_window_open(grant, datetime.fromtimestamp(time.time(), timezone.utc)):
-            return None
         return grant, expiry
     return None
+
+
+def _current_guest_grant(page_id, grant_id):
+    current = _configured_guest_grant(page_id, grant_id)
+    if current and grant_window_open(current[0], datetime.fromtimestamp(time.time(), timezone.utc)):
+        return current
+    return None
+
+
+def _pending_guest_invitation(page_id, grant_id, bootstrap):
+    # Only disclose a start time to the holder of a valid local invitation.
+    # This response contains no session and is never used for admission.
+    if GUEST_TRANSPORT.get() != 'local':
+        return None
+    current = _configured_guest_grant(page_id, grant_id)
+    if not current:
+        return None
+    grant, expiry = current
+    if grant.get('wall_tablet') or not hmac.compare_digest(sha256(bootstrap.encode()).hexdigest(), grant['token_hash']):
+        return None
+    try:
+        start = scheduled_timestamp(grant.get('not_before')).timestamp()
+    except (ValueError, TypeError):
+        return None
+    if not time.time() < start < expiry:
+        return None
+    return {'status': 'not_started', 'starts_at': int(start), 'language': grant.get('language', 'en')}
 
 
 def _guest_session_result(page_id, grant_id, expiry, grant, session):

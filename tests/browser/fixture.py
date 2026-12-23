@@ -272,6 +272,20 @@ def main():
                         wall_store.publish('wall-room', wall_projection)
                         wall_refresh = True
                         self.respond({'url': f'/t/wall-room/{wall_tablet}/#pair={pair}', 'guest_url': wall_projection['url']})
+                    elif path.endswith('/early') or path.endswith('/start-early'):
+                        from datetime import datetime, timezone
+                        page = broker.pages.load('wall-room')
+                        page['wall_tablet'] = False
+                        grant = page['access_grants'][0]
+                        grant.pop('wall_tablet', None)
+                        grant['one_time_use'] = True
+                        grant['expires_at'] = datetime.fromtimestamp(time.time()+7200, timezone.utc).isoformat(timespec='seconds')
+                        grant['not_before'] = datetime.fromtimestamp(time.time() + (3600 if path.endswith('/early') else -1), timezone.utc).isoformat(timespec='seconds')
+                        broker.pages.replace('wall-room', page)
+                        publish(page)
+                        wall_refresh = False
+                        wall_store.publish('wall-room', None)
+                        self.respond({'ok':True})
                     elif path.endswith('/inactive'):
                         wall_refresh = False
                         wall_store.publish('wall-room', None)

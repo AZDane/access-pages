@@ -1969,7 +1969,7 @@ async function fetchPageSnapshot({showLoading, generation, onFresh}) {
     refreshed && !Number.isNaN(refreshed.getTime())
       ? t("Live status · updated {time}", {time: refreshed.toLocaleTimeString(guestLanguage())})
       : t("Live status connected");
-  if (isWallTablet && !data.wall_tablet?.active) statusBox.textContent = t("No active guest stay");
+  if (isWallTablet && !data.wall_tablet?.active) statusBox.textContent = t("Tablet ready. No guest access is currently active.");
   return true;
 }
 

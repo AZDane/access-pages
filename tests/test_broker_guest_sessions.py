@@ -171,6 +171,41 @@ class BrokerGuestSessionTests(unittest.TestCase):
             self.assertIsNone(ha_broker._guest_session_status("page-a", self.grant_a, session))
         ha_broker.HA_CLIENT.call_service.assert_not_called()
 
+    def test_early_local_invitation_discloses_only_start_to_valid_holder(self):
+        from guest_access import GuestAccessState
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        state = GuestAccessState(self.pages.directory)
+        state.set_local_config(dict(hostname='test.duckdns.org', private_ip='192.168.1.5', host_port=8443,
+            source_networks=['192.168.1.0/24'], acme_email='owner@example.test', accept_lets_encrypt_terms=True))
+        state.set_mode('local')
+        page = self.pages.load('page-a')
+        grant = next(g for g in page['access_grants'] if g['id'] == self.grant_a)
+        grant.update(transport='local', not_before=(now+timedelta(minutes=1)).isoformat(), one_time_use=True)
+        self.pages.replace('page-a', page)
+        self.registry.write_text(json.dumps({'page-a': {'hash':sha256(self.cap_a.encode()).hexdigest(), 'transport':'local'}}))
+        with (patch('ha_broker.time.time', return_value=now.timestamp()),
+              patch('ha_broker.local_dns_allowed', return_value=True),
+              patch('ha_broker.local_certificate_allowed', return_value=True)):
+            for _ in range(2):
+                status, result = self.exchange(self.cap_a, 'page-a', self.grant_a, self.secret_a)
+                self.assertEqual(status, 200)
+                self.assertEqual(result, {'status':'not_started','starts_at':int(now.timestamp()+60),'language':'en'})
+            for cap, page_id, grant_id, secret in ((self.cap_a,'page-a',self.grant_a,self.secret_b),
+                    (self.cap_b,'page-b',self.grant_a,self.secret_a)):
+                self.assertNotEqual(self.exchange(cap,page_id,grant_id,secret)[0], 200)
+            self.assertIsNone(ha_broker._current_guest_grant('page-a', self.grant_a))
+            ha_broker.HA_CLIENT.call_service.assert_not_called()
+            state.set_mode('layerv')
+            self.assertNotEqual(self.exchange(self.cap_a,'page-a',self.grant_a,self.secret_a)[0],200)
+            state.set_mode('local')
+            with patch('ha_broker.time.time', return_value=now.timestamp()+60):
+                status, result = self.exchange(self.cap_a,'page-a',self.grant_a,self.secret_a)
+                self.assertEqual(status, 200)
+                self.assertIn('session', result)
+                self.assertNotEqual(self.exchange(self.cap_a,'page-a',self.grant_a,self.secret_a)[0],200)
+            with patch('ha_broker.time.time', return_value=self.expiry.timestamp()+1):
+                self.assertNotEqual(self.exchange(self.cap_a,'page-a',self.grant_a,self.secret_a)[0],200)
+
     def test_local_capability_cannot_admit_layerv_grant_or_wrong_mode(self):
         from guest_access import GuestAccessState
         state = GuestAccessState(self.pages.directory)

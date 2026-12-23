@@ -305,6 +305,25 @@ def publish_projection(runtime, now):
             store.publish(page['id'], active[0] if len(active) == 1 else None)
 
 
+def guest_share(runtime, page, schedule_id, now):
+    """Owner-only lookup of the current invitation, never minting new access."""
+    if runtime.GUEST_ACCESS.mode() != 'local' or not page.get('wall_tablet'):
+        raise ValueError('Guest sharing requires Wall Tablet mode with local-only access')
+    schedule = runtime.SCHEDULE_STORE.get(schedule_id)
+    if (schedule['page'] != page['id'] or schedule['status'] != 'enabled'
+            or schedule['definition'].get('channel') != 'tablet'):
+        raise ValueError('Choose an enabled Wall Tablet guest')
+    projection = active_projection(TabletStore(runtime.PAGE_STORE.directory).load(page['id']), page, now)
+    row = next((row for row in runtime.SCHEDULE_STORE.work()
+                if projection and row['id'] == projection['visit'] and row['schedule'] == schedule_id
+                and row['page'] == page['id'] and row['state'] == 'accepted'
+                and row['start'] <= now < row['end']), None)
+    if not row:
+        raise ValueError('Guest access is not available to share. Refresh after the stay starts.')
+    return {'url': projection['url'], 'start': row['start'], 'end': row['end'],
+            'timezone': schedule['definition']['timezone'], 'language': schedule['definition'].get('language', 'en')}
+
+
 def page_change(runtime, page_id, payload, previous=None):
     try:
         enabled, _ = validate_setting(payload)

@@ -293,3 +293,6 @@ for the full notice. For brand-use questions, visit [LayerV](https://layerv.ai).
 Local-only pages can pair a dedicated wall tablet and show a shared guest QR during calendar visits, plus an optional Wi-Fi QR card. Each page supports one revocable tablet authorization; phones use ordinary guest sessions. Manage guests through the availability calendar: select start and end dates, then available times. Guest colors and diagonal arrival/departure markers show occupied time; select a guest row to highlight their stay. New guests can start now. Tablet setup handles pairing and Wi-Fi. QR cards can be arranged in Edit and Preview and remain hidden outside active stays. Tablets and phones must reach the local Access Pages HTTPS endpoint. Intended for trusted environments. Calendar visits can last from 2 minutes up to the configured qURL lifetime (default 30 days), including multi-day stays.
 
 See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/codex/wall-tablet-local-preview/docs/wall-tablet.md).
+
+Preview 0.1.199 adds simpler tablet setup, sharing of active guest invitations,
+and clear waiting messages. See DOCS.md for local-network requirements.

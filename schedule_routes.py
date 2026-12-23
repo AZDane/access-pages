@@ -1,12 +1,15 @@
 """Authenticated schedule administration, separate from guest-facing routes."""
 
 from contextlib import nullcontext
+from datetime import datetime
+from html import escape
 import time
 from zoneinfo import ZoneInfo, available_timezones
 
-from email_delivery import EmailConfigError
+from email_delivery import EmailConfigError, guest_invitation_email_content, send_email, validate_email
+from localization import translate
 from schedules import QURL_MAX_LIFETIME_DAYS, Scheduler, schedule_mode, validate_schedule
-from wall_tablet import check_schedules
+from wall_tablet import check_schedules, guest_share
 
 
 def handle(handler, path, runtime, payload=None):
@@ -24,6 +27,12 @@ def handle(handler, path, runtime, payload=None):
         if payload is None:
             rows = store.schedules(page_id)
             for row in rows:
+                if page.get("wall_tablet"):
+                    try:
+                        share = guest_share(runtime, page, row["id"], now)
+                        row["share_available_until"] = share["end"]
+                    except ValueError:
+                        pass
                 row["impact"] = store.impact(page_id, row["id"], now=now)
                 row["upcoming"] = store.upcoming(row["definition"], now, row["id"]) if row["status"] == "enabled" else []
             default_zone = runtime.SCHEDULE_TIMEZONE
@@ -75,6 +84,28 @@ def handle(handler, path, runtime, payload=None):
                 current = store.get(schedule_id)
                 if current["page"] != page_id or current["status"] == "deleted":
                     raise ValueError("Schedule not found")
+            if action in {"share_guest", "email_guest"}:
+                if not schedule_id:
+                    raise ValueError("Choose a guest")
+                with runtime.GUEST_ACCESS.locked():
+                    share = guest_share(runtime, page, schedule_id, time.time())
+                    if action == "email_guest":
+                        if not runtime.SMTP_CONFIG_STORE.configured():
+                            raise ValueError("Configure email before sending guest access")
+                        recipient = validate_email(payload.get("email"))
+                        zone = ZoneInfo(share["timezone"])
+                        start, end = (datetime.fromtimestamp(share[key], zone).strftime("%Y-%m-%d %H:%M %Z (%z)") for key in ("start", "end"))
+                        text, html = guest_invitation_email_content(share["url"], verification_required=False,
+                            access_window=(start, end, share["timezone"]), language=share["language"])
+                        note = translate("Works only when connected to the local network that serves Access Pages.", share["language"])
+                        send_email(runtime.SMTP_CONFIG_STORE.load(), recipient,
+                            translate("Your Access Page", share["language"]), note + "\n\n" + text,
+                            html_body=html.replace("</body>", "<p>" + escape(note) + "</p></body>"))
+                        runtime.audit("tablet_guest_invitation_shared", page_id=page_id, schedule_id=schedule_id, method="email")
+                        handler._send_json(200, {"sent": True})
+                    else:
+                        handler._send_json(200, share)
+                return True
             if action == "resume" and bool(page.get("wall_tablet")) != (current["definition"].get("channel") == "tablet"):
                 raise ValueError("This schedule belongs to the other page mode. Add a new guest in the current mode.")
             if action == "replace_invitation":

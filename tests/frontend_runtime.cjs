@@ -69,6 +69,7 @@ class Element {
   checkValidity() { return this.value.includes("@"); }
   appendChild(child) { this.children.push(child); return child; }
   append(...children) { this.children.push(...children); }
+  prepend(...children) { this.children.unshift(...children); }
   replaceChildren(...children) {
     this.children = children.flatMap(child => child.isFragment ? child.children : [child]);
   }

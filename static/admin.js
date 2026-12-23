@@ -4054,7 +4054,7 @@ async function refreshTablets(includeWifi = true) {
   const data = await tabletRequest();
   const list = document.getElementById("tablet-list"); list.replaceChildren();
   enrolledTablets = data.tablets;
-  document.getElementById("pair-new-tablet").textContent = data.tablets.length ? "Replace tablet and generate QR" : "Generate pairing QR";
+  document.getElementById("pair-new-tablet").textContent = data.tablets.length ? "Replace tablet" : "Set up tablet";
   for (const tablet of data.tablets) {
     const row = document.createElement("p"), name = document.createElement("span"), revoke = document.createElement("button");
     name.textContent = tablet.label + " "; revoke.type = "button"; revoke.className = "secondary"; revoke.textContent = "Remove tablet";
@@ -4063,7 +4063,7 @@ async function refreshTablets(includeWifi = true) {
       await tabletRequest({action: "revoke", tablet_id: tablet.id}); clearTabletPairing(); await refreshTablets(false);
     })); row.append(name, revoke); list.append(row);
   }
-  if (!data.tablets.length) list.textContent = "No tablet enrolled. Generate a pairing QR above to get started.";
+  if (!data.tablets.length) list.textContent = "No tablet enrolled. Select Set up tablet to get started.";
   if (data.tablets.length > 1) tabletStatus.textContent = "This older setup has multiple tablet authorizations. Tablet access is paused: replace them with one tablet, or remove extras until only one remains.";
   if (!includeWifi) return;
   document.getElementById("tablet-ssid").value = data.wifi?.ssid || "";
@@ -4131,20 +4131,28 @@ document.getElementById("pair-new-tablet").addEventListener("click", async () =>
     if (!tabletDialog.open || generation !== pairingGeneration) return;
     const result = document.getElementById("tablet-pair-result");
     const heading = document.createElement("h3"); heading.textContent = `Set up ${label}`;
-    const help = document.createElement("p"); help.textContent = "Scan with the tablet’s camera, then select Pair this tablet in its browser. Already on the tablet? Use Open pairing page.";
+    const help = document.createElement("p"); help.textContent = "Open on the tablet within 10 minutes. Only a browser is required, and the tablet must be able to reach your local Access Pages address. Setup works before a guest stay starts.";
     const note = document.createElement("p"); note.textContent = "Owner setup only. This pairs a tablet; guests use a different QR displayed on the tablet during visits.";
     const qr = qrCodeSvg(data.pairing_url, "One-time tablet pairing QR");
     const expiry = document.createElement("p");
     const actions = document.createElement("div"); actions.className = "editor-actions";
-    const link = document.createElement("a"); link.href = data.pairing_url; link.textContent = "Open pairing page";
+    const link = document.createElement("a"); link.href = data.pairing_url; link.textContent = "Open on this device";
     link.target = "_blank"; link.rel = "noopener noreferrer"; link.className = "secondary link-button";
-    const copy = scheduleControl("Copy pairing link", () => copyText(data.pairing_url, copy));
-    actions.append(link, copy); result.append(heading, qr, expiry, help, actions, note);
+    const copy = scheduleControl("Copy setup link", () => copyText(data.pairing_url, copy));
+    const send = scheduleControl("Send setup link…", async () => {
+      if (!navigator.share) { tabletStatus.textContent = "Sharing is unavailable in this browser. Use Copy setup link or Show QR code."; return; }
+      try { await navigator.share({title: "Set up Access Pages tablet", url: data.pairing_url}); }
+      catch (error) { if (error.name !== "AbortError") tabletStatus.textContent = "Could not open sharing. Use Copy setup link or Show QR code."; }
+    });
+    send.className = "primary";
+    const qrDetails = document.createElement("details"), qrTitle = document.createElement("summary");
+    qrTitle.textContent = "Show QR code"; qrDetails.append(qrTitle, qr);
+    actions.append(send, copy, link); result.append(heading, help, expiry, actions, qrDetails, note);
     document.getElementById("tablet-pair-form").classList.add("hidden");
     const end = started + data.expires_in * 1000;
     const update = () => {
       const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-      if (!remaining) { clearTabletPairing(); result.textContent = "Pairing QR expired. Replace the tablet authorization to generate a new QR."; return; }
+      if (!remaining) { clearTabletPairing(); result.textContent = "Setup link expired. Select Replace tablet to create a new setup link."; return; }
       expiry.textContent = `One use · expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
     };
     update(); pairingTimer = setInterval(update, 1000);
@@ -4173,10 +4181,75 @@ function renderTabletVisits(data) {
       if (!await confirmAction(`Delete ${row.definition.label}? ${scheduleImpactText(row.impact, true)}`, {title: "Delete guest?", acceptLabel: "Delete guest", safeDefault: true})) return;
       await scheduleRequest({action: "delete"}, row.id); await loadSchedules();
     }));
+    const share = scheduleControl("Share guest access", () => openTabletGuestShare(row));
+    share.disabled = !(row.share_available_until > Date.now()/1000);
+    actions.prepend(share);
+    if (share.disabled) {
+      const help = document.createElement("p");
+      const next = (row.upcoming || []).find(w => w.start > Date.now()/1000 && !w.reason);
+      help.textContent = row.status === "enabled" && next
+        ? `Guest access will be available to share on ${scheduleTime(next.start, row.definition.timezone)}.`
+        : "Sharing is available only during an active guest stay. Refresh guests after the stay starts.";
+      card.append(help);
+    }
     title.addEventListener("click", () => selectTabletStay(row).catch(showCalendarError));
-    card.append(title, times, actions); list.append(card);
+    card.prepend(title, times, actions); list.append(card);
   }
   if (!list.children.length) list.textContent = "No guests yet. Add a guest stay to set when controls and the phone QR are available.";
+}
+const tabletShareDialog = document.getElementById("tablet-share-dialog");
+let tabletShareTimer;
+tabletShareDialog.addEventListener("close", () => {
+  clearInterval(tabletShareTimer);
+  document.getElementById("tablet-share-content").replaceChildren();
+});
+document.getElementById("close-tablet-share").addEventListener("click", () => tabletShareDialog.close());
+async function openTabletGuestShare(row) {
+  const pageId = currentPage.id;
+  const data = await scheduleRequest({action: "share_guest"}, row.id);
+  if (!tabletGuestsDialog.open || currentPage.id !== pageId) return;
+  const content = document.getElementById("tablet-share-content"); content.replaceChildren();
+  const heading = document.createElement("h3"); heading.textContent = row.definition.label;
+  const note = document.createElement("p"); note.textContent = "Works only when connected to the local network that serves Access Pages.";
+  const expiry = document.createElement("p"); expiry.textContent = `Access ends ${scheduleTime(data.end, data.timezone)} (${data.timezone}). Sharing keeps the same invitation and does not extend access.`;
+  const status = document.createElement("p"); status.setAttribute("role", "status");
+  const qr = qrCodeSvg(data.url, "Guest access QR");
+  const details = document.createElement("details"), summary = document.createElement("summary");
+  summary.textContent = "Show QR code"; details.append(summary, qr);
+  const actions = document.createElement("div"); actions.className = "editor-actions";
+  const copy = scheduleControl("Copy guest link", () => copyText(data.url, copy));
+  const download = scheduleControl("Download QR", () => {
+    const exported = qr.cloneNode(true); exported.setAttribute("width", "512"); exported.setAttribute("height", "512");
+    const blob = new Blob([new XMLSerializer().serializeToString(exported)], {type:"image/svg+xml"});
+    const url = URL.createObjectURL(blob), link = document.createElement("a");
+    link.href = url; link.download = "access-pages-guest-qr.svg"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  actions.append(copy, download); content.append(heading, note, expiry, actions, details, status);
+  if (scheduleData.smtp_configured) {
+    const form = document.createElement("form"), label = document.createElement("label"), email = document.createElement("input"), send = document.createElement("button");
+    label.textContent = "Guest email"; email.type = "email"; email.required = true; email.autocomplete = "email"; label.append(email);
+    send.type = "submit"; send.textContent = "Email invitation"; send.className = "primary";
+    form.append(label, send); content.append(form);
+    form.addEventListener("submit", async event => {
+      event.preventDefault(); if (send.disabled) return;
+      send.disabled = true; status.textContent = "Sending…";
+      try {
+        if (currentPage.id !== pageId) throw new Error("Page changed. Reopen guest sharing.");
+        await scheduleRequest({action:"email_guest", email:email.value}, row.id);
+        status.textContent = "Invitation emailed. Guest access dates are unchanged.";
+      } catch (error) { status.textContent = error.message; }
+      finally { send.disabled = Date.now()/1000 >= data.end; }
+    });
+  }
+  clearInterval(tabletShareTimer);
+  const expire = () => {
+    if (Date.now()/1000 >= data.end) {
+      clearInterval(tabletShareTimer); content.replaceChildren();
+      const message = document.createElement("p"); message.textContent = "This guest stay has ended. Access is no longer available to share."; content.append(message);
+    }
+  };
+  tabletShareTimer = setInterval(expire, 1000); expire(); tabletShareDialog.showModal();
 }
 document.getElementById("add-tablet-visit").addEventListener("click", () => openSchedule(null, false, "tablet"));
 document.getElementById("refresh-tablet-visits").addEventListener("click", () => tabletOperation(loadSchedules));

@@ -659,6 +659,7 @@
     </div>
   </dialog>
 
+  <dialog id="tablet-share-dialog" class="user-dialog" aria-labelledby="tablet-share-title"><div class="panel"><div class="secure-access-heading"><h2 id="tablet-share-title">Share guest access</h2><button type="button" id="close-tablet-share" class="secondary">Close</button></div><div id="tablet-share-content" class="tablet-pair-result"></div></div></dialog>
   <dialog id="tablet-dialog" class="user-dialog" aria-labelledby="tablet-title">
     <div class="panel">
       <div class="secure-access-heading"><div><p class="eyebrow">Local-only access</p><h2 id="tablet-title">Tablet setup</h2><p id="tablet-page-name"></p></div><button type="button" id="close-tablets" class="secondary">Close</button></div>
@@ -669,10 +670,10 @@
       </nav>
       <p id="tablet-status" role="status"></p>
       <section id="tablet-panel-pair">
-        <div id="tablet-pair-form"><h3>Pair a tablet</h3>
-        <p>Give the tablet a name, then generate its setup QR. No guest stay is needed to pair it.</p>
+        <div id="tablet-pair-form"><h3>Set up tablet</h3>
+        <p>Give the tablet a name, then send its setup link or scan its QR code. No Home Assistant app or administrator login is needed on the tablet. Setup works before a guest stay starts.</p>
         <label>Tablet name<input id="tablet-name" maxlength="80" autocomplete="off" placeholder="For example, Guestroom iPad"></label>
-        <button type="button" id="pair-new-tablet" class="primary">Generate pairing QR</button></div>
+        <button type="button" id="pair-new-tablet" class="primary">Set up tablet</button></div>
         <div id="tablet-pair-result" class="tablet-pair-result" aria-live="polite"></div>
         <h3>Tablet authorization</h3><p>Only one tablet can use this page. Replacing it ends the old tablet’s access immediately. Clearing browser data requires pairing again.</p><div id="tablet-list"></div>
       </section>
