@@ -24,8 +24,9 @@ calendar projection, owner sharing, early-link response and browser rendering.
 No production network settings, Home Assistant devices, real email recipients or
 guest authorizations were changed during this review.
 
-This update changes documentation, release metadata and two regression tests;
-application behavior is unchanged. The README now explains local reachability,
+The original review update changed documentation, release metadata and two
+regression tests without changing application behavior. The authorized follow-up
+changes two runtime files as described below. The README now explains local reachability,
 one tablet per page, enrollment versus guest links, calendar selection/colors,
 QR controls, sharing and end-of-stay behavior. Tablet documentation headings no
 longer sit accidentally under Local DNS diagnostics.
@@ -154,15 +155,16 @@ limits, and normal room-scale use does not justify a wholesale redesign.
   exact HEAD. Record those results in PR #178; earlier green runs are not a
   substitute for the merge requirements.
 
-## Prepared release sequence — requires owner approval
+## Authorized release sequence
 
 1. Address R1/R2 and rerun the affected race, calendar, restart and expiry tests.
    Collect/review updated image fingerprints if packaged source changes; do not
    copy expected hashes or bypass a failed applicability gate.
-2. Confirm physical-tablet acceptance and the intended guest/calendar workflow.
+2. Retain physical-tablet acceptance as a documented limitation; the owner has
+   authorized publication after the operational fixes and automated validation.
 3. Review version 0.1.200 and its changelog; confirm main has not moved, all required
-   exact-HEAD checks pass and all PR conversations are resolved. Keep PR #178 draft
-   until the owner authorizes proceeding.
+   exact-HEAD checks pass and all PR conversations are resolved. Publish the
+   matching Preview image and listing before completing the stable release.
 4. Merge through the protected PR workflow. Do not push directly to main.
 5. Publish `v0.1.200` from the merged main revision using the established stable
    workflow. Verify both architecture images, manifest, signing and release validation.
@@ -172,7 +174,7 @@ limits, and normal room-scale use does not justify a wholesale redesign.
    Preserve `access_pages` and `ghcr.io/azdane/access-pages-app`. Confirm the
    listing version matches the published image before calling the release complete.
 7. The established stable workflow posts release highlights to Discord. That
-   action remains held with publication; no announcement is sent during preparation.
+   announcement is authorized as part of the stable publication workflow.
 
 The original review did not merge or publish. The follow-up release is authorized
 and must complete the protected PR and two-repository workflow above.
@@ -196,3 +198,9 @@ and must complete the protected PR and two-repository workflow above.
   pre-dispatch revocation, idle writes, delayed SMTP and guest isolation.
 - Runtime changes are limited to `wall_tablet.py` and `schedule_routes.py`.
   Fresh actual-image review and all required checks remain release prerequisites.
+
+Validation of the operational fixes: the full Python suite passed **726 tests**
+in 123 seconds. Ruff and Bandit passed. The idle measurement performed 20
+projection passes with **zero durable writes** (median 0.315 ms on this host);
+active renewals still wrote on every pass. These are local measurements, not
+a hardware-wide performance guarantee.
