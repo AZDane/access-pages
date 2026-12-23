@@ -1618,8 +1618,18 @@ function render(page) {
     resources.classList.remove("stacked-cards");
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent =
-      t("No controls have been assigned to this access page.");
+    if (isWallTablet && !page.wall_tablet?.active) {
+      for (const message of [
+        t("Room controls will appear automatically when a scheduled guest stay begins."),
+        t("To activate access, add a guest and select their stay dates in Access Pages."),
+      ]) {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = message;
+        empty.append(paragraph);
+      }
+    } else {
+      empty.textContent = t("No controls have been assigned to this access page.");
+    }
     resources.replaceChildren(empty);
     closeDeviceDetails();
     return;
@@ -1969,7 +1979,7 @@ async function fetchPageSnapshot({showLoading, generation, onFresh}) {
     refreshed && !Number.isNaN(refreshed.getTime())
       ? t("Live status · updated {time}", {time: refreshed.toLocaleTimeString(guestLanguage())})
       : t("Live status connected");
-  if (isWallTablet && !data.wall_tablet?.active) statusBox.textContent = t("Tablet ready. No guest access is currently active.");
+  if (isWallTablet && !data.wall_tablet?.active) statusBox.textContent = t("Tablet ready");
   return true;
 }
 
