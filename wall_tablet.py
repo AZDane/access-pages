@@ -113,6 +113,10 @@ class TabletStore:
 
     def publish(self, page, projection):
         data = self.load(page)
+        # Keep active freshness renewals and the first inactive transition durable.
+        # An already-inactive page has nothing new to persist.
+        if projection is None and data['projection'] is None:
+            return
         data['projection'] = projection
         self.save(page, data)
 

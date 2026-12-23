@@ -2,17 +2,17 @@
 
 ## Decision
 
-**Hold merge/publication for owner review.** No new unauthorized-access,
+**Updated after owner authorization: both operational findings are resolved.** No new unauthorized-access,
 privilege-escalation or secret-disclosure path was found in the reviewed changes.
-Two operational issues merit small fixes before stable release: avoidable idle
-state writes and synchronous guest email holding authorization/page locks.
+The review identified avoidable idle state writes and synchronous guest email
+holding authorization/page locks; the follow-up below records their fixes.
 Neither finding demonstrates a compromise path. A large frontend rewrite is not
 necessary for this release.
 
 The proposed stable version is **0.1.200**. Its version and changelog are prepared
-on `codex/wall-tablet-local-preview`, draft PR #178. This review does not authorize
-merging, tagging, publishing an image, changing the App Store, or announcing a
-release. Stable remains 0.1.193 and published Preview remains 0.1.199.
+on `codex/wall-tablet-local-preview`, draft PR #178. The owner subsequently authorized fixing both issues and publishing to Preview
+and stable after validation. At the time of the original review, stable was
+0.1.193 and published Preview was 0.1.199.
 
 ## Scope and evidence
 
@@ -174,5 +174,25 @@ limits, and normal room-scale use does not justify a wholesale redesign.
 7. The established stable workflow posts release highlights to Discord. That
    action remains held with publication; no announcement is sent during preparation.
 
-No merge, tag, release image publication or App Store update was performed for
-this review. Prepared changes remain on the feature branch for owner review.
+The original review did not merge or publish. The follow-up release is authorized
+and must complete the protected PR and two-repository workflow above.
+
+
+## Authorized operational fixes
+
+- **R1 resolved:** `TabletStore.publish` returns without writing when both saved
+  and requested projections are inactive. Active renewal and the first transition
+  from active to inactive still perform the existing durable write. A regression
+  exercises 20 idle passes, active renewals, one clear and another 20 idle passes;
+  only the two active writes and first clear persist. No freshness limit changes.
+- **R2 resolved:** sharing captures the current authorized invitation and SMTP
+  configuration under the page/access locks, then releases both before formatting
+  and sending email. A delayed-SMTP test proves projection renewal and exclusive
+  owner revocation complete while delivery remains blocked. The in-flight email
+  may still arrive after revocation, but its link is unusable; sending never
+  creates/restores a grant or extends expiry. No background queue or dependency
+  was added.
+- Targeted tablet suite: 26 tests passed, including concurrent pairing,
+  pre-dispatch revocation, idle writes, delayed SMTP and guest isolation.
+- Runtime changes are limited to `wall_tablet.py` and `schedule_routes.py`.
+  Fresh actual-image review and all required checks remain release prerequisites.

@@ -75,6 +75,36 @@ def handle(handler, path, runtime, payload=None):
                                                    occurrence_id=payload.get("occurrence_id"),
                                                    kind=payload.get("kind", "all"), cursor=payload.get("cursor"), now=now))
             return True
+        if action in {"share_guest", "email_guest"}:
+            if not schedule_id:
+                raise ValueError("Choose a guest")
+            # Capture only an authorized, current invitation. SMTP must not hold
+            # either lock: slow delivery cannot stop renewal or owner revocation.
+            with runtime.page_action_lock(page_id), runtime.GUEST_ACCESS.locked():
+                page = runtime.PAGE_STORE.load(page_id)
+                share = guest_share(runtime, page, schedule_id, time.time())
+                if action == "email_guest":
+                    if not runtime.SMTP_CONFIG_STORE.configured():
+                        raise ValueError("Configure email before sending guest access")
+                    recipient = validate_email(payload.get("email"))
+                    config = runtime.SMTP_CONFIG_STORE.load()
+            if action == "email_guest":
+                zone = ZoneInfo(share["timezone"])
+                start, end = (datetime.fromtimestamp(share[key], zone).strftime("%Y-%m-%d %H:%M %Z (%z)") for key in ("start", "end"))
+                text, html = guest_invitation_email_content(share["url"], verification_required=False,
+                    access_window=(start, end, share["timezone"]), language=share["language"])
+                note = translate("Works only when connected to the local network that serves Access Pages.", share["language"])
+                # Revocation/expiry can happen while SMTP is in flight. The
+                # delivered URL still requires current server-side authorization;
+                # sending it never restores or extends the captured invitation.
+                send_email(config, recipient,
+                    translate("Your Access Page", share["language"]), note + "\n\n" + text,
+                    html_body=html.replace("</body>", "<p>" + escape(note) + "</p></body>"))
+                runtime.audit("tablet_guest_invitation_shared", page_id=page_id, schedule_id=schedule_id, method="email")
+                handler._send_json(200, {"sent": True})
+            else:
+                handler._send_json(200, share)
+            return True
         with runtime.page_action_lock(page_id):
             # Sending/creation can hold this lock across network calls. Classify
             # future versus active access at mutation time, not request arrival.
@@ -84,28 +114,6 @@ def handle(handler, path, runtime, payload=None):
                 current = store.get(schedule_id)
                 if current["page"] != page_id or current["status"] == "deleted":
                     raise ValueError("Schedule not found")
-            if action in {"share_guest", "email_guest"}:
-                if not schedule_id:
-                    raise ValueError("Choose a guest")
-                with runtime.GUEST_ACCESS.locked():
-                    share = guest_share(runtime, page, schedule_id, time.time())
-                    if action == "email_guest":
-                        if not runtime.SMTP_CONFIG_STORE.configured():
-                            raise ValueError("Configure email before sending guest access")
-                        recipient = validate_email(payload.get("email"))
-                        zone = ZoneInfo(share["timezone"])
-                        start, end = (datetime.fromtimestamp(share[key], zone).strftime("%Y-%m-%d %H:%M %Z (%z)") for key in ("start", "end"))
-                        text, html = guest_invitation_email_content(share["url"], verification_required=False,
-                            access_window=(start, end, share["timezone"]), language=share["language"])
-                        note = translate("Works only when connected to the local network that serves Access Pages.", share["language"])
-                        send_email(runtime.SMTP_CONFIG_STORE.load(), recipient,
-                            translate("Your Access Page", share["language"]), note + "\n\n" + text,
-                            html_body=html.replace("</body>", "<p>" + escape(note) + "</p></body>"))
-                        runtime.audit("tablet_guest_invitation_shared", page_id=page_id, schedule_id=schedule_id, method="email")
-                        handler._send_json(200, {"sent": True})
-                    else:
-                        handler._send_json(200, share)
-                return True
             if action == "resume" and bool(page.get("wall_tablet")) != (current["definition"].get("channel") == "tablet"):
                 raise ValueError("This schedule belongs to the other page mode. Add a new guest in the current mode.")
             if action == "replace_invitation":

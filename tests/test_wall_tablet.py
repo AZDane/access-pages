@@ -6,6 +6,7 @@ from pathlib import Path
 import secrets
 import tempfile
 import time
+from threading import Event, RLock
 import unittest
 from unittest.mock import patch
 
@@ -101,6 +102,23 @@ class WallCalendarFixture(calendar_fixture.SchedulerFixture):
 
 
 class WallCalendarTests(WallCalendarFixture, unittest.TestCase):
+    def test_idle_projection_skips_writes_but_renews_active_and_clears_once(self):
+        with patch.object(self.tablets, 'save', wraps=self.tablets.save) as save:
+            for _ in range(20):
+                self.tablets.publish('cat-sitter', None)
+            save.assert_not_called()
+            projection = dict(issued_at=100, valid_until=115, end=200)
+            self.tablets.publish('cat-sitter', projection)
+            renewed = {**projection, 'issued_at':105, 'valid_until':120}
+            self.tablets.publish('cat-sitter', renewed)
+            self.assertEqual(self.tablets.load('cat-sitter')['projection'], renewed)
+            self.assertEqual(save.call_count, 2)
+            self.tablets.publish('cat-sitter', None)
+            for _ in range(20):
+                self.tablets.publish('cat-sitter', None)
+            self.assertEqual(save.call_count, 3)
+            self.assertIsNone(TabletStore(self.r.PAGES_DIR).load('cat-sitter')['projection'])
+
     def test_calendar_start_restart_expiry_and_next_visit_without_email(self):
         self.scheduler.tick()
         publish_projection(self.r, self.now)
@@ -437,6 +455,40 @@ class StartNowTests(unittest.TestCase):
 
 class GuestSharingTests(WallCalendarFixture, unittest.TestCase):
     route = calendar_fixture.ScheduleRoutesTests.route
+
+    def test_slow_email_does_not_block_renewal_or_owner_revocation(self):
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        publish_projection(self.r, self.now)
+        original = self.grants()
+        self.r.SMTP_CONFIG_STORE.configured.return_value = True
+        page_lock = RLock()
+        self.r.page_action_lock = lambda _: page_lock
+        sending, finish = Event(), Event()
+        def slow_send(*args, **kwargs):
+            self.assertIn(original[0]['qurl_link'], args[3])
+            sending.set()
+            if not finish.wait(5):
+                raise RuntimeError('Test delivery was not released')
+        def renew_and_revoke():
+            publish_projection(self.r, self.now + 5)
+            self.assertEqual(self.tablets.load('cat-sitter')['projection']['issued_at'], self.now + 5)
+            with page_lock, self.r.GUEST_ACCESS.locked(exclusive=True):
+                self.r.PAGE_STORE.revoke_page_access_grants('cat-sitter')
+                self.tablets.publish('cat-sitter', None)
+        with patch('schedule_routes.send_email', side_effect=slow_send), ThreadPoolExecutor(max_workers=2) as pool:
+            delivery = pool.submit(self.route, {'action':'email_guest','email':'guest@example.test'}, '/' + self.schedule_id)
+            try:
+                self.assertTrue(sending.wait(2))
+                pool.submit(renew_and_revoke).result(timeout=2)
+                self.assertFalse(delivery.done())
+            finally:
+                finish.set()
+            self.assertEqual(delivery.result(timeout=2).call_args.args, (200, {'sent':True}))
+        self.assertEqual(self.grants(), [])
+        self.assertIsNone(self.tablets.load('cat-sitter')['projection'])
+        reply = self.route({'action':'share_guest'}, '/' + self.schedule_id)
+        self.assertEqual(reply.call_args.args[0], 400)
 
     def test_only_owner_can_share_current_stay_and_email_reuses_invitation(self):
         self.route({'action':'share_guest'}, '/' + self.schedule_id, authorized=False).assert_not_called()

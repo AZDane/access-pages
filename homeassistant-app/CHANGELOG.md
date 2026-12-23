@@ -2,6 +2,9 @@
 
 ## 0.1.200
 
+- Avoid repeated durable writes when Wall Tablet pages remain inactive; preserve active freshness renewal and the first inactive transition.
+- Send shared guest email without holding page or authorization locks, so slow SMTP cannot block tablet renewal or owner revocation. Delivered links still obey server-side expiry and revocation.
+
 - Add local-only Wall Tablet pages for trusted environments: one browser-based tablet per page, one-time setup, persistent enrollment, and owner-controlled replacement or removal.
 - Manage guest stays in a colored availability calendar with date-range selection, exact times, same-day changeovers, and overlap prevention. Allow multi-day schedules within the configured qURL lifetime.
 - Show collapsible, arrangeable phone-access and optional Wi-Fi QR cards during active stays. Keep tablet authorization separate from ordinary phone sessions, and expire guest access at the end of the stay.
