@@ -17,10 +17,11 @@ mode. A Wi-Fi QR joins the network; it does not grant network reachability.
 2. Edit a page, select **Wall Tablet mode**, choose its approved controls and
    save. Existing branding, language, proximity and layout settings still apply.
 3. From the page list, select **Tablet setup** (or **Open Tablet setup** in Edit).
-   Enter a recognizable tablet name and select **Generate pairing QR**. Scan it
-   with the tablet's camera and select **Pair this tablet** in the browser the
-   tablet will use. Alternatively open/copy the pairing link. The QR is single-use
-   and expires after ten minutes. Bookmark the resulting clean URL.
+   Enter a recognizable tablet name and select **Set up tablet**. Use **Send setup
+   link…**, **Show QR code** or **Copy setup link** to open it on the tablet.
+   Select **Confirm setup** in the browser the tablet will use. No Home Assistant
+   app or administrator login is needed there. The setup link is single-use and
+   expires after ten minutes. Bookmark the resulting clean URL.
 4. Select **Guests → Add guest** on the page card. A guest entry can represent a
    person, family or group: everyone scanning shares the same approved controls
    until this stay ends. Set arrival/departure dates and timezone. No email setup
@@ -44,8 +45,7 @@ mode. A Wi-Fi QR joins the network; it does not grant network reachability.
    group there. Preview → Arrange layout also positions the cards using clearly
    labelled placeholders, never secrets. The collapsed buttons stay compact.
 
-Only one tablet authorization is permitted per page. **Replace tablet and generate
-QR** requires confirmation and immediately revokes the previous tablet and unused
+Only one tablet authorization is permitted per page. **Replace tablet** requires confirmation and immediately revokes the previous tablet and unused
 pairing QR. **Remove tablet** revokes it without replacement; guest phones remain
 valid until their stay ends. Older Preview setups with multiple tablets stop tablet
 access until the owner replaces them or removes extras to leave one.
@@ -72,7 +72,7 @@ neither invalidates other phones nor extends the visit or adds another guest.
 Phone pages do not receive Wi-Fi credentials, pairing controls or QR-sharing UI.
 
 At the end, server-side checks deny both tablet commands and phone sessions.
-The tablet stays enrolled, shows **No active guest stay**, and automatically switches
+The tablet stays enrolled, shows **Tablet ready. No guest access is currently active.**, and automatically switches
 to the next scheduled visit. There may be a brief inactive period while the next
 invitation is prepared. A fresh QR is not minted by tapping the tablet.
 
@@ -108,6 +108,13 @@ until the OS resumes JavaScript; server-side expiry still blocks its use.
 
 - Pair a tablet, reload and restart it. Try a second enrollment: it must require
   replacement. Replace the tablet and confirm the old browser and QR lose access.
+- Use Send setup link on an Apple device and transfer it to the tablet via AirDrop.
+  Also try the QR/copy alternatives. Confirm that setup works before a stay starts.
+- Share an active guest link and download its QR. With email configured, send an
+  invitation. All options must keep the same expiry and existing phone access.
+  Before the stay starts, sharing must be disabled with an explanation.
+- Open a regular local invitation early: check the UTC start message, then reopen
+  the same link at the start. One-time access must not be consumed by early opening.
 - Start a short visit. Scan its QR on two phones and rescan on one; both should
   work. Confirm the phones have no tablet messages or Wi-Fi QR.
 - End the visit with the tablet offline. Reconnect after the end: no old controls
