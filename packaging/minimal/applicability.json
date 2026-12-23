@@ -89,6 +89,10 @@
         "CGA-9353-957v-cmhp": {
           "cve": "CVE-2026-152923",
           "sha256": "feea17f87ef552d1a9b50bf2525d2d953fdedc03ae078945bfaafe4c35b460ea"
+        },
+        "CGA-mc7p-cj9w-hx64": {
+          "cve": "CVE-2026-154165",
+          "sha256": "032c7f8e934098b01ee311f219c82f9d57983b3861d548aa0692d89ea530f9f9"
         }
       },
       "collector_sha256": {
@@ -190,6 +194,10 @@
         "CGA-wq6r-2g26-jrf9": {
           "cve": "CVE-2026-152923",
           "sha256": "1ecf02ab565598c7c0c9ce12310250d18f83c7bf49513971c4fbd681269bc611"
+        },
+        "CGA-w9jp-4wm8-65wh": {
+          "cve": "CVE-2026-154165",
+          "sha256": "33ab31e92696cbcd18ebbca89b1b34b590d02c8da94be22078a0c4fec066e170"
         }
       },
       "collector_sha256": {
@@ -264,6 +272,10 @@
     "CVE-2026-152923": {
       "disposition": "unreachable",
       "reason": "FTS5 is not used: all 194 application SQL calls are constant and contain no virtual tables, FTS or auxiliary search functions. Exact image-matched source, the sole stdlib SQLite binding consumer, no CLI, and no extension/deserialization paths are required by sqlite_fts_review.py. This does not assert that SQLite is patched."
+    },
+    "CVE-2026-154165": {
+      "disposition": "unreachable",
+      "reason": "External DTD/parameter entity parsing requires libexpat. The exact packaged application has no XML imports or dynamic import paths, and pyexpat is the sole native libexpat consumer. The existing verify_expat_consumers gate rejects any new parser path; the library is not claimed patched."
     }
   },
   "owner": "Access Pages maintainer",
