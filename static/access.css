@@ -1331,3 +1331,8 @@ body.layout-frame-mode #preview-toolbar { display: none !important; }
 .wall-qr-content svg { display: block; width: 100%; max-width: 320px; aspect-ratio: 1; margin: 14px auto; background: white; border-radius: 8px; }
 .wall-qr-content p { overflow-wrap: anywhere; }
 .wall-qr-placeholder { padding: 20px 0; color: var(--muted, #aec0d9); }
+
+.wall-qr-content[hidden] { display:none; }
+.wall-qr-toggle { width:100%; text-align:left; }
+.wall-qr-toggle::after { content:" +"; float:right; }
+.wall-qr-toggle[aria-expanded="true"]::after { content:" −"; }

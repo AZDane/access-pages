@@ -51,6 +51,13 @@ def handle(handler, path, runtime, payload=None):
             raise ValueError("Request must be an object")
         action = payload.get("action", "save")
         schedule_id = parts[2] if len(parts) == 3 else None
+        if action == "availability":
+            if not page.get("wall_tablet"):
+                raise ValueError("Occupied dates are available for Wall Tablet pages")
+            from wall_tablet import occupied_month
+            handler._send_json(200, {"windows": occupied_month(store, page_id, payload.get("month"),
+                payload.get("timezone", "UTC"), now, payload.get("exclude"))})
+            return True
         if action == "timeline":
             guest_id = payload.get("guest_id")
             if not isinstance(guest_id, str):
@@ -68,6 +75,8 @@ def handle(handler, path, runtime, payload=None):
                 current = store.get(schedule_id)
                 if current["page"] != page_id or current["status"] == "deleted":
                     raise ValueError("Schedule not found")
+            if action == "resume" and bool(page.get("wall_tablet")) != (current["definition"].get("channel") == "tablet"):
+                raise ValueError("This schedule belongs to the other page mode. Add a new guest in the current mode.")
             if action == "replace_invitation":
                 if schedule_id or not runtime.SMTP_CONFIG_STORE.configured():
                     raise ValueError("Configure email before replacing an invitation")
@@ -106,6 +115,8 @@ def handle(handler, path, runtime, payload=None):
                 definition = validate_schedule(payload.get("definition"), default_delivery=current["definition"].get("delivery", "at_start") if schedule_id else "day_before", now=now)
                 if definition.get("channel") == "tablet" and (not page.get("wall_tablet") or schedule_mode(runtime) != "local"):
                     raise ValueError("Enable Wall Tablet mode with local-only access before scheduling tablet visits")
+                if page.get("wall_tablet") and definition.get("channel") != "tablet":
+                    raise ValueError("Wall Tablet pages use scheduled guests with shared QR access, not email invitations")
                 if page.get("wall_tablet"):
                     check_schedules(store, page_id, now, definition, schedule_id)
                 overlaps = [s for s in store.schedules(page_id)
@@ -123,6 +134,8 @@ def handle(handler, path, runtime, payload=None):
                 definition = validate_schedule(payload.get("definition"), default_delivery=current["definition"].get("delivery", "at_start") if schedule_id else "day_before", now=now)
                 if definition.get("channel") == "tablet" and (not page.get("wall_tablet") or schedule_mode(runtime) != "local"):
                     raise ValueError("Enable Wall Tablet mode with local-only access before scheduling tablet visits")
+                if page.get("wall_tablet") and definition.get("channel") != "tablet":
+                    raise ValueError("Wall Tablet pages use scheduled guests with shared QR access, not email invitations")
                 if page.get("wall_tablet"):
                     check_schedules(store, page_id, now, definition, schedule_id)
                 if definition["kind"] == "once" and not store.upcoming(definition, now, schedule_id, editing=True):

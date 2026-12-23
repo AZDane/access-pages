@@ -54,12 +54,14 @@ class TabletStore:
     def save(self, page, data):
         durable_write(self.path(page), (json.dumps(data) + '\n').encode(), 0o640)
 
-    def enroll(self, page, label, now):
+    def enroll(self, page, label, now, *, replace=False):
         if not isinstance(label, str) or not label.strip() or len(label) > 80:
             raise ValueError('Enter a tablet name of at most 80 characters')
         data = self.load(page)
-        if len(data['tablets']) >= 20:
-            raise ValueError('Maximum of 20 tablets per page reached')
+        if data['tablets'] and not replace:
+            raise ValueError('This page already has a tablet. Replace or remove it before pairing another.')
+        # Replace the authorization in one durable write; old cookies and pairing links stop working.
+        data['tablets'] = {}
         tablet, secret = 'tablet_' + secrets.token_urlsafe(12), secrets.token_urlsafe(32)
         data['tablets'][tablet] = {'label': label.strip(), 'created_at': now,
                                   'pair_hash': sha256(secret.encode()).hexdigest(),
@@ -311,14 +313,18 @@ def page_change(runtime, page_id, payload, previous=None):
                 raise ValueError('Wall Tablet mode currently requires local-only access')
             if any(r.get('id') in CARD_IDS for r in payload.get('resources', [])):
                 raise ValueError('Rename controls with reserved IDs wall-access or wall-wifi before enabling Wall Tablet mode')
-            check_schedules(runtime.SCHEDULE_STORE, page_id, time.time())
-        if previous and previous.get('wall_tablet') and not enabled:
+        changing = previous is not None and bool(previous.get('wall_tablet')) != enabled
+        if changing:
+            from pages import validate_page
+            validate_page({**payload, 'access_grants': previous['access_grants']}, required_id=page_id)
+            if payload.get('access_mode_confirmation') != 'SWITCH':
+                raise ValueError('Confirm changing page mode: existing guest access ends, schedules stop, and tablet enrollment is removed.')
             with runtime.GUEST_ACCESS.locked(exclusive=True):
                 TabletStore(runtime.PAGE_STORE.directory).revoke(page_id)
                 runtime.SCHEDULE_STORE.pause_page(page_id, time.time(), revoke=True)
-                for grant in previous['access_grants']:
-                    if grant.get('wall_tablet'):
-                        runtime.PAGE_STORE.remove_access_grant(page_id, grant['id'])
+                runtime.PAGE_STORE.revoke_page_access_grants(page_id)
+        elif enabled:
+            check_schedules(runtime.SCHEDULE_STORE, page_id, time.time())
     except ValueError as error:
         raise runtime.PageConfigError(str(error)) from error
 
@@ -338,8 +344,11 @@ def handle_admin(handler, path, runtime, payload=None):
                 if not page.get('wall_tablet') or runtime.GUEST_ACCESS.mode() != 'local':
                     raise ValueError('Save Wall Tablet mode in local-only access before pairing or configuring Wi-Fi')
                 action = payload.get('action')
-                if action == 'enroll':
-                    tablet, secret = store.enroll(page_id, payload.get('label'), time.time())
+                if action in {'enroll', 'replace'}:
+                    if action == 'replace' and payload.get('confirmation') != 'REPLACE':
+                        raise ValueError('Confirm replacement of the existing tablet')
+                    with runtime.GUEST_ACCESS.locked(exclusive=True):
+                        tablet, secret = store.enroll(page_id, payload.get('label'), time.time(), replace=action == 'replace')
                     url = origin(runtime.GUEST_ACCESS.local_config()) + f'/t/{page_id}/{tablet}/'
                     handler._send_json(200, {'pairing_url': url + '#pair=' + secret, 'expires_in': 600})
                     return True
@@ -373,7 +382,7 @@ def tablet_context(broker, page_id, tablet, secret, *, pairing=False):
         return None
     data = TabletStore(broker.GUEST_GRANT_STORE.directory).load(page_id)
     registration = data['tablets'].get(tablet)
-    if not registration:
+    if not registration or len(data['tablets']) != 1:
         return None
     sessions = TabletSessions(broker.GUEST_SESSION_STORE.path.with_name('tablets.sqlite3'))
     if not pairing and not sessions.valid(page_id, tablet, secret, registration):
@@ -427,7 +436,7 @@ def tablet_dispatch(broker, page_id, payload):
                                 'fresh_for': max(0, min(LEASE_SECONDS, projection['valid_until'] - time.time(), projection['end'] - time.time())) if projection else LEASE_SECONDS}
         cards = [{'id': 'wall-access', 'name': 'Open room controls', 'domain': 'wall_qr',
                   'qr': projection['url'] if projection else '', 'actions': [],
-                  'message': '' if projection else 'No active visit'}]
+                  'message': '' if projection else 'No active guest stay'}]
         if wifi and page.get('tablet_wifi_enabled') and (projection or page.get('tablet_wifi_between_visits')):
             cards.append({'id': 'wall-wifi', 'name': 'Join Wi-Fi', 'domain': 'wall_qr',
                           'qr': wifi_payload(wifi), 'message': wifi['ssid'], 'actions': []})
@@ -436,7 +445,7 @@ def tablet_dispatch(broker, page_id, payload):
         all_resources.sort(key=lambda r: order.index(r['id']) if r['id'] in order else len(order))
         # QR cards live in their own explicit area when grouping is enabled.
         for card in cards:
-            card.update(area_id='wall-tablet', area_name='Wall Tablet')
+            card.update(area_id='wall-tablet', area_name='Wall Tablet', qr_expanded=page.get('tablet_qr_expanded', False))
         result['resources'] = all_resources
         return result
     finally:
@@ -451,7 +460,46 @@ def layout_resources(page):
                 continue
             resources.append({'id': id, 'name': name, 'domain': 'wall_qr', 'actions': [],
                               'qr': '', 'message': 'QR appears on the paired tablet',
+                              'qr_expanded': page.get('tablet_qr_expanded', False),
                               'area_id': 'wall-tablet', 'area_name': 'Wall Tablet'})
         order = page.get('tablet_card_order', [])
         resources.sort(key=lambda r: order.index(r['id']) if r['id'] in order else len(order))
     return resources
+
+
+def occupied_month(store, page, month, zone_name, now, exclude=None):
+    from zoneinfo import ZoneInfo
+    from schedules import occurrence_window, end_day_offset
+    if not isinstance(month, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}", month):
+        raise ValueError('Choose a calendar month')
+    first = date.fromisoformat(month + '-01')
+    if not 1971 <= first.year <= 9998:
+        raise ValueError('Choose a supported calendar year')
+    following = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    from zoneinfo import available_timezones
+    if not isinstance(zone_name, str) or zone_name not in available_timezones():
+        raise ValueError('Choose a supported timezone')
+    zone = ZoneInfo(zone_name)
+    start = datetime.combine(first, datetime.min.time(), zone).timestamp()
+    end = datetime.combine(following, datetime.min.time(), zone).timestamp()
+    windows = {}
+    def add(label, a, b, schedule, issued=False):
+        if a < end and b > start and b > now:
+            key = (schedule, a, b)
+            windows[key] = {'label': label, 'start': a, 'end': b, 'issued': issued or windows.get(key, {}).get('issued', False)}
+    for row in store.schedules(page):
+        if row['status'] != 'enabled' or row['id'] == exclude:
+            continue
+        d = row['definition']
+        day = datetime.fromtimestamp(start, ZoneInfo(d['timezone'])).date() - timedelta(days=end_day_offset(d) + 1)
+        last = datetime.fromtimestamp(end, ZoneInfo(d['timezone'])).date() + timedelta(days=1)
+        while day <= last:
+            w = occurrence_window(d, day)
+            if w and not w['reason']:
+                add(d['label'], w['start'], w['end'], row['id'])
+            day += timedelta(days=1)
+    # Already-issued windows keep their original end after schedule edits.
+    for row in store.work():
+        if row['page'] == page and row['state'] == 'accepted' and row['record'].get('grant_id'):
+            add(row['record'].get('label', 'Guest'), row['start'], row['end'], row['schedule'], True)
+    return sorted(windows.values(), key=lambda w: (w['start'], w['end'], w['label']))

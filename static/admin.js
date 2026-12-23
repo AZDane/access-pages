@@ -41,6 +41,7 @@ const compactCardsInput = document.getElementById("compact-cards");
 const guestColumnsInput = document.getElementById("guest-columns");
 const defaultGuestLanguageInput = document.getElementById("default-guest-language");
 const wallTabletInput = document.getElementById("wall-tablet");
+const tabletQrExpandedInput = document.getElementById("tablet-qr-expanded");
 const tabletWifiInput = document.getElementById("tablet-wifi-enabled");
 const tabletBetweenInput = document.getElementById("tablet-wifi-between-visits");
 const showLanguageSelectorInput = document.getElementById("show-language-selector");
@@ -905,7 +906,7 @@ function renderPageList() {
 
     const userCount = document.createElement("span");
     userCount.textContent =
-      `${page.grant_count || 0} ${(page.grant_count || 0) === 1 ? "guest" : "guests"}`;
+      page.wall_tablet ? "Wall Tablet · scheduled guests" : `${page.grant_count || 0} ${(page.grant_count || 0) === 1 ? "guest" : "guests"}`;
 
     metadata.append(path, count, userCount);
     copy.append(name, description, metadata);
@@ -937,7 +938,7 @@ function renderPageList() {
 
     actions.append(open, preview, manageUsersButton);
     if (page.wall_tablet) {
-      const tablet = scheduleControl("Wall Tablet", () => openWallTablet(page.id));
+      const tablet = scheduleControl("Tablet setup", () => openWallTablet(page.id));
       actions.append(tablet);
     }
     card.append(copy, actions);
@@ -1595,7 +1596,7 @@ function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
     proximityEnabledInput.checked, proximityRadiusInput.value,
     groupByAreaInput.checked, compactCardsInput.checked, guestColumnsInput.value,
-    showBrandingInput.checked, defaultGuestLanguageInput.value, showLanguageSelectorInput.checked, wallTabletInput.checked, tabletWifiInput.checked, tabletBetweenInput.checked, expandableDetailsInput.checked, translationsDraft, resourceDraft()]);
+    showBrandingInput.checked, defaultGuestLanguageInput.value, showLanguageSelectorInput.checked, wallTabletInput.checked, tabletQrExpandedInput.checked, tabletWifiInput.checked, tabletBetweenInput.checked, expandableDetailsInput.checked, translationsDraft, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -2419,7 +2420,7 @@ function validateScheduleInputs() {
     }
   }
   const d = scheduleFields();
-  if (!d.label.trim()) throw guestInputError(d.channel === "tablet" ? "Enter a visit name." : "Enter a guest name.", ["schedule-name"]);
+  if (!d.label.trim()) throw guestInputError(d.channel === "tablet" ? "Enter a guest or group name." : "Enter a guest name.", ["schedule-name"]);
   if (d.kind === "weekly" && !d.weekdays.length) throw guestInputError("Choose at least one day of the week.", ["schedule-weekdays"]);
   if (d.first_date && d.last_date && d.last_date < d.first_date) throw guestInputError("The last date must be on or after the first date.", ["schedule-first", "schedule-last"]);
   const minutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
@@ -2786,6 +2787,7 @@ function prepareEditor(page, existing) {
   showLanguageSelectorInput.checked = page.show_language_selector === true;
   wallTabletInput.checked = page.wall_tablet === true;
   wallTabletInput.disabled = activeGuestMode !== "local" && !page.wall_tablet;
+  tabletQrExpandedInput.checked = page.tablet_qr_expanded === true;
   tabletWifiInput.checked = page.tablet_wifi_enabled === true;
   tabletBetweenInput.checked = page.tablet_wifi_between_visits === true;
   document.getElementById("manage-tablets").disabled = !existing || !page.wall_tablet || activeGuestMode !== "local";
@@ -2825,7 +2827,7 @@ function setGuestCountStatus(page) {
   );
 }
 
-async function manageUsers(pageId) {
+async function manageUsers(pageId, legacy = false) {
   expandedScheduledGuests.clear();
   setStatus("Loading guests…");
 
@@ -2844,6 +2846,7 @@ async function manageUsers(pageId) {
 
     currentPage = data;
     editingExisting = true;
+    if (data.wall_tablet && !legacy) { await openTabletGuests(); return; }
     usersTitle.textContent = data.title;
     qurlLabelInput.value = "";
     qurlResult.classList.add("hidden");
@@ -2961,6 +2964,7 @@ function buildPagePayload() {
     show_language_selector: showLanguageSelectorInput.checked,
     wall_tablet: wallTabletInput.checked,
     tablet_wifi_enabled: tabletWifiInput.checked,
+    tablet_qr_expanded: tabletQrExpandedInput.checked,
     tablet_wifi_between_visits: tabletBetweenInput.checked,
     tablet_card_order: currentPage?.tablet_card_order || [],
     expandable_details: expandableDetailsInput.checked,
@@ -3004,6 +3008,11 @@ async function savePage() {
     return;
   }
 
+  if (editingExisting && Boolean(currentPage.wall_tablet) !== payload.wall_tablet) {
+    const target = payload.wall_tablet ? "Wall Tablet" : "Regular guest";
+    if (!await confirmAction(`Switch to ${target} mode? All existing guest links and phone sessions on this page will stop working, all its schedules will be stopped, and its tablet authorization will be removed. Old access will not return if you switch back. Controls and layout are kept.`, {title: "Change page mode?", acceptLabel: "Switch mode and end existing access", safeDefault: true})) return;
+    payload.access_mode_confirmation = "SWITCH";
+  }
   saveButton.disabled = true;
   saveBottomButton.disabled = true;
   editorSaving = true;
@@ -3409,7 +3418,7 @@ function updateScheduleChannel() {
   select.querySelector('option[value="tablet"]').disabled = !currentPage?.wall_tablet || activeGuestMode !== "local";
   const tablet = select.value === "tablet";
   document.getElementById("schedule-delivery-help").textContent = tablet
-    ? "One shared QR appears on paired tablets during this visit. Phones receive separate browser sessions without approval. Access ends at the scheduled end; scanning does not extend it."
+    ? "One guest entry can represent a person, family, or group. One shared QR appears on the paired tablet during this stay. Phones receive separate browser sessions without approval. Access ends at the scheduled end; scanning does not extend it."
     : "A fresh invitation is emailed at your chosen delivery time. Access opens only at the scheduled start. Permissions and proximity follow this Access Page. Delivery may arrive late; access always ends at the original time.";
   for (const id of ["schedule-email", "schedule-language", "schedule-delivery", "schedule-verification", "schedule-single-use"]) {
     const input = document.getElementById(id); input.disabled = tablet;
@@ -3434,7 +3443,7 @@ function updateScheduleKind() {
   document.getElementById("schedule-end-days-field").classList.toggle("hidden", !weekly);
   const maxDays = scheduleData.max_lifetime_days || 30;
   document.getElementById("schedule-end-days").max = maxDays;
-  document.getElementById("schedule-limit-help").textContent = `Visits can last 2 minutes to ${maxDays} days. The qURL lifetime runs from invitation creation to expiry, including any advance delivery. Daylight-saving changes are checked by the server.`;
+  document.getElementById("schedule-limit-help").textContent = `Guest stays can last 2 minutes to ${maxDays} days. The qURL lifetime runs from invitation creation to expiry, including any advance delivery. Daylight-saving changes are checked by the server.`;
   for (const id of ["schedule-weekdays", "schedule-first-field", "schedule-last-field"]) {
     document.getElementById(id).classList.toggle("hidden", !weekly);
   }
@@ -3539,11 +3548,11 @@ function openSchedule(row = null, duplicate = false, channel = "email") {
     label.append(input, document.createTextNode(option.label)); targets.append(label);
   }
   const tablet = d.channel === "tablet";
-  document.getElementById("schedule-title").textContent = tablet ? editingSchedule ? "Edit visit" : "Add visit" : editingSchedule ? "Edit future invitations" : "Schedule guest";
-  document.getElementById("schedule-name-label").textContent = tablet ? "Visit name" : "Guest name";
+  document.getElementById("schedule-title").textContent = tablet ? editingSchedule ? "Edit guest" : "Add guest" : editingSchedule ? "Edit future invitations" : "Schedule guest";
+  document.getElementById("schedule-name-label").textContent = tablet ? "Guest or group name" : "Guest name";
   document.getElementById("schedule-guest").closest("label").classList.toggle("hidden", tablet);
   if (tablet) document.getElementById("schedule-name").readOnly = false;
-  document.getElementById("save-schedule").textContent = tablet ? "Save visit" : "Save schedule";
+  document.getElementById("save-schedule").textContent = tablet ? "Save guest" : "Save schedule";
   clearGuestErrors(scheduleDialog);
   setScheduleStatus(duplicate ? "Choose another date or time for this guest." : "");
   document.getElementById("schedule-preview").replaceChildren();
@@ -3551,6 +3560,9 @@ function openSchedule(row = null, duplicate = false, channel = "email") {
   updateScheduleChannel();
   rememberGuestDraft(scheduleDialog);
   scheduleDialog.showModal();
+  document.getElementById("schedule-occupied-calendar").classList.toggle("hidden", !tablet);
+  document.getElementById("schedule-conflict").textContent = "";
+  if (tablet) showOccupiedCalendar("schedule-occupied-calendar", d.date?.slice(0,7) || null).catch(showCalendarError);
 }
 
 async function previewSchedule() {
@@ -3591,7 +3603,8 @@ function scheduleControl(label, callback) {
   const control = document.createElement("button");
   control.type = "button"; control.className = "secondary"; control.textContent = label;
   control.addEventListener("click", () => Promise.resolve().then(callback).catch(error => {
-    if (tabletDialog.open) tabletStatus.textContent = error.message;
+    if (tabletGuestsDialog.open) document.getElementById("tablet-guests-status").textContent = error.message;
+    else if (tabletDialog.open) tabletStatus.textContent = error.message;
     else setStatus(error.message, "error");
   }));
   return control;
@@ -3821,6 +3834,11 @@ async function loadSchedules() {
   document.getElementById("pause-schedules").textContent = "Pause scheduled guests";
   renderScheduledGuests(data);
   renderTabletVisits(data);
+  const legacy = currentPage.wall_tablet && ((data.schedules || []).some(row => row.definition.channel !== "tablet" && row.status === "enabled") || (currentPage.access_grants || []).some(grant => !grant.wall_tablet));
+  document.getElementById("tablet-legacy-warning").classList.toggle("hidden", !legacy);
+  document.getElementById("tablet-legacy-warning").textContent = "This older Preview page still has regular guest access. Review and revoke it before using only scheduled Wall Tablet guests.";
+  document.getElementById("tablet-legacy-access").classList.toggle("hidden", !legacy);
+  if (tabletGuestsDialog.open) await showOccupiedCalendar("tablet-guest-calendar", calendarMonths.get("tablet-guest-calendar"));
   renderAccessGrants(currentPage);
 }
 
@@ -3882,7 +3900,7 @@ document.getElementById("schedule-form").addEventListener("submit", async event 
     const previewText = data.upcoming.map(window => tablet
       ? `Tablet QR access: ${scheduleWindowText(window, definition.timezone)}`
       : `${window.delivery_overdue ? "The chosen email time has already passed. " : ""}Email: ${window.send_immediately ? "Immediately after saving (queued)" : scheduleTime(window.send_at, definition.timezone)}. Access: ${scheduleWindowText(window, definition.timezone)}`).join("\n");
-    if (!await confirmAction(`${previewText}\n${data.warning || ""}\n${editingSchedule ? scheduleImpactText(data.impact) : tablet ? "The QR will appear automatically during the visit. No email will be sent." : "Invitations are sent in the background after saving when due."}`, {title: tablet ? "Save visit?" : "Save scheduled invitations?", acceptLabel: tablet ? "Save visit" : "Save schedule"})) return;
+    if (!await confirmAction(`${previewText}\n${data.warning || ""}\n${editingSchedule ? scheduleImpactText(data.impact) : tablet ? "The phone-access QR will be available on the tablet during the guest stay. No email will be sent." : "Invitations are sent in the background after saving when due."}`, {title: tablet ? "Save guest stay?" : "Save scheduled invitations?", acceptLabel: tablet ? "Save guest" : "Save schedule"})) return;
     const guestId = document.getElementById("schedule-guest").value || null;
     const guest = scheduleData.guests?.find(item => item.id === guestId);
     if (editingSchedule && guest && (guest.label !== definition.label || guest.email !== definition.email) &&
@@ -3891,8 +3909,8 @@ document.getElementById("schedule-form").addEventListener("submit", async event 
     await scheduleRequest({action: "save", definition, guest_id: guestId});
     guestSaved(scheduleDialog);
     scheduleDialog.close();
-    if (tablet) tabletStatus.textContent = "Visit saved. The tablet will show the guest QR during the visit.";
-    setStatus(tablet ? "Schedule saved. The guest QR will appear on paired tablets during the visit." : data.upcoming.some(window => window.send_immediately)
+    if (tablet) document.getElementById("tablet-guests-status").textContent = "Guest saved. Controls and the phone QR follow this stay’s dates.";
+    setStatus(tablet ? "Guest saved. The phone-access QR follows this stay’s dates." : data.upcoming.some(window => window.send_immediately)
       ? "Schedule saved. The invitation is queued for immediate delivery; access times are unchanged."
       : "Schedule saved. Invitations will be emailed at the chosen delivery time.", "success");
   } catch (error) {
@@ -3967,6 +3985,19 @@ document.getElementById("guest-translations-editor").addEventListener("toggle", 
 // are submitted only to this dedicated owner route and are never read back.
 const tabletDialog = document.getElementById("tablet-dialog");
 const tabletStatus = document.getElementById("tablet-status");
+const tabletGuestsDialog = document.getElementById("tablet-guests-dialog");
+let enrolledTablets = [];
+async function openTabletGuests() {
+  document.getElementById("tablet-guests-title").textContent = `Guests · ${currentPage.title}`;
+  document.getElementById("tablet-guests-status").textContent = "";
+  tabletGuestsDialog.showModal();
+  await loadSchedules();
+  await showOccupiedCalendar("tablet-guest-calendar");
+}
+document.getElementById("close-tablet-guests").addEventListener("click", () => tabletGuestsDialog.close());
+document.getElementById("tablet-legacy-access").addEventListener("click", () => {
+  tabletGuestsDialog.close(); manageUsers(currentPage.id, true);
+});
 async function tabletRequest(payload) {
   const response = await adminApi.fetch(`api/admin/pages/${encodeURIComponent(currentPage.id)}/tablets`, payload
     ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(payload)} : {cache: "no-store"});
@@ -3977,15 +4008,18 @@ async function tabletRequest(payload) {
 async function refreshTablets(includeWifi = true) {
   const data = await tabletRequest();
   const list = document.getElementById("tablet-list"); list.replaceChildren();
+  enrolledTablets = data.tablets;
+  document.getElementById("pair-new-tablet").textContent = data.tablets.length ? "Replace tablet and generate QR" : "Generate pairing QR";
   for (const tablet of data.tablets) {
     const row = document.createElement("p"), name = document.createElement("span"), revoke = document.createElement("button");
-    name.textContent = tablet.label + " "; revoke.type = "button"; revoke.className = "secondary"; revoke.textContent = "Revoke";
+    name.textContent = tablet.label + " "; revoke.type = "button"; revoke.className = "secondary"; revoke.textContent = "Remove tablet";
     revoke.addEventListener("click", () => tabletOperation(async () => {
-      if (!await confirmAction(`Revoke ${tablet.label}? This tablet will need to be paired again. Other tablets and guest phones are unaffected.`)) return;
+      if (!await confirmAction(`Revoke ${tablet.label}? This tablet will need to be paired again. Guest phones keep access until their stay ends.`)) return;
       await tabletRequest({action: "revoke", tablet_id: tablet.id}); clearTabletPairing(); await refreshTablets(false);
     })); row.append(name, revoke); list.append(row);
   }
-  if (!data.tablets.length) list.textContent = "No tablets enrolled. Generate a pairing QR above to get started.";
+  if (!data.tablets.length) list.textContent = "No tablet enrolled. Generate a pairing QR above to get started.";
+  if (data.tablets.length > 1) tabletStatus.textContent = "This older setup has multiple tablet authorizations. Tablet access is paused: replace them with one tablet, or remove extras until only one remains.";
   if (!includeWifi) return;
   document.getElementById("tablet-ssid").value = data.wifi?.ssid || "";
   document.getElementById("tablet-security").value = data.wifi?.security || "WPA";
@@ -3993,9 +4027,10 @@ async function refreshTablets(includeWifi = true) {
   document.getElementById("tablet-password").value = "";
 }
 async function tabletOperation(action) {
-  tabletStatus.textContent = "Working…";
-  try { await action(); if (tabletStatus.textContent === "Working…") tabletStatus.textContent = ""; }
-  catch (error) { tabletStatus.textContent = error.message; }
+  const status = tabletGuestsDialog.open ? document.getElementById("tablet-guests-status") : tabletStatus;
+  status.textContent = "Working…";
+  try { await action(); if (status.textContent === "Working…") status.textContent = ""; }
+  catch (error) { status.textContent = error.message; }
 }
 let pairingTimer;
 let pairingGeneration = 0;
@@ -4026,7 +4061,7 @@ async function openWallTablet(pageId = currentPage?.id) {
   document.getElementById("tablet-name").value = "";
   document.getElementById("add-tablet-visit").disabled = true;
   tabletDialog.showModal();
-  await tabletOperation(async () => { await refreshTablets(); await loadSchedules(); });
+  await tabletOperation(async () => { await refreshTablets(); });
 }
 document.getElementById("manage-tablets").addEventListener("click", () => {
   if (editorHasChanges()) { setStatus("Save the page before managing tablets.", "warning"); return; }
@@ -4045,7 +4080,9 @@ document.getElementById("pair-new-tablet").addEventListener("click", async () =>
   try { await tabletOperation(async () => {
     clearTabletPairing();
     const started = Date.now(), generation = pairingGeneration;
-    const data = await tabletRequest({action: "enroll", label});
+    const replacing = enrolledTablets.length > 0;
+    if (replacing && !await confirmAction("Replace the tablet authorization? The existing tablet and any unused pairing QR will stop working immediately. Guest phones are unaffected.", {title: "Replace tablet?", acceptLabel: "Replace tablet", safeDefault: true})) return;
+    const data = await tabletRequest({action: replacing ? "replace" : "enroll", label, ...(replacing ? {confirmation: "REPLACE"} : {})});
     if (!tabletDialog.open || generation !== pairingGeneration) return;
     const result = document.getElementById("tablet-pair-result");
     const heading = document.createElement("h3"); heading.textContent = `Set up ${label}`;
@@ -4057,15 +4094,12 @@ document.getElementById("pair-new-tablet").addEventListener("click", async () =>
     const link = document.createElement("a"); link.href = data.pairing_url; link.textContent = "Open pairing page";
     link.target = "_blank"; link.rel = "noopener noreferrer"; link.className = "secondary link-button";
     const copy = scheduleControl("Copy pairing link", () => copyText(data.pairing_url, copy));
-    const another = scheduleControl("Pair another tablet", () => {
-      clearTabletPairing(); document.getElementById("tablet-name").value = ""; document.getElementById("tablet-name").focus();
-    });
-    actions.append(link, copy, another); result.append(heading, qr, expiry, help, actions, note);
+    actions.append(link, copy); result.append(heading, qr, expiry, help, actions, note);
     document.getElementById("tablet-pair-form").classList.add("hidden");
     const end = started + data.expires_in * 1000;
     const update = () => {
       const remaining = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-      if (!remaining) { clearTabletPairing(); result.textContent = "Pairing QR expired. Revoke the unused enrollment below, then generate a new pairing QR."; return; }
+      if (!remaining) { clearTabletPairing(); result.textContent = "Pairing QR expired. Replace the tablet authorization to generate a new QR."; return; }
       expiry.textContent = `One use · expires in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
     };
     update(); pairingTimer = setInterval(update, 1000);
@@ -4076,22 +4110,22 @@ document.getElementById("pair-new-tablet").addEventListener("click", async () =>
 function renderTabletVisits(data) {
   const list = document.getElementById("tablet-visit-list"); list.replaceChildren();
   document.getElementById("add-tablet-visit").disabled = !data.supported || !currentPage?.wall_tablet || activeGuestMode !== "local";
-  document.getElementById("tablet-visit-help").textContent = data.supported ? "Pairing works before a visit starts. Add a visit to make controls and the phone QR available at the chosen times." : "Complete local-only HTTPS setup before adding a visit.";
+  document.getElementById("tablet-visit-help").textContent = data.supported ? "Add a guest, family, or group and their stay dates. Everyone scanning the tablet QR shares access for that stay. Occupied dates below include exact arrival and departure times." : "Complete local-only HTTPS setup before adding a guest stay.";
   for (const row of data.schedules.filter(item => item.definition.channel === "tablet")) {
-    const card = document.createElement("article"); card.className = "tablet-visit";
-    const title = document.createElement("h4"); title.textContent = row.definition.label;
+    const card = document.createElement("details"); card.className = "tablet-visit";
+    const title = document.createElement("summary"); title.textContent = `${row.definition.label} · ${scheduleRuleText(row)} · ${humanize(row.status)}`;
     const times = document.createElement("p"); times.textContent = `${scheduleRuleText(row)} · ${humanize(row.status)}`;
     const actions = document.createElement("div"); actions.className = "editor-actions";
-    actions.append(scheduleControl("Edit visit", () => openSchedule(row)), scheduleControl(row.status === "enabled" ? "Pause visit" : "Resume visit", async () => {
-      if (row.status === "enabled" && !await confirmAction(`Pause this visit? ${scheduleImpactText(row.impact, true)}`)) return;
+    actions.append(scheduleControl("Edit guest", () => openSchedule(row)), scheduleControl(row.status === "enabled" ? "Pause guest" : "Resume guest", async () => {
+      if (row.status === "enabled" && !await confirmAction(`Pause this guest stay? ${scheduleImpactText(row.impact, true)}`)) return;
       await scheduleRequest({action: row.status === "enabled" ? "pause" : "resume"}, row.id); await loadSchedules();
-    }), scheduleControl("Delete visit", async () => {
-      if (!await confirmAction(`Delete ${row.definition.label}? ${scheduleImpactText(row.impact, true)}`, {title: "Delete visit?", acceptLabel: "Delete visit", safeDefault: true})) return;
+    }), scheduleControl("Delete guest", async () => {
+      if (!await confirmAction(`Delete ${row.definition.label}? ${scheduleImpactText(row.impact, true)}`, {title: "Delete guest?", acceptLabel: "Delete guest", safeDefault: true})) return;
       await scheduleRequest({action: "delete"}, row.id); await loadSchedules();
     }));
     card.append(title, times, actions); list.append(card);
   }
-  if (!list.children.length) list.textContent = "No visits yet. Add a visit to set when room controls and the guest QR are available.";
+  if (!list.children.length) list.textContent = "No guests yet. Add a guest stay to set when controls and the phone QR are available.";
 }
 document.getElementById("add-tablet-visit").addEventListener("click", () => openSchedule(null, false, "tablet"));
 document.getElementById("refresh-tablet-visits").addEventListener("click", () => tabletOperation(loadSchedules));
@@ -4104,3 +4138,75 @@ document.getElementById("save-tablet-wifi").addEventListener("click", () => tabl
 document.getElementById("remove-tablet-wifi").addEventListener("click", () => tabletOperation(async () => {
   await tabletRequest({action: "wifi", wifi: null}); await refreshTablets(); tabletStatus.textContent = "Wi-Fi details removed.";
 }));
+
+// Month occupancy comes from the server's scheduling engine, including issued stays.
+const calendarMonths = new Map(), calendarRequests = new Map();
+function calendarDate(seconds, zone) {
+  const parts = new Intl.DateTimeFormat('en-CA', {timeZone: zone, year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(new Date(seconds * 1000));
+  return ['year','month','day'].map(type => parts.find(p => p.type === type).value).join('-');
+}
+function showCalendarError(error) {
+  const target = scheduleDialog.open ? document.getElementById('schedule-conflict') : document.getElementById('tablet-guests-status');
+  target.textContent = error.message;
+}
+async function showOccupiedCalendar(id, month = null) {
+  if (!currentPage?.wall_tablet) return;
+  const container = document.getElementById(id), inForm = id === 'schedule-occupied-calendar';
+  const zone = inForm ? document.getElementById('schedule-timezone').value : scheduleData.timezone || 'UTC';
+  month ||= calendarDate(Date.now()/1000, zone).slice(0,7);
+  calendarMonths.set(id, month);
+  const request = (calendarRequests.get(id) || 0) + 1, pageId = currentPage.id;
+  calendarRequests.set(id, request);
+  const response = await scheduleRequest({action:'availability', month, timezone:zone, exclude:inForm ? editingSchedule : null}, null);
+  if (calendarRequests.get(id) !== request || currentPage?.id !== pageId) return;
+  container.replaceChildren();
+  const header = document.createElement('div'); header.className = 'calendar-heading';
+  const [year, number] = month.split('-').map(Number);
+  const title = document.createElement('strong'); title.textContent = new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(year,number-1,1)));
+  const move = delta => {
+    const d = new Date(Date.UTC(year,number-1+delta,1));
+    return showOccupiedCalendar(id,d.toISOString().slice(0,7));
+  };
+  header.append(scheduleControl('Previous month',()=>move(-1)),title,scheduleControl('Next month',()=>move(1)));
+  const legend = document.createElement('small'); legend.textContent = `Marked dates have occupied time · ${zone}. Select a date for exact times; same-day changeovers are allowed.`;
+  const grid = document.createElement('div'); grid.className = 'calendar-grid';
+  for (const name of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']) { const cell=document.createElement('span');cell.textContent=name;grid.append(cell); }
+  const offset = (new Date(Date.UTC(year,number-1,1)).getUTCDay()+6)%7;
+  for (let i=0;i<offset;i++) grid.append(document.createElement('span'));
+  const detail = document.createElement('p'); detail.className='calendar-detail'; detail.setAttribute('aria-live','polite');
+  detail.textContent='Select a date to see occupied times.';
+  for (let day=1;day<=new Date(Date.UTC(year,number,0)).getUTCDate();day++) {
+    const key=`${month}-${String(day).padStart(2,'0')}`;
+    const windows=response.windows.filter(w=>calendarDate(w.start,zone)<=key && calendarDate(w.end-0.001,zone)>=key);
+    const button=document.createElement('button');button.type='button';button.className='secondary calendar-day';
+    button.textContent=String(day);button.classList.toggle('occupied',windows.length>0);
+    button.setAttribute('aria-label',`${key}: ${windows.length ? 'occupied time' : 'no occupied time'}`);
+    button.addEventListener('click',()=>{
+      grid.querySelectorAll('[aria-pressed]').forEach(b=>b.removeAttribute('aria-pressed'));
+      button.setAttribute('aria-pressed','true');
+      detail.textContent=windows.length ? windows.map(w=>`${w.label}: ${scheduleWindowText(w,zone)}${w.issued ? ' (issued access)' : ''}`).join('\n') : `${key}: no occupied time.`;
+    });grid.append(button);
+  }
+  container.append(header,legend,grid,detail);
+  if (!inForm) {
+    const now=Date.now()/1000, active=response.windows.find(w=>w.start<=now && now<w.end), next=response.windows.find(w=>w.start>now);
+    document.getElementById('tablet-guest-summary').textContent=(active ? `Current: ${active.label} · ${scheduleWindowText(active,zone)}` : 'No active guest in the displayed month.')+(next ? ` Next in this month: ${next.label} · ${scheduleWindowText(next,zone)}` : '');
+  }
+}
+let conflictTimer, conflictRequest = 0;
+for (const id of ['schedule-date','schedule-end-date','schedule-start','schedule-end','schedule-timezone','schedule-kind','schedule-first','schedule-last','schedule-end-days','schedule-name']) {
+  document.getElementById(id).addEventListener('change', () => {
+    if (document.getElementById('schedule-channel').value !== 'tablet') return;
+    const request=++conflictRequest;
+    clearTimeout(conflictTimer);
+    if (id === 'schedule-date' || id === 'schedule-timezone') showOccupiedCalendar('schedule-occupied-calendar',document.getElementById('schedule-date').value.slice(0,7)||null).catch(showCalendarError);
+    conflictTimer=setTimeout(async()=>{
+      const target=document.getElementById('schedule-conflict');target.textContent='';
+      try { validateScheduleInputs(); } catch { return; }
+      try {
+        await scheduleRequest({action:'preview',definition:scheduleFields()});
+        if(request===conflictRequest && scheduleDialog.open) target.textContent='These dates do not overlap another guest stay.';
+      } catch(error) { if(request===conflictRequest && scheduleDialog.open) target.textContent=error.message; }
+    },350);
+  });
+}

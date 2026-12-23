@@ -49,7 +49,9 @@ class EnrollmentTests(unittest.TestCase):
 
     def test_expiry_and_individual_revocation(self):
         self.assertIsNone(self.sessions.pair('room', self.id, self.pair, self.registration, 700))
-        second, _ = self.store.enroll('room', 'Other', 101)
+        with self.assertRaisesRegex(ValueError, 'already has a tablet'):
+            self.store.enroll('room', 'Other', 101)
+        second, _ = self.store.enroll('room', 'Other', 101, replace=True)
         self.store.revoke('room', self.id)
         self.assertNotIn(self.id, self.store.load('room')['tablets'])
         self.assertIn(second, self.store.load('room')['tablets'])
@@ -309,3 +311,63 @@ class WallOwnerRoutesTests(WallCalendarFixture, unittest.TestCase):
         self.assertEqual(len(result['tablets']), 1)
         self.assertNotIn('pair_hash', json.dumps(result))
 
+
+class SingleTabletAndModeTests(WallCalendarFixture, unittest.TestCase):
+    def test_mode_change_requires_confirmation_and_does_not_restore_old_access(self):
+        from wall_tablet import page_change
+        from pages import PageConfigError
+        self.r.PageConfigError = PageConfigError
+        page = self.r.PAGE_STORE.load('cat-sitter')
+        changed = {**page, 'wall_tablet': False}
+        with self.assertRaisesRegex(PageConfigError, 'Confirm changing'):
+            page_change(self.r, page['id'], changed, page)
+        self.assertIn(self.id, self.tablets.load(page['id'])['tablets'])
+        page_change(self.r, page['id'], {**changed, 'access_mode_confirmation': 'SWITCH'}, page)
+        self.assertEqual(self.tablets.load(page['id'])['tablets'], {})
+        self.assertEqual(self.r.PAGE_STORE.load(page['id'])['access_grants'], [])
+        self.assertEqual(self.store.get(self.schedule_id)['status'], 'revoked')
+
+    def test_replace_requires_confirmation_and_preserves_guest_schedule(self):
+        from wall_tablet import handle_admin
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from pages import PageNotFoundError
+        self.r.PageNotFoundError = PageNotFoundError
+        h = SimpleNamespace(_require_admin=Mock(return_value=True), _send_json=Mock())
+        path='/api/admin/pages/cat-sitter/tablets'
+        handle_admin(h,path,self.r,{'action':'enroll','label':'Second'})
+        self.assertEqual(h._send_json.call_args.args[0],400)
+        handle_admin(h,path,self.r,{'action':'replace','label':'Replacement'})
+        self.assertEqual(h._send_json.call_args.args[0],400)
+        self.assertIn(self.id,self.tablets.load('cat-sitter')['tablets'])
+        handle_admin(h,path,self.r,{'action':'replace','label':'Replacement','confirmation':'REPLACE'})
+        self.assertEqual(h._send_json.call_args.args[0],200)
+        self.assertNotIn(self.id,self.tablets.load('cat-sitter')['tablets'])
+        self.assertEqual(len(self.tablets.load('cat-sitter')['tablets']),1)
+        self.assertEqual(self.store.get(self.schedule_id)['status'],'enabled')
+
+    def test_occupied_month_includes_multi_day_and_issued_windows_after_edit(self):
+        from wall_tablet import occupied_month
+        from datetime import datetime, timezone
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        month=datetime.fromtimestamp(self.now,timezone.utc).strftime('%Y-%m')
+        windows=occupied_month(self.store,'cat-sitter',month,'UTC',self.now,exclude=self.schedule_id)
+        self.assertTrue(windows)
+        self.assertTrue(windows[0]['issued'])
+        self.assertLessEqual(windows[0]['start'],self.now)
+        self.assertGreater(windows[0]['end'],self.now)
+        self.assertTrue(occupied_month(self.store,'cat-sitter','2099-01','UTC',self.now))
+        with self.assertRaises(ValueError):
+            occupied_month(self.store,'cat-sitter',month,'invalid-zone',self.now)
+
+    def test_occupied_month_includes_stay_starting_in_previous_month(self):
+        from wall_tablet import occupied_month
+        from datetime import datetime, timezone
+        self.store.status(self.schedule_id, 'paused', self.now)
+        self.store.save('cat-sitter',calendar_fixture.definition(kind='once',channel='tablet',verification_required=False,
+            date='2099-01-30',start_time='12:00',end_time='10:00',end_day_offset=4),self.now)
+        windows=occupied_month(self.store,'cat-sitter','2099-02','UTC',self.now)
+        self.assertEqual(len(windows),1)
+        self.assertEqual(datetime.fromtimestamp(windows[0]['start'],timezone.utc).day,30)
+        self.assertEqual(datetime.fromtimestamp(windows[0]['end'],timezone.utc).day,3)

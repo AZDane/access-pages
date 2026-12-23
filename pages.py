@@ -660,6 +660,9 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
             resource["remote_profile"] = remote_profile
         resources.append(resource)
 
+    tablet_qr_expanded = payload.get("tablet_qr_expanded", False)
+    if type(tablet_qr_expanded) is not bool:
+        raise PageConfigError("tablet_qr_expanded must be true or false")
     tablet_wifi_enabled = payload.get("tablet_wifi_enabled", False)
     if type(tablet_wifi_enabled) is not bool:
         raise PageConfigError("tablet_wifi_enabled must be true or false")
@@ -694,7 +697,7 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
         "guest_language": guest_language,
         "show_language_selector": show_language_selector,
         "wall_tablet": wall_tablet, "tablet_card_order": tablet_card_order,
-        "tablet_wifi_enabled": tablet_wifi_enabled,
+        "tablet_wifi_enabled": tablet_wifi_enabled, "tablet_qr_expanded": tablet_qr_expanded,
         "tablet_wifi_between_visits": tablet_wifi_between_visits,
         "expandable_details": expandable_details,
         "translations": translations,
@@ -732,6 +735,7 @@ def page_admin_view(page: dict) -> dict:
         "wall_tablet": page.get("wall_tablet", False),
         "tablet_card_order": page.get("tablet_card_order", []),
         "tablet_wifi_enabled": page.get("tablet_wifi_enabled", False),
+        "tablet_qr_expanded": page.get("tablet_qr_expanded", False),
         "tablet_wifi_between_visits": page.get("tablet_wifi_between_visits", False),
         **({"layout_resources": layout_resources(page)} if page.get("wall_tablet") else {}),
         "expandable_details": page.get("expandable_details", False),

@@ -174,11 +174,11 @@
         <section class="wide" id="wall-tablet-settings">
           <label class="proximity-toggle"><input id="wall-tablet" type="checkbox"><span>Wall Tablet mode <small>Local-only access</small></span></label>
           <p>Wall Tablet mode is intended for local access in trusted environments. Anyone who can use the tablet or scan its access QR code is trusted to use the controls shared on this page.</p>
-          <p>Tablets and phones must reach the local Access Pages HTTPS endpoint. Calendar visits cannot overlap. Visits use the configured qURL lifetime limit (up to 30 days).</p>
+          <p><strong>One tablet, one guest stay at a time.</strong> A guest entry can represent one person, a family, or a group. Everyone scanning the tablet’s QR receives the same shared controls until that stay ends. Guest stays cannot overlap.</p><p>The tablet and phones must reach the local Access Pages HTTPS endpoint. Guest stays use the configured qURL lifetime limit.</p><label class="proximity-toggle"><input id="tablet-qr-expanded" type="checkbox"><span>Show QR codes expanded by default<small>Otherwise guests tap Join Wi-Fi or Open room controls to show a QR. They can collapse it again.</small></span></label>
           <label class="proximity-toggle"><input id="tablet-wifi-enabled" type="checkbox"><span>Show a Join Wi-Fi card on the tablet</span></label>
           <label class="proximity-toggle"><input id="tablet-wifi-between-visits" type="checkbox"><span>Keep the Wi-Fi card visible between visits</span></label>
-          <button id="manage-tablets" type="button" class="secondary">Open Wall Tablet setup</button>
-          <small>Save this page, then open Wall Tablet setup to pair a tablet and plan visits. You can also open it directly from the page list. Arrange QR cards in Preview.</small>
+          <button id="manage-tablets" type="button" class="secondary">Open Tablet setup</button>
+          <small>Save this page, then open Tablet setup to pair one tablet. Manage stays under Guests. You can also open it directly from the page list. Arrange QR cards in Preview.</small>
         </section>
         <details id="guest-translations-editor" class="wide">
           <summary>Optional guest translations</summary>
@@ -660,26 +660,20 @@
 
   <dialog id="tablet-dialog" class="user-dialog" aria-labelledby="tablet-title">
     <div class="panel">
-      <div class="secure-access-heading"><div><p class="eyebrow">Local-only access</p><h2 id="tablet-title">Wall Tablet</h2><p id="tablet-page-name"></p></div><button type="button" id="close-tablets" class="secondary">Close</button></div>
-      <p>Tablets and phones must reach your local Access Pages HTTPS address. Pairing stays in place between visits.</p>
+      <div class="secure-access-heading"><div><p class="eyebrow">Local-only access</p><h2 id="tablet-title">Tablet setup</h2><p id="tablet-page-name"></p></div><button type="button" id="close-tablets" class="secondary">Close</button></div>
+      <p>Tablets and phones must reach your local Access Pages HTTPS address. One tablet can be paired with this page. Pairing stays in place between guest stays.</p>
       <nav class="tablet-tabs" aria-label="Wall Tablet setup">
-        <button type="button" class="secondary" data-tablet-tab="pair" aria-pressed="true">1. Pair a tablet</button>
-        <button type="button" class="secondary" data-tablet-tab="visits" aria-pressed="false">2. Visits</button>
-        <button type="button" class="secondary" data-tablet-tab="wifi" aria-pressed="false">3. Wi-Fi (optional)</button>
+        <button type="button" class="secondary" data-tablet-tab="pair" aria-pressed="true">Tablet</button>
+        <button type="button" class="secondary" data-tablet-tab="wifi" aria-pressed="false">Wi-Fi (optional)</button>
       </nav>
       <p id="tablet-status" role="status"></p>
       <section id="tablet-panel-pair">
         <div id="tablet-pair-form"><h3>Pair a tablet</h3>
-        <p>Give the tablet a name, then generate its setup QR. No visit is needed to pair it.</p>
+        <p>Give the tablet a name, then generate its setup QR. No guest stay is needed to pair it.</p>
         <label>Tablet name<input id="tablet-name" maxlength="80" autocomplete="off" placeholder="For example, Guestroom iPad"></label>
         <button type="button" id="pair-new-tablet" class="primary">Generate pairing QR</button></div>
         <div id="tablet-pair-result" class="tablet-pair-result" aria-live="polite"></div>
-        <h3>Enrolled tablets</h3><p>Each tablet has its own authorization. Clearing its browser data requires pairing again.</p><div id="tablet-list"></div>
-      </section>
-      <section id="tablet-panel-visits" class="hidden">
-        <h3>Visits</h3><p>During a visit, the tablet shows room controls and an “Open room controls” QR for phones. Access ends with the visit; the tablet stays enrolled. Visits cannot overlap.</p>
-        <button type="button" id="add-tablet-visit" class="primary">Add visit</button><button type="button" id="refresh-tablet-visits" class="secondary">Refresh visits</button>
-        <p id="tablet-visit-help" role="status"></p><div id="tablet-visit-list"></div>
+        <h3>Tablet authorization</h3><p>Only one tablet can use this page. Replacing it ends the old tablet’s access immediately. Clearing browser data requires pairing again.</p><div id="tablet-list"></div>
       </section>
       <section id="tablet-panel-wifi" class="hidden">
         <h3>Wi-Fi card (optional)</h3><p>These details are shown only on paired tablets. In page settings, choose whether to show the card and keep it visible between visits. A Wi-Fi QR joins the network; it does not pair a tablet.</p>
@@ -691,10 +685,17 @@
       </section>
     </div>
   </dialog>
+<dialog id="tablet-guests-dialog" class="user-dialog" aria-labelledby="tablet-guests-title"><div class="panel"><div class="secure-access-heading"><h2 id="tablet-guests-title">Guests</h2><button type="button" id="close-tablet-guests" class="secondary">Close</button></div><p id="tablet-guests-status" role="status"></p>      <section id="tablet-panel-visits">
+        <h3>Guest stays</h3><p>During a guest stay, the tablet shows room controls and an “Open room controls” QR for phones. Access ends with the stay; the tablet stays enrolled. A guest can be a person, family, or group. Stays cannot overlap.</p>
+        <button type="button" id="add-tablet-visit" class="primary">Add guest</button><button type="button" id="refresh-tablet-visits" class="secondary">Refresh guests</button>
+        <div id="tablet-guest-calendar" class="occupancy-calendar"></div><p id="tablet-guest-summary"></p><p id="tablet-legacy-warning" class="hidden"></p><button type="button" id="tablet-legacy-access" class="secondary hidden">Review previous regular access</button><p id="tablet-visit-help" role="status"></p><div id="tablet-visit-list"></div>
+      </section>
+</div></dialog>
   <dialog id="schedule-dialog" class="user-dialog" aria-labelledby="schedule-title">
     <form id="schedule-form" class="panel" novalidate>
       <div class="secure-access-heading"><h2 id="schedule-title">Schedule guest</h2><button id="close-schedule" class="secondary" type="button">Close</button></div>
       <p id="schedule-delivery-help">A fresh invitation is emailed at your chosen delivery time. Access opens only at the scheduled start. Permissions and proximity follow this Access Page. Delivery may arrive late; access always ends at the original time.</p>
+      <div id="schedule-occupied-calendar" class="occupancy-calendar hidden"></div><p id="schedule-conflict" role="status"></p>
       <div class="schedule-fields">
         <label class="wide">Guest<select id="schedule-guest"><option value="">New guest</option></select><small id="schedule-guest-help">Choose an existing guest to add another schedule to their timeline.</small></label>
         <label><span id="schedule-name-label">Guest name</span><input id="schedule-name" required maxlength="120" autocomplete="name"></label>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.196
+
+- Keep Guests as the place to manage Wall Tablet stays; separate Tablet setup handles pairing and Wi-Fi. Explain that one guest can represent a person, family or group.
+- Limit each page to one tablet authorization, with confirmed replacement and removal. Older multi-tablet setups require replacement or removal of extras.
+- Add compact month occupancy calendars with exact times, recurrence/timezone handling, issued-access visibility and overlap feedback. Collapse guest details to keep the list compact.
+- Make tablet QR cards collapsible and default them to collapsed; owners can choose expanded defaults. Retain freshness, expiry and ordinary phone isolation.
+- Require confirmed page-mode transitions that end existing access and stop schedules. Reject regular invitation creation on Wall Tablet pages; retain a review path for legacy regular access.
+
 ## 0.1.195
 
 - Give Wall Tablet its own setup entry on the page list, with separate Pair a tablet, Visits and Wi-Fi screens. Keep ordinary email scheduling in Guests.

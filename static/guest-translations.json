@@ -275,7 +275,8 @@
     "QR appears on the paired tablet": "QR appears on the paired tablet",
     "Waiting for a fresh tablet connection…": "Waiting for a fresh tablet connection…",
     "Wall Tablet": "Wall Tablet",
-    "Tablet access unavailable": "Tablet access unavailable"
+    "Tablet access unavailable": "Tablet access unavailable",
+    "No active guest stay": "No active guest stay"
   },
   "th": {
     "Language": "ภาษา",
@@ -553,7 +554,8 @@
     "QR appears on the paired tablet": "รหัส QR จะแสดงบนแท็บเล็ตที่จับคู่แล้ว",
     "Waiting for a fresh tablet connection…": "กำลังรอการเชื่อมต่อแท็บเล็ตล่าสุด…",
     "Wall Tablet": "แท็บเล็ตติดผนัง",
-    "Tablet access unavailable": "ไม่สามารถเข้าถึงผ่านแท็บเล็ตได้"
+    "Tablet access unavailable": "ไม่สามารถเข้าถึงผ่านแท็บเล็ตได้",
+    "No active guest stay": "ไม่มีช่วงเข้าพักของผู้เข้าพักในขณะนี้"
   },
   "nl": {
     "Language": "Taal",
@@ -831,7 +833,8 @@
     "QR appears on the paired tablet": "De QR-code verschijnt op de gekoppelde tablet",
     "Waiting for a fresh tablet connection…": "Wachten op een actuele tabletverbinding…",
     "Wall Tablet": "Wandtablet",
-    "Tablet access unavailable": "Tablettoegang niet beschikbaar"
+    "Tablet access unavailable": "Tablettoegang niet beschikbaar",
+    "No active guest stay": "Geen actief gastenverblijf"
   },
   "es": {
     "Language": "Idioma",
@@ -1109,7 +1112,8 @@
     "QR appears on the paired tablet": "El QR aparece en la tableta vinculada",
     "Waiting for a fresh tablet connection…": "Esperando una conexión actualizada de la tableta…",
     "Wall Tablet": "Tableta de pared",
-    "Tablet access unavailable": "Acceso de la tableta no disponible"
+    "Tablet access unavailable": "Acceso de la tableta no disponible",
+    "No active guest stay": "No hay ninguna estancia activa"
   },
   "fr": {
     "Language": "Langue",
@@ -1387,7 +1391,8 @@
     "QR appears on the paired tablet": "Le code QR apparaît sur la tablette associée",
     "Waiting for a fresh tablet connection…": "En attente de reconnexion de la tablette…",
     "Wall Tablet": "Tablette murale",
-    "Tablet access unavailable": "Accès de la tablette indisponible"
+    "Tablet access unavailable": "Accès de la tablette indisponible",
+    "No active guest stay": "Aucun séjour en cours"
   },
   "de": {
     "Language": "Sprache",
@@ -1665,7 +1670,8 @@
     "QR appears on the paired tablet": "QR-Code erscheint auf dem gekoppelten Tablet",
     "Waiting for a fresh tablet connection…": "Warten auf eine aktuelle Tablet-Verbindung…",
     "Wall Tablet": "Wandtablet",
-    "Tablet access unavailable": "Tablet-Zugriff nicht verfügbar"
+    "Tablet access unavailable": "Tablet-Zugriff nicht verfügbar",
+    "No active guest stay": "Derzeit kein Gästeaufenthalt"
   },
   "da": {
     "Language": "Sprog",
@@ -1943,6 +1949,7 @@
     "QR appears on the paired tablet": "QR-koden vises på den tilknyttede tablet",
     "Waiting for a fresh tablet connection…": "Venter på en opdateret tabletforbindelse…",
     "Wall Tablet": "Vægtablet",
-    "Tablet access unavailable": "Tabletadgang er ikke tilgængelig"
+    "Tablet access unavailable": "Tabletadgang er ikke tilgængelig",
+    "No active guest stay": "Intet aktivt gæsteophold"
   }
 }

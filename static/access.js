@@ -29,6 +29,7 @@ const pasteVerificationButton = document.getElementById("paste-verification");
 
 const isWallTablet = document.documentElement.dataset.wallTablet === "true";
 let tabletVisit = "", tabletFreshTimer = null;
+const qrExpanded = new Map();
 function clearTabletQr() {
   if (!isWallTablet) return;
   clearTimeout(tabletFreshTimer);
@@ -56,7 +57,21 @@ function renderQrCard(card, resource) {
     content.classList.add("wall-qr-placeholder");
     content.textContent = resource.message === "QR appears on the paired tablet" ? "▦" : "";
   }
-  content.append(note); card.append(title, content);
+  content.append(note);
+  if (resource.qr || resource.message === "QR appears on the paired tablet") {
+    const button = document.createElement("button"); button.type = "button";
+    button.className = "wall-qr-toggle"; button.textContent = t(resource.name);
+    button.setAttribute("aria-label", t(resource.name));
+    content.id = `qr-content-${resource.id}`;
+    const expanded = qrExpanded.get(resource.id) ?? resource.qr_expanded === true;
+    content.hidden = !expanded; button.setAttribute("aria-expanded", String(expanded));
+    button.setAttribute("aria-controls", content.id);
+    button.addEventListener("click", () => {
+      const next = content.hidden; content.hidden = !next;
+      button.setAttribute("aria-expanded", String(next)); qrExpanded.set(resource.id, next);
+    });
+    card.append(button, content);
+  } else card.append(title, content);
 }
 const POLL_INTERVAL_MS = 3000;
 const accessApi = createAccessApi(undefined, guestLanguage);
@@ -1927,6 +1942,7 @@ async function fetchPageSnapshot({showLoading, generation, onFresh}) {
   if (verificationDialog.open) verificationDialog.close();
   // A command acknowledgement alone is not fresh, authorized page state.
   onFresh?.();
+  if (isWallTablet && tabletVisit !== (data.wall_tablet?.visit || "")) qrExpanded.clear();
   render(data);
   if (isWallTablet) {
     clearTimeout(tabletFreshTimer);

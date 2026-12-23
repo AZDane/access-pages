@@ -16,30 +16,43 @@ mode. A Wi-Fi QR joins the network; it does not grant network reachability.
 1. Complete the existing Local-only HTTPS setup in Access Pages Preview.
 2. Edit a page, select **Wall Tablet mode**, choose its approved controls and
    save. Existing branding, language, proximity and layout settings still apply.
-3. From the page list, select **Wall Tablet** (or **Open Wall Tablet setup**
-   in Edit). In **1. Pair a tablet**, enter a recognizable tablet name and select
-   **Generate pairing QR**. Scan that QR with the intended tablet's camera,
-   open it in the browser the tablet will use, and select **Pair this tablet**.
-   If already using the tablet, select **Open pairing page** instead, or copy
-   the pairing link. The QR is single-use and expires after ten minutes; it is
-   owner setup, never a guest invitation. Bookmark the resulting clean URL.
-   Pairing does not require an active visit. Pair each tablet separately.
-4. In **2. Visits**, select **Add visit**. Set the visit name, start, end and
-   timezone. No email setup or guest-by-guest approval is needed. Edit, pause,
-   resume and delete tablet visits here. Ordinary email invitations remain under
-   **Guests → Add guest → Scheduled access** and do not offer tablet delivery.
-   Pausing scheduled email guests leaves tablet visits unchanged.
-5. Optionally save network details under **3. Wi-Fi (optional)**. In Edit, enable
-   **Show a Join Wi-Fi card on the tablet** and optionally **Keep the Wi-Fi card
-   visible between visits**. Passwords are never read back into the editor.
-6. Open Preview → Arrange layout to position the QR cards along with controls.
-   Preview uses labelled placeholders, never live invitation or Wi-Fi QR data.
+3. From the page list, select **Tablet setup** (or **Open Tablet setup** in Edit).
+   Enter a recognizable tablet name and select **Generate pairing QR**. Scan it
+   with the tablet's camera and select **Pair this tablet** in the browser the
+   tablet will use. Alternatively open/copy the pairing link. The QR is single-use
+   and expires after ten minutes. Bookmark the resulting clean URL.
+4. Select **Guests → Add guest** on the page card. A guest entry can represent a
+   person, family or group: everyone scanning shares the same approved controls
+   until this stay ends. Set arrival/departure dates and timezone. No email setup
+   or individual phone approval is needed. Marked calendar dates have occupied
+   time; select a day for exact times. Same-day back-to-back stays are allowed.
+   Expand a guest row to edit, pause, resume or delete it. When editing, the current
+   schedule is excluded from the calendar, but already-issued access remains shown.
+5. Optionally save network details in **Tablet setup → Wi-Fi**. In Edit, enable
+   **Show a Join Wi-Fi card on the tablet** and optionally keep it visible between
+   guests. Passwords are never read back into the editor.
+6. QR cards start collapsed. Tap **Join Wi-Fi** or **Open room controls** to expand,
+   then tap again to collapse. The choice survives live refreshes. Reloading or a
+   new guest stay uses the owner's **Show QR codes expanded by default** setting.
+   Preview → Arrange layout positions the cards using placeholders, never secrets.
+
+Only one tablet authorization is permitted per page. **Replace tablet and generate
+QR** requires confirmation and immediately revokes the previous tablet and unused
+pairing QR. **Remove tablet** revokes it without replacement; guest phones remain
+valid until their stay ends. Older Preview setups with multiple tablets stop tablet
+access until the owner replaces them or removes extras to leave one.
+
+Switching a saved page between regular and Wall Tablet mode requires confirmation:
+all existing guest access ends, schedules stop, and tablet enrollment is removed.
+Controls, layout, language and branding remain. Switching back never restores old
+invitations. An older Wall Tablet page with regular invitations shows a warning and
+**Review previous regular access** so owners can revoke that access explicitly.
 
 Pairing uses a page-scoped, Secure, HttpOnly browser cookie. Reloads, normal
 browser restarts and App restarts retain enrollment. Clearing browser data,
 private-browser eviction or browser privacy policies may remove it and require
-pairing again. The cookie is renewed while the tablet is used. Revoke a named
-tablet from **Wall Tablet → Pair a tablet → Enrolled tablets**. Disabling Wall Tablet mode, changing access
+pairing again. The cookie is renewed while the tablet is used. Remove the
+tablet from **Tablet setup → Tablet authorization**. Disabling Wall Tablet mode, changing access
 mode or restoring a backup revokes enrollment; switching back does not revive it.
 
 ## Visit behavior and existing limits
@@ -51,7 +64,7 @@ neither invalidates other phones nor extends the visit or adds another guest.
 Phone pages do not receive Wi-Fi credentials, pairing controls or QR-sharing UI.
 
 At the end, server-side checks deny both tablet commands and phone sessions.
-The tablet stays enrolled, shows **No active visit**, and automatically switches
+The tablet stays enrolled, shows **No active guest stay**, and automatically switches
 to the next scheduled visit. There may be a brief inactive period while the next
 invitation is prepared. A fresh QR is not minted by tapping the tablet.
 
@@ -66,7 +79,7 @@ edits use the existing future-invitation workflow; they do not extend an already
 issued phone session. Owners control additional access through the calendar.
 
 Overlapping enabled schedules and already-issued visits are rejected for Wall
-Tablet pages, including when enabling the setting. Back-to-back windows are
+Tablet pages. Confirmed mode changes stop previous schedules before enabling it. Back-to-back windows are
 allowed. Ordinary pages retain their current behavior. Existing skipped DST
 occurrences remain skipped. Unbounded weekly schedules on one Wall Tablet page
 must use the same timezone; different timezones require explicit date bounds
@@ -85,8 +98,8 @@ until the OS resumes JavaScript; server-side expiry still blocks its use.
 
 ## Preview checklist
 
-- Pair two tablets with different names; reload and restart one. Revoke only one
-  and confirm it loses access while the other remains enrolled.
+- Pair a tablet, reload and restart it. Try a second enrollment: it must require
+  replacement. Replace the tablet and confirm the old browser and QR lose access.
 - Start a short visit. Scan its QR on two phones and rescan on one; both should
   work. Confirm the phones have no tablet messages or Wi-Fi QR.
 - End the visit with the tablet offline. Reconnect after the end: no old controls

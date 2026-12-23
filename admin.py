@@ -347,6 +347,7 @@ def handle_post(handler, path, payload, runtime):
                 with runtime.page_action_lock(page_id):
                     previous = runtime.PAGE_STORE.load(page_id)
                     wall_tablet.page_change(runtime, page_id, payload, previous)
+                    previous = runtime.PAGE_STORE.load(page_id)
                     runtime.POLICY_PUBLISHER.prepare(page_id)
                     page = runtime.PAGE_STORE.update(page_id, payload)
                     try:
@@ -434,6 +435,7 @@ def handle_put(handler, path, runtime):
         with runtime.page_action_lock(page_id):
             previous = runtime.PAGE_STORE.load(page_id)
             wall_tablet.page_change(runtime, page_id, payload, previous)
+            previous = runtime.PAGE_STORE.load(page_id)
             runtime.POLICY_PUBLISHER.prepare(page_id)
             page = runtime.PAGE_STORE.update(page_id, payload)
             try:

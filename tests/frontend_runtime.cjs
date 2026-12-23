@@ -62,7 +62,10 @@ class Element {
     this.value = "";
     this.open = false;
   }
-  addEventListener(name, callback) { this.listeners.set(name, callback); }
+  addEventListener(name, callback) {
+    const previous = this.listeners.get(name);
+    this.listeners.set(name, previous ? (...args) => Promise.all([previous(...args), callback(...args)]) : callback);
+  }
   checkValidity() { return this.value.includes("@"); }
   appendChild(child) { this.children.push(child); return child; }
   append(...children) { this.children.push(...children); }
@@ -1111,8 +1114,8 @@ async function testScheduledGuestWorkflow() {
   rows.schedules.push({...structuredClone(rows.schedules[0]), id: "tablet_visit", guest_id: "tablet_guest", definition: {...rows.schedules[0].definition, channel: "tablet", label: "Room visit", email: ""}});
   rows.guests.push({id: "tablet_guest", label: "Room visit", email: ""});
   await vm.runInContext("loadSchedules()", fixture.context);
-  assert.ok(!descendants(fixture.elements.get("schedule-list")).some(e => e.textContent === "Room visit"));
-  assert.ok(descendants(fixture.elements.get("tablet-visit-list")).some(e => e.textContent === "Room visit"));
+  assert.ok(!descendants(fixture.elements.get("schedule-list")).some(e => e.textContent?.startsWith("Room visit")));
+  assert.ok(descendants(fixture.elements.get("tablet-visit-list")).some(e => e.textContent?.startsWith("Room visit")));
   await fixture.elements.get("pause-schedules").listeners.get("click")();
   assert.equal(rows.schedules[0].status, "paused");
   assert.equal(rows.schedules[1].status, "enabled", "Pausing scheduled guests preserves tablet visits");

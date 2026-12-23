@@ -850,6 +850,9 @@ class Handler(BaseHTTPRequestHandler):
         if page is None:
             return
 
+        if page.get("wall_tablet"):
+            self._send_json(400, {"error": "Wall Tablet pages use scheduled guests. Add a guest stay under Guests."})
+            return
         try:
             lifetime, lifetime_delta = parse_qurl_lifetime(
                 payload.get("lifetime", "24h")
