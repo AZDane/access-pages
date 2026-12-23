@@ -276,7 +276,8 @@
     "Waiting for a fresh tablet connection…": "Waiting for a fresh tablet connection…",
     "Wall Tablet": "Wall Tablet",
     "Tablet access unavailable": "Tablet access unavailable",
-    "No active guest stay": "No active guest stay"
+    "No active guest stay": "No active guest stay",
+    "Use controls on your phone": "Use controls on your phone"
   },
   "th": {
     "Language": "ภาษา",
@@ -555,7 +556,8 @@
     "Waiting for a fresh tablet connection…": "กำลังรอการเชื่อมต่อแท็บเล็ตล่าสุด…",
     "Wall Tablet": "แท็บเล็ตติดผนัง",
     "Tablet access unavailable": "ไม่สามารถเข้าถึงผ่านแท็บเล็ตได้",
-    "No active guest stay": "ไม่มีช่วงเข้าพักของผู้เข้าพักในขณะนี้"
+    "No active guest stay": "ไม่มีช่วงเข้าพักของผู้เข้าพักในขณะนี้",
+    "Use controls on your phone": "ใช้ตัวควบคุมบนโทรศัพท์ของคุณ"
   },
   "nl": {
     "Language": "Taal",
@@ -834,7 +836,8 @@
     "Waiting for a fresh tablet connection…": "Wachten op een actuele tabletverbinding…",
     "Wall Tablet": "Wandtablet",
     "Tablet access unavailable": "Tablettoegang niet beschikbaar",
-    "No active guest stay": "Geen actief gastenverblijf"
+    "No active guest stay": "Geen actief gastenverblijf",
+    "Use controls on your phone": "Gebruik de bediening op je telefoon"
   },
   "es": {
     "Language": "Idioma",
@@ -1113,7 +1116,8 @@
     "Waiting for a fresh tablet connection…": "Esperando una conexión actualizada de la tableta…",
     "Wall Tablet": "Tableta de pared",
     "Tablet access unavailable": "Acceso de la tableta no disponible",
-    "No active guest stay": "No hay ninguna estancia activa"
+    "No active guest stay": "No hay ninguna estancia activa",
+    "Use controls on your phone": "Usa los controles en tu teléfono"
   },
   "fr": {
     "Language": "Langue",
@@ -1392,7 +1396,8 @@
     "Waiting for a fresh tablet connection…": "En attente de reconnexion de la tablette…",
     "Wall Tablet": "Tablette murale",
     "Tablet access unavailable": "Accès de la tablette indisponible",
-    "No active guest stay": "Aucun séjour en cours"
+    "No active guest stay": "Aucun séjour en cours",
+    "Use controls on your phone": "Utiliser les commandes sur votre téléphone"
   },
   "de": {
     "Language": "Sprache",
@@ -1671,7 +1676,8 @@
     "Waiting for a fresh tablet connection…": "Warten auf eine aktuelle Tablet-Verbindung…",
     "Wall Tablet": "Wandtablet",
     "Tablet access unavailable": "Tablet-Zugriff nicht verfügbar",
-    "No active guest stay": "Derzeit kein Gästeaufenthalt"
+    "No active guest stay": "Derzeit kein Gästeaufenthalt",
+    "Use controls on your phone": "Steuerung auf deinem Handy nutzen"
   },
   "da": {
     "Language": "Sprog",
@@ -1950,6 +1956,7 @@
     "Waiting for a fresh tablet connection…": "Venter på en opdateret tabletforbindelse…",
     "Wall Tablet": "Vægtablet",
     "Tablet access unavailable": "Tabletadgang er ikke tilgængelig",
-    "No active guest stay": "Intet aktivt gæsteophold"
+    "No active guest stay": "Intet aktivt gæsteophold",
+    "Use controls on your phone": "Brug betjeningen på din telefon"
   }
 }

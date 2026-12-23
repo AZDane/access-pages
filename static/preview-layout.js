@@ -171,7 +171,7 @@ export function createPreviewLayout({rootUrl, pageId, redraw, refresh}) {
       const page = await request(endpoint);
       const expected = Object.fromEntries(["resources", "group_by_area", "columns", "compact_cards"]
         .map(key => [key, page[key]]));
-      if (page.wall_tablet) Object.assign(expected, {wall_tablet: true, tablet_wifi_enabled: page.tablet_wifi_enabled, tablet_card_order: page.tablet_card_order});
+      if (page.wall_tablet) Object.assign(expected, {wall_tablet: true, tablet_wifi_enabled: page.tablet_wifi_enabled, tablet_card_order: page.tablet_card_order, tablet_card_areas: page.tablet_card_areas || {}});
       const initial = {order: (page.layout_resources || page.resources).map(resource => resource.id),
         columns: page.columns, compact_cards: page.compact_cards};
       let edited = structuredClone(initial);

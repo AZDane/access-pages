@@ -1336,3 +1336,8 @@ body.layout-frame-mode #preview-toolbar { display: none !important; }
 .wall-qr-toggle { width:100%; text-align:left; }
 .wall-qr-toggle::after { content:" +"; float:right; }
 .wall-qr-toggle[aria-expanded="true"]::after { content:" −"; }
+
+.wall-qr-card { padding:12px; }
+.wall-qr-toggle { min-height:44px; padding:10px 12px; font-size:0.95rem; line-height:1.3; }
+
+.wall-qr-toggle > svg { vertical-align:middle; margin-right:8px; flex-shrink:0; }

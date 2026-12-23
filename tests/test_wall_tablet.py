@@ -230,8 +230,9 @@ class TabletBrokerTests(unittest.TestCase):
         status, inactive = self.call('view')
         self.assertEqual(status, 200, inactive)
         self.assertFalse(inactive['wall_tablet']['active'])
-        self.assertEqual({r['id'] for r in inactive['resources']}, {'wall-access', 'wall-wifi'})
-        self.assertEqual(inactive['resources'][0]['qr'], '')
+        self.assertEqual(inactive['resources'], [])
+        self.assertNotIn('test-password', json.dumps(inactive))
+        self.assertNotIn('WIFI:', json.dumps(inactive))
         action = dict(visit='visit-one', resource_id='garden', action_id='turn_on', parameters={}, proximity=None)
         self.assertNotEqual(self.call('action', **action)[0], 200)
         ha_broker.HA_CLIENT.call_service.assert_not_called()
@@ -371,3 +372,40 @@ class SingleTabletAndModeTests(WallCalendarFixture, unittest.TestCase):
         self.assertEqual(len(windows),1)
         self.assertEqual(datetime.fromtimestamp(windows[0]['start'],timezone.utc).day,30)
         self.assertEqual(datetime.fromtimestamp(windows[0]['end'],timezone.utc).day,3)
+
+class StartNowTests(unittest.TestCase):
+    def test_start_now_uses_server_time_and_preserves_end_and_lifetime(self):
+        from datetime import date
+        from schedules import validate_schedule, occurrence_window, upcoming, ScheduleStore
+        now = calendar_fixture.instant('2026-12-23T06:59:37+00:00')
+        payload = dict(label='Family', channel='tablet', timezone='America/Phoenix', kind='once',
+                       date='2026-12-21', end_date='2026-12-24', start_time='00:00', end_time='12:00',
+                       delivery='at_start', verification_required=False, one_time_use=False, start_now=True)
+        d = validate_schedule(payload, now=now)
+        self.assertEqual(d['date'], '2026-12-22')
+        w = occurrence_window(d, date(2026, 12, 22))
+        self.assertEqual(w['start'], now)
+        self.assertEqual(w['end'], calendar_fixture.instant('2026-12-24T19:00:00+00:00'))
+        self.assertEqual(upcoming(d, now)[0]['start'], now)
+        with tempfile.TemporaryDirectory() as root:
+            store = ScheduleStore(Path(root)/'schedule.sqlite')
+            id = store.save('room', d, now)
+            store.plan(store.get(id), now)
+            rows = store.work()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['start'], now)
+            self.assertEqual(rows[0]['state'], 'pending')
+            store.plan(store.get(id), now + 20)
+            self.assertEqual(len(store.work()), 1)
+        for changes in ({'kind':'weekly'}, {'channel':'email'}, {'start_now':'true'}, {'end_date':'2027-02-01'}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate_schedule({**payload, **changes}, now=now)
+
+    def test_normal_schedules_do_not_accept_injected_immediate_timestamp(self):
+        from schedules import validate_schedule, upcoming
+        now = calendar_fixture.instant('2026-12-23T10:00:00+00:00')
+        d = validate_schedule(dict(label='Family',channel='tablet',timezone='UTC',kind='once',date='2026-12-23',
+            end_date='2026-12-24', start_time='09:00',end_time='12:00',delivery='at_start',verification_required=False,
+            start_now_at=now),now=now)
+        self.assertNotIn('start_now_at',d)
+        self.assertEqual(upcoming(d,now),[])

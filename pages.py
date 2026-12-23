@@ -669,6 +669,11 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
     tablet_wifi_between_visits = payload.get("tablet_wifi_between_visits", False)
     if type(tablet_wifi_between_visits) is not bool:
         raise PageConfigError("tablet_wifi_between_visits must be true or false")
+    tablet_card_areas = payload.get("tablet_card_areas", {})
+    if (not isinstance(tablet_card_areas, dict) or set(tablet_card_areas) - {"wall-access", "wall-wifi"}
+            or any(not isinstance(v, dict) or set(v) != {"area_id", "area_name"}
+                   or any(not isinstance(s, str) or len(s) > 120 for s in v.values()) for v in tablet_card_areas.values())):
+        raise PageConfigError("Invalid tablet card areas")
     from wall_tablet import validate_setting
     try:
         wall_tablet, tablet_card_order = validate_setting(payload)
@@ -696,7 +701,7 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
         "show_branding": show_branding,
         "guest_language": guest_language,
         "show_language_selector": show_language_selector,
-        "wall_tablet": wall_tablet, "tablet_card_order": tablet_card_order,
+        "wall_tablet": wall_tablet, "tablet_card_order": tablet_card_order, "tablet_card_areas": tablet_card_areas,
         "tablet_wifi_enabled": tablet_wifi_enabled, "tablet_qr_expanded": tablet_qr_expanded,
         "tablet_wifi_between_visits": tablet_wifi_between_visits,
         "expandable_details": expandable_details,
@@ -734,6 +739,7 @@ def page_admin_view(page: dict) -> dict:
         "show_language_selector": page.get("show_language_selector", False),
         "wall_tablet": page.get("wall_tablet", False),
         "tablet_card_order": page.get("tablet_card_order", []),
+        "tablet_card_areas": page.get("tablet_card_areas", {}),
         "tablet_wifi_enabled": page.get("tablet_wifi_enabled", False),
         "tablet_qr_expanded": page.get("tablet_qr_expanded", False),
         "tablet_wifi_between_visits": page.get("tablet_wifi_between_visits", False),

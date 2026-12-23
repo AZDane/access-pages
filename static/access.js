@@ -60,7 +60,13 @@ function renderQrCard(card, resource) {
   content.append(note);
   if (resource.qr || resource.message === "QR appears on the paired tablet") {
     const button = document.createElement("button"); button.type = "button";
-    button.className = "wall-qr-toggle"; button.textContent = t(resource.name);
+    button.className = "wall-qr-toggle";
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    icon.setAttribute("aria-hidden", "true");icon.setAttribute("viewBox", "0 0 24 24");icon.setAttribute("width", "20");icon.setAttribute("height", "20");
+    const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    shape.setAttribute("d", resource.id === "wall-wifi" ? "M2 8 Q12 -1 22 8 M5 12 Q12 6 19 12 M8 16 Q12 12 16 16 M12 20 h.01" : "M7 2 h10 v20 H7 Z M10 18 h4");
+    shape.setAttribute("fill", "none");shape.setAttribute("stroke", "currentColor");shape.setAttribute("stroke-width", "2");shape.setAttribute("stroke-linecap", "round");icon.append(shape);
+    button.append(icon, document.createTextNode(t(resource.name)));
     button.setAttribute("aria-label", t(resource.name));
     content.id = `qr-content-${resource.id}`;
     const expanded = qrExpanded.get(resource.id) ?? resource.qr_expanded === true;
@@ -1963,6 +1969,7 @@ async function fetchPageSnapshot({showLoading, generation, onFresh}) {
     refreshed && !Number.isNaN(refreshed.getTime())
       ? t("Live status · updated {time}", {time: refreshed.toLocaleTimeString(guestLanguage())})
       : t("Live status connected");
+  if (isWallTablet && !data.wall_tablet?.active) statusBox.textContent = t("No active guest stay");
   return true;
 }
 

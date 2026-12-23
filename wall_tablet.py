@@ -434,10 +434,10 @@ def tablet_dispatch(broker, page_id, payload):
         result['wall_tablet'] = {'active': bool(projection), 'visit': projection['visit'] if projection else '',
                                 'expires_at': projection['end'] if projection else None,
                                 'fresh_for': max(0, min(LEASE_SECONDS, projection['valid_until'] - time.time(), projection['end'] - time.time())) if projection else LEASE_SECONDS}
-        cards = [{'id': 'wall-access', 'name': 'Open room controls', 'domain': 'wall_qr',
+        cards = [{'id': 'wall-access', 'name': 'Use controls on your phone', 'domain': 'wall_qr',
                   'qr': projection['url'] if projection else '', 'actions': [],
-                  'message': '' if projection else 'No active guest stay'}]
-        if wifi and page.get('tablet_wifi_enabled') and (projection or page.get('tablet_wifi_between_visits')):
+                  'message': ''}] if projection else []
+        if wifi and page.get('tablet_wifi_enabled') and projection:
             cards.append({'id': 'wall-wifi', 'name': 'Join Wi-Fi', 'domain': 'wall_qr',
                           'qr': wifi_payload(wifi), 'message': wifi['ssid'], 'actions': []})
         order = page.get('tablet_card_order', [])
@@ -445,7 +445,7 @@ def tablet_dispatch(broker, page_id, payload):
         all_resources.sort(key=lambda r: order.index(r['id']) if r['id'] in order else len(order))
         # QR cards live in their own explicit area when grouping is enabled.
         for card in cards:
-            card.update(area_id='wall-tablet', area_name='Wall Tablet', qr_expanded=page.get('tablet_qr_expanded', False))
+            card.update(**page.get('tablet_card_areas', {}).get(card['id'], {'area_id':'wall-tablet', 'area_name':'Wall Tablet'}), qr_expanded=page.get('tablet_qr_expanded', False))
         result['resources'] = all_resources
         return result
     finally:
@@ -455,13 +455,13 @@ def tablet_dispatch(broker, page_id, payload):
 def layout_resources(page):
     resources = list(page['resources'])
     if page.get('wall_tablet'):
-        for id, name in [('wall-access', 'Open room controls'), ('wall-wifi', 'Join Wi-Fi')]:
+        for id, name in [('wall-access', 'Use controls on your phone'), ('wall-wifi', 'Join Wi-Fi')]:
             if id == 'wall-wifi' and not page.get('tablet_wifi_enabled'):
                 continue
             resources.append({'id': id, 'name': name, 'domain': 'wall_qr', 'actions': [],
                               'qr': '', 'message': 'QR appears on the paired tablet',
                               'qr_expanded': page.get('tablet_qr_expanded', False),
-                              'area_id': 'wall-tablet', 'area_name': 'Wall Tablet'})
+                              **page.get('tablet_card_areas', {}).get(id, {'area_id': 'wall-tablet', 'area_name': 'Wall Tablet'})})
         order = page.get('tablet_card_order', [])
         resources.sort(key=lambda r: order.index(r['id']) if r['id'] in order else len(order))
     return resources

@@ -173,12 +173,13 @@
 
         <section class="wide" id="wall-tablet-settings">
           <label class="proximity-toggle"><input id="wall-tablet" type="checkbox"><span>Wall Tablet mode <small>Local-only access</small></span></label>
+          <div id="wall-tablet-options" class="tablet-options hidden"><h3>Wall Tablet settings</h3>
           <p>Wall Tablet mode is intended for local access in trusted environments. Anyone who can use the tablet or scan its access QR code is trusted to use the controls shared on this page.</p>
-          <p><strong>One tablet, one guest stay at a time.</strong> A guest entry can represent one person, a family, or a group. Everyone scanning the tablet’s QR receives the same shared controls until that stay ends. Guest stays cannot overlap.</p><p>The tablet and phones must reach the local Access Pages HTTPS endpoint. Guest stays use the configured qURL lifetime limit.</p><label class="proximity-toggle"><input id="tablet-qr-expanded" type="checkbox"><span>Show QR codes expanded by default<small>Otherwise guests tap Join Wi-Fi or Open room controls to show a QR. They can collapse it again.</small></span></label>
+          <p><strong>One tablet, one guest stay at a time.</strong> A guest entry can represent one person, a family, or a group. Everyone scanning the tablet’s QR receives the same shared controls until that stay ends. Guest stays cannot overlap.</p><p>The tablet and phones must reach the local Access Pages HTTPS endpoint. Guest stays use the configured qURL lifetime limit.</p><label class="proximity-toggle"><input id="tablet-qr-expanded" type="checkbox"><span>Show QR codes expanded by default<small>Otherwise guests tap Join Wi-Fi or Use controls on your phone to show a QR. They can collapse it again.</small></span></label>
           <label class="proximity-toggle"><input id="tablet-wifi-enabled" type="checkbox"><span>Show a Join Wi-Fi card on the tablet</span></label>
-          <label class="proximity-toggle"><input id="tablet-wifi-between-visits" type="checkbox"><span>Keep the Wi-Fi card visible between visits</span></label>
+          <p>QR cards and Wi-Fi details are available only during an active guest stay.</p>
           <button id="manage-tablets" type="button" class="secondary">Open Tablet setup</button>
-          <small>Save this page, then open Tablet setup to pair one tablet. Manage stays under Guests. You can also open it directly from the page list. Arrange QR cards in Preview.</small>
+          <small>Save this page, then open Tablet setup to pair one tablet. Manage stays under Guests. You can also open it directly from the page list. Arrange QR cards alongside controls below or in Preview.</small></div>
         </section>
         <details id="guest-translations-editor" class="wide">
           <summary>Optional guest translations</summary>
@@ -676,7 +677,7 @@
         <h3>Tablet authorization</h3><p>Only one tablet can use this page. Replacing it ends the old tablet’s access immediately. Clearing browser data requires pairing again.</p><div id="tablet-list"></div>
       </section>
       <section id="tablet-panel-wifi" class="hidden">
-        <h3>Wi-Fi card (optional)</h3><p>These details are shown only on paired tablets. In page settings, choose whether to show the card and keep it visible between visits. A Wi-Fi QR joins the network; it does not pair a tablet.</p>
+        <h3>Wi-Fi card (optional)</h3><p>These details are shown only on paired tablets. Enable the card in Wall Tablet settings. It is shown only during an active guest stay. A Wi-Fi QR joins the network; it does not pair a tablet.</p>
         <label>Network name (SSID)<input id="tablet-ssid" autocomplete="off"></label>
         <label>Security<select id="tablet-security"><option value="WPA">WPA / WPA2 Personal</option><option value="nopass">Open network</option></select></label>
         <label>Password<input id="tablet-password" type="password" autocomplete="new-password"><small>Leave blank to keep the saved password.</small></label>
@@ -704,16 +705,20 @@
 <label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>
         <label>Schedule<select id="schedule-kind"><option value="once">One-time date</option><option value="weekly">Repeat weekly</option></select></label>
         <label>Send invitation<select id="schedule-delivery"><option value="day_before">24 hours before</option><option value="hour_before">1 hour before</option><option value="at_start">When access starts</option><option id="schedule-immediate" value="immediate">Immediately after saving</option></select><small>Email timing does not change the access window. If the chosen email time has already passed, the invitation is queued after saving. The configured invitation lifetime horizon applies; LayerV account limits apply in LayerV mode.</small></label>
-        <label>Timezone<select id="schedule-timezone" required aria-describedby="schedule-timezone-help"></select><small id="schedule-timezone-help"></small></label>
+        <label class="wide">Timezone<select id="schedule-timezone" required aria-describedby="schedule-timezone-help"></select><small id="schedule-timezone-help"></small></label>
         <label id="schedule-date-field">Start date<input id="schedule-date" type="date"></label>
+        <label id="schedule-start-field">Start time<input id="schedule-start" type="time" required></label>
         <label id="schedule-end-date-field">End date<input id="schedule-end-date" type="date"><small>Leave blank to end on the start date.</small></label>
+        <label id="schedule-end-field">End time<input id="schedule-end" type="time" required></label>
+        <label id="schedule-now-field" class="wide schedule-check hidden"><input id="schedule-now" type="checkbox">Start now when saved</label>
+        <p id="schedule-selection" class="wide" role="status"></p>
         <fieldset id="schedule-weekdays" class="wide hidden"><legend>Access starts on</legend>
           <label><input type="checkbox" name="schedule-weekday" value="0">Mon</label><label><input type="checkbox" name="schedule-weekday" value="1">Tue</label>
           <label><input type="checkbox" name="schedule-weekday" value="2">Wed</label><label><input type="checkbox" name="schedule-weekday" value="3">Thu</label>
           <label><input type="checkbox" name="schedule-weekday" value="4">Fri</label><label><input type="checkbox" name="schedule-weekday" value="5">Sat</label>
           <label><input type="checkbox" name="schedule-weekday" value="6">Sun</label>
         </fieldset>
-        <label>Start time<input id="schedule-start" type="time" required></label><label>End time<input id="schedule-end" type="time" required></label>
+
         <label id="schedule-end-days-field" class="hidden">End days after start<input id="schedule-end-days" type="number" min="0" max="30" step="1" value="0"><small>0 means the same day, 1 the next day, 7 one week later.</small></label>
         <p id="schedule-limit-help" class="wide"></p>
         <label id="schedule-first-field" class="hidden">First start date (optional)<input id="schedule-first" type="date"></label>

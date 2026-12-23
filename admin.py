@@ -297,7 +297,7 @@ def handle_post(handler, path, payload, runtime):
                     "resources", "group_by_area", "columns", "compact_cards",
                 )}
                 if previous.get("wall_tablet"):
-                    expected.update(wall_tablet=True, tablet_wifi_enabled=previous.get("tablet_wifi_enabled", False), tablet_card_order=previous.get("tablet_card_order", []))
+                    expected.update(wall_tablet=True, tablet_wifi_enabled=previous.get("tablet_wifi_enabled", False), tablet_card_order=previous.get("tablet_card_order", []), tablet_card_areas=previous.get("tablet_card_areas", {}))
                 if not isinstance(payload, dict) or set(payload) != {
                     "expected", "order", "columns", "compact_cards",
                 }:

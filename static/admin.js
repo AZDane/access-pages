@@ -43,7 +43,7 @@ const defaultGuestLanguageInput = document.getElementById("default-guest-languag
 const wallTabletInput = document.getElementById("wall-tablet");
 const tabletQrExpandedInput = document.getElementById("tablet-qr-expanded");
 const tabletWifiInput = document.getElementById("tablet-wifi-enabled");
-const tabletBetweenInput = document.getElementById("tablet-wifi-between-visits");
+let tabletCardAreas = {};
 const showLanguageSelectorInput = document.getElementById("show-language-selector");
 const showBrandingInput = document.getElementById("show-branding");
 const expandableDetailsInput = document.getElementById("expandable-details");
@@ -976,7 +976,23 @@ function loadSelections(page) {
     }
     selectionOrder.push(resource.entity_id);
   });
+  if (page.wall_tablet) {
+    const ids = new Map(page.resources.map(r => [r.id, r.entity_id]));
+    const saved = (page.tablet_card_order || []).map(id => ids.get(id) || (["wall-access", "wall-wifi"].includes(id) ? id : null)).filter(Boolean);
+    selectionOrder = [...new Set([...saved, ...selectionOrder])];
+  }
 }
+
+function updateTabletOptions() {
+  document.getElementById("wall-tablet-options").classList.toggle("hidden", !wallTabletInput.checked);
+}
+function syncTabletCards() {
+  const wanted = wallTabletInput.checked ? ["wall-access", ...(tabletWifiInput.checked ? ["wall-wifi"] : [])] : [];
+  selectionOrder = selectionOrder.filter(id => !["wall-access", "wall-wifi"].includes(id) || wanted.includes(id));
+  wanted.forEach(id => { if (!selectionOrder.includes(id)) selectionOrder.push(id); });
+}
+wallTabletInput.addEventListener("change", () => { updateTabletOptions(); renderCatalog(); });
+tabletWifiInput.addEventListener("change", renderCatalog);
 
 function selectedResourceCount() {
   return [...selections.values()]
@@ -1026,9 +1042,9 @@ function moveArea(areaId, offset) {
       ? selectedAreaMetadata.get(entityId)
       : entities.get(entityId);
     const id = entity?.area_id || "";
-    grouped.get(id).push(entityId);
+    if (grouped.has(id)) grouped.get(id).push(entityId);
   });
-  selectionOrder = ordered.flatMap((id) => grouped.get(id));
+  selectionOrder = [...ordered.flatMap((id) => grouped.get(id)), ...selectionOrder.filter(id => ["wall-access", "wall-wifi"].includes(id))];
   renderAreaOrder();
   renderCatalog();
 }
@@ -1117,9 +1133,13 @@ function moveSelection(entityId, targetIndex) {
 }
 
 function renderCatalog() {
+  syncTabletCards();
   const entityMap = new Map(
     discovery.entities.map((entity) => [entity.entity_id, entity]),
   );
+  for (const [id, name] of [["wall-access", "Use controls on your phone"], ["wall-wifi", "Join Wi-Fi"]]) {
+    entityMap.set(id, {entity_id:id, name, domain:"wall_qr", state:"Tablet only · active guests", actions:[]});
+  }
   const entities = selectionOrder
     .map((entityId) => entityMap.get(entityId) || {
       entity_id: entityId,
@@ -1178,7 +1198,7 @@ function renderCatalog() {
       const up = document.createElement("button");
       up.type = "button";
       up.className = "secondary order-button";
-      up.textContent = "↑";
+      up.textContent = "Earlier";
       up.title = "Move up";
       up.setAttribute("aria-label", `Move ${entity.name} up`);
       up.disabled = index === 0;
@@ -1187,7 +1207,7 @@ function renderCatalog() {
       const down = document.createElement("button");
       down.type = "button";
       down.className = "secondary order-button";
-      down.textContent = "↓";
+      down.textContent = "Later";
       down.title = "Move down";
       down.setAttribute("aria-label", `Move ${entity.name} down`);
       down.disabled = index === entities.length - 1;
@@ -1227,6 +1247,16 @@ function renderCatalog() {
       header.append(identity, state);
       card.appendChild(header);
 
+      if (entity.domain === "wall_qr") {
+        const note = document.createElement("p"); note.textContent = "Sample QR card — tap to expand on the tablet. No credentials are shown in the editor.";
+        const area = document.createElement("label"); area.textContent = "Area group";
+        const select = document.createElement("select");
+        const choices = new Map([["wall-tablet", "Wall Tablet"], ...discovery.entities.filter(e => selections.has(e.entity_id)).map(e => [e.area_id || "", e.area_name || "Unassigned"])]);
+        for (const [id, name] of choices) { const option=document.createElement("option");option.value=id;option.textContent=name;select.append(option); }
+        select.value = tabletCardAreas[entity.entity_id]?.area_id ?? "wall-tablet";
+        select.addEventListener("change", () => { tabletCardAreas[entity.entity_id] = {area_id:select.value, area_name:choices.get(select.value)}; });
+        area.append(select);card.append(note,area);grid.append(card);return;
+      }
       const type = document.createElement("span");
       type.className = "entity-type";
       type.textContent = formatType(entity.type || entity.domain);
@@ -1596,7 +1626,7 @@ function editorSnapshot() {
   return JSON.stringify([titleInput.value, pageIdInput.value, descriptionInput.value,
     proximityEnabledInput.checked, proximityRadiusInput.value,
     groupByAreaInput.checked, compactCardsInput.checked, guestColumnsInput.value,
-    showBrandingInput.checked, defaultGuestLanguageInput.value, showLanguageSelectorInput.checked, wallTabletInput.checked, tabletQrExpandedInput.checked, tabletWifiInput.checked, tabletBetweenInput.checked, expandableDetailsInput.checked, translationsDraft, resourceDraft()]);
+    showBrandingInput.checked, defaultGuestLanguageInput.value, showLanguageSelectorInput.checked, wallTabletInput.checked, tabletQrExpandedInput.checked, tabletWifiInput.checked, tabletCardAreas, expandableDetailsInput.checked, translationsDraft, resourceDraft()]);
 }
 
 function editorHasChanges() {
@@ -2414,6 +2444,7 @@ function setScheduleStatus(message, kind = "") {
   scheduleFormStatus.setAttribute("aria-live", "polite");
 }
 function validateScheduleInputs() {
+  if (isRangeCalendar() && (!rangeReady || rangeSelectingEnd)) throw guestInputError("Select an available start and end date in the calendar.", ["schedule-occupied-calendar"]);
   for (const input of guestInputs(scheduleDialog)) {
     if (!input.closest?.(".hidden") && input.willValidate && !input.checkValidity()) {
       throw guestInputError(input.validationMessage, [input.id]);
@@ -2789,7 +2820,8 @@ function prepareEditor(page, existing) {
   wallTabletInput.disabled = activeGuestMode !== "local" && !page.wall_tablet;
   tabletQrExpandedInput.checked = page.tablet_qr_expanded === true;
   tabletWifiInput.checked = page.tablet_wifi_enabled === true;
-  tabletBetweenInput.checked = page.tablet_wifi_between_visits === true;
+  tabletCardAreas = structuredClone(page.tablet_card_areas || {});
+  updateTabletOptions();
   document.getElementById("manage-tablets").disabled = !existing || !page.wall_tablet || activeGuestMode !== "local";
   expandableDetailsInput.checked = page.expandable_details === true;
   proximityEnabledInput.checked = Boolean(page.proximity?.enabled);
@@ -2965,8 +2997,9 @@ function buildPagePayload() {
     wall_tablet: wallTabletInput.checked,
     tablet_wifi_enabled: tabletWifiInput.checked,
     tablet_qr_expanded: tabletQrExpandedInput.checked,
-    tablet_wifi_between_visits: tabletBetweenInput.checked,
-    tablet_card_order: currentPage?.tablet_card_order || [],
+    tablet_wifi_between_visits: false,
+    tablet_card_areas: tabletCardAreas,
+    tablet_card_order: selectionOrder.map(id => ["wall-access", "wall-wifi"].includes(id) ? id : currentPage?.resources?.find(r => r.entity_id === id)?.id || resourceId(id)),
     expandable_details: expandableDetailsInput.checked,
     translations: structuredClone(translationsDraft),
     proximity: {
@@ -3394,6 +3427,7 @@ async function openGuestChoice() {
 
 function scheduleFields() {
   const definition = {};
+  if (document.getElementById("schedule-now").checked) definition.start_now = true;
   for (const [key, id] of Object.entries(scheduleValueFields)) definition[key] = document.getElementById(id).value;
   for (const [key, id] of Object.entries(scheduleChecks)) definition[key] = document.getElementById(id).checked;
   definition.weekdays = [...document.querySelectorAll('input[name="schedule-weekday"]:checked')].map(x => Number(x.value));
@@ -3434,13 +3468,16 @@ function updateScheduleChannel() {
 document.getElementById("schedule-channel").addEventListener("change", updateScheduleChannel);
 function updateScheduleKind() {
   const weekly = document.getElementById("schedule-kind").value === "weekly";
+  const calendar = document.getElementById("schedule-channel").value === "tablet" && !weekly;
   const delivery = document.getElementById("schedule-delivery");
   document.getElementById("schedule-immediate").disabled = weekly;
   if (weekly && delivery.value === "immediate") delivery.value = "day_before";
-  document.getElementById("schedule-date-field").classList.toggle("hidden", weekly);
+  document.getElementById("schedule-date-field").classList.toggle("hidden", weekly || calendar);
   document.getElementById("schedule-date").required = !weekly;
-  document.getElementById("schedule-end-date-field").classList.toggle("hidden", weekly);
+  document.getElementById("schedule-end-date-field").classList.toggle("hidden", weekly || calendar);
   document.getElementById("schedule-end-days-field").classList.toggle("hidden", !weekly);
+  document.getElementById("schedule-now-field").classList.toggle("hidden", !calendar || Boolean(editingSchedule));
+  if (!calendar) document.getElementById("schedule-now").checked = false;
   const maxDays = scheduleData.max_lifetime_days || 30;
   document.getElementById("schedule-end-days").max = maxDays;
   document.getElementById("schedule-limit-help").textContent = `Guest stays can last 2 minutes to ${maxDays} days. The qURL lifetime runs from invitation creation to expiry, including any advance delivery. Daylight-saving changes are checked by the server.`;
@@ -3511,6 +3548,10 @@ function selectScheduleGuest() {
 
 function openSchedule(row = null, duplicate = false, channel = "email") {
   editingSchedule = duplicate ? null : row?.id || null;
+  rangeSelectingEnd = false;rangeReady=false;++rangeRequest;
+  document.getElementById("schedule-now").checked = false;
+  document.getElementById("schedule-selection").textContent = "";
+  for (const id of ["schedule-start", "schedule-end"]) { const input = document.getElementById(id); input.disabled=false;input.removeAttribute("min");input.removeAttribute("max"); }
   const d = row?.definition || {
     channel, label: "", email: "", delivery: "day_before", kind: "once", timezone: localScheduleTimezone(),
     date: "", start_time: "09:00", end_time: "12:00", first_date: "", last_date: "",
@@ -3562,11 +3603,14 @@ function openSchedule(row = null, duplicate = false, channel = "email") {
   scheduleDialog.showModal();
   document.getElementById("schedule-occupied-calendar").classList.toggle("hidden", !tablet);
   document.getElementById("schedule-conflict").textContent = "";
-  if (tablet) showOccupiedCalendar("schedule-occupied-calendar", d.date?.slice(0,7) || null).catch(showCalendarError);
+  if (tablet) { showOccupiedCalendar("schedule-occupied-calendar", d.date?.slice(0,7) || null).catch(showCalendarError);constrainGuestTimes(); }
 }
 
 async function previewSchedule() {
   clearGuestErrors(scheduleDialog);
+  if (isRangeCalendar() && (rangeSelectingEnd || !scheduleInput('end-date').value || !rangeReady)) {
+    throw guestInputError("Select an available start and end date in the calendar.", ["schedule-occupied-calendar"]);
+  }
   validateScheduleInputs();
   const definition = scheduleFields();
   const data = await scheduleRequest({action: "preview", definition});
@@ -3582,7 +3626,7 @@ async function previewSchedule() {
   for (const window of data.upcoming) {
     const item = document.createElement("p"); item.textContent = `${definition.channel === "tablet" ? "QR available" : "Email"}: ${scheduleTime(window.send_at, definition.timezone)} · ${definition.timezone}. Access: ${scheduleWindowText(window, definition.timezone)}`; preview.append(item);
   }
-  if (!data.upcoming.length) throw guestInputError("No future occurrences. Choose a future unprocessed date or access window.", [document.getElementById("schedule-kind").value === "once" ? "schedule-date" : "schedule-last-field"]);
+  if (!data.upcoming.length) throw guestInputError("The start time has passed or this occurrence has already been processed. Choose a future start, or Start now for a new Wall Tablet guest.", [document.getElementById("schedule-kind").value === "once" ? "schedule-start" : "schedule-last-field"]);
   setScheduleStatus(data.warning || "Review these times, then choose Save schedule. This preview has not saved your changes.");
   return data;
 }
@@ -4179,15 +4223,27 @@ async function showOccupiedCalendar(id, month = null) {
     const key=`${month}-${String(day).padStart(2,'0')}`;
     const windows=response.windows.filter(w=>calendarDate(w.start,zone)<=key && calendarDate(w.end-0.001,zone)>=key);
     const button=document.createElement('button');button.type='button';button.className='secondary calendar-day';
-    button.textContent=String(day);button.classList.toggle('occupied',windows.length>0);
+    button.textContent=String(day);button.classList.toggle('occupied',windows.length>0);button.dataset.date=key;
+    if(inForm && isRangeCalendar()) {
+      const today=calendarDate(Date.now()/1000,zone);
+      button.disabled=key<today || windows.some(w=>calendarDate(w.start,zone)<key && calendarDate(w.end,zone)>key);
+    }
     button.setAttribute('aria-label',`${key}: ${windows.length ? 'occupied time' : 'no occupied time'}`);
     button.addEventListener('click',()=>{
+      if(inForm && isRangeCalendar()) selectGuestDate(key).catch(showCalendarError);
       grid.querySelectorAll('[aria-pressed]').forEach(b=>b.removeAttribute('aria-pressed'));
       button.setAttribute('aria-pressed','true');
       detail.textContent=windows.length ? windows.map(w=>`${w.label}: ${scheduleWindowText(w,zone)}${w.issued ? ' (issued access)' : ''}`).join('\n') : `${key}: no occupied time.`;
+      if(inForm) paintSelectedRange();
     });grid.append(button);
   }
+  if (inForm) {
+    const jump=document.createElement('input');jump.type='month';jump.value=month;jump.setAttribute('aria-label','Calendar month');
+    jump.addEventListener('change',()=>{if(jump.value)showOccupiedCalendar(id,jump.value).catch(showCalendarError);});header.append(jump);
+    if(isRangeCalendar()) legend.textContent=`Select a start date, then an end date · ${zone}. Underlined dates have booked time; highlighted dates are your selection.`;
+  }
   container.append(header,legend,grid,detail);
+  if(inForm) paintSelectedRange();
   if (!inForm) {
     const now=Date.now()/1000, active=response.windows.find(w=>w.start<=now && now<w.end), next=response.windows.find(w=>w.start>now);
     document.getElementById('tablet-guest-summary').textContent=(active ? `Current: ${active.label} · ${scheduleWindowText(active,zone)}` : 'No active guest in the displayed month.')+(next ? ` Next in this month: ${next.label} · ${scheduleWindowText(next,zone)}` : '');
@@ -4199,6 +4255,7 @@ for (const id of ['schedule-date','schedule-end-date','schedule-start','schedule
     if (document.getElementById('schedule-channel').value !== 'tablet') return;
     const request=++conflictRequest;
     clearTimeout(conflictTimer);
+    if (id === 'schedule-timezone') { scheduleInput('now').checked=false;constrainGuestTimes(); }
     if (id === 'schedule-date' || id === 'schedule-timezone') showOccupiedCalendar('schedule-occupied-calendar',document.getElementById('schedule-date').value.slice(0,7)||null).catch(showCalendarError);
     conflictTimer=setTimeout(async()=>{
       const target=document.getElementById('schedule-conflict');target.textContent='';
@@ -4210,3 +4267,95 @@ for (const id of ['schedule-date','schedule-end-date','schedule-start','schedule
     },350);
   });
 }
+
+let rangeSelectingEnd = false, rangeRequest = 0, rangeReady = false;
+const scheduleInput = id => document.getElementById(`schedule-${id}`);
+function isRangeCalendar() { return scheduleInput('channel').value === 'tablet' && scheduleInput('kind').value === 'once'; }
+function calendarClock(seconds, zone) {
+  return new Intl.DateTimeFormat('en-GB', {timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(seconds*1000));
+}
+function localMinute(seconds, zone) { return `${calendarDate(seconds,zone)}T${calendarClock(seconds,zone)}`; }
+function paintSelectedRange() {
+  const start=scheduleInput('date').value, end=scheduleInput('end-date').value || start;
+  document.querySelectorAll('#schedule-occupied-calendar [data-date]').forEach(button=>{
+    const selected=isRangeCalendar() && button.dataset.date>=start && button.dataset.date<=end;
+    button.classList.toggle('selected-range',selected);
+    button.classList.toggle('range-edge',selected && [start,end].includes(button.dataset.date));
+    button.setAttribute('aria-pressed',String(selected));
+  });
+}
+async function selectGuestDate(key) {
+  if (!isRangeCalendar()) return;
+  scheduleInput('now').checked=false;
+  if (!rangeSelectingEnd || key < scheduleInput('date').value) {
+    scheduleInput('date').value=key;scheduleInput('end-date').value='';rangeSelectingEnd=true;
+    ++rangeRequest;rangeReady=false;
+    scheduleInput('selection').textContent=`Start: ${key}. Select an end date (choose the same day for a same-day stay).`;
+    scheduleInput('start').disabled=true;scheduleInput('end').disabled=true;
+  } else {
+    const days=(Date.parse(key)-Date.parse(scheduleInput('date').value))/86400000;
+    if(days > (scheduleData.max_lifetime_days || 30)) { scheduleInput('selection').textContent='This range exceeds the configured invitation lifetime. Choose an earlier end date.';return; }
+    scheduleInput('end-date').value=key;rangeSelectingEnd=false;
+    await constrainGuestTimes();
+  }
+  paintSelectedRange();
+}
+async function constrainGuestTimes() {
+  if (!isRangeCalendar()) return;
+  const start=scheduleInput('date').value, end=scheduleInput('end-date').value;
+  if (!start || !end || rangeSelectingEnd) return;
+  const zone=scheduleInput('timezone').value, request=++rangeRequest;
+  const months=[];
+  let cursor=new Date(`${start.slice(0,7)}-01T00:00:00Z`);
+  while(cursor.toISOString().slice(0,7)<=end.slice(0,7) && months.length<3) {
+    months.push(cursor.toISOString().slice(0,7));cursor.setUTCMonth(cursor.getUTCMonth()+1);
+  }
+  rangeReady=false;
+  scheduleInput('selection').textContent='Checking available times…';
+  scheduleInput('start').disabled=true;scheduleInput('end').disabled=true;
+  try {
+    const responses=await Promise.all(months.map(month=>scheduleRequest({action:'availability',month,timezone:zone,exclude:editingSchedule},null)));
+    if(request!==rangeRequest || !scheduleDialog.open) return;
+    const a=`${start}T00:00`, b=`${end}T23:59`;
+    const occupied=responses.flatMap(r=>r.windows).map(w=>[localMinute(w.start,zone),localMinute(w.end,zone)]).filter(w=>w[0]<b && w[1]>a).sort((x,y)=>x[0].localeCompare(y[0]));
+    let edge=a;const gaps=[];
+    for(const [from,to] of occupied) { if(from>edge) gaps.push([edge,from<b?from:b]);if(to>edge) edge=to; }
+    if(edge<b) gaps.push([edge,b]);
+    const today=calendarDate(Date.now()/1000,zone), now=localMinute(Date.now()/1000,zone);
+    const usable=gaps.filter(([from,to])=>from.slice(0,10)===start && to.slice(0,10)===end && to>now && Date.parse(to)-Date.parse(from)>=120000);
+    const summary=scheduleInput('selection');summary.replaceChildren();
+    if(!usable.length) { summary.textContent='These dates cross an existing guest stay or have no available time. Select another range.';return; }
+    rangeReady=true;
+    const selectedNow=scheduleInput('now').checked;
+    const initial=usable.findIndex(([from,to])=> selectedNow ? from<=now && to>now : `${start}T${scheduleInput('start').value}`>=from && `${end}T${scheduleInput('end').value}`<=to);
+    const apply=gap=>{
+      const [from,to]=gap, startField=scheduleInput('start'),endField=scheduleInput('end');
+      const minimum=from.slice(11), maximum=to.slice(11);
+      startField.min=minimum;startField.max=start===end?maximum:'23:59';
+      endField.min=start===end?minimum:'00:00';endField.max=maximum;
+      if(!startField.value || startField.value<startField.min || startField.value>startField.max) startField.value=startField.min;
+      if(!endField.value || endField.value<endField.min || endField.value>endField.max) endField.value=endField.max;
+      startField.disabled=selectedNow;endField.disabled=false;
+      if(selectedNow) startField.value=calendarClock(Date.now()/1000,zone);
+      const label=document.createElement('span');label.textContent=`${start} → ${end} · ${zone}. Available: ${minimum} on ${start} to ${maximum} on ${end}.`;
+      const existing=summary.querySelector('span');if(existing)existing.replaceWith(label);else summary.prepend(label);
+      scheduleInput('end').dispatchEvent(new Event('change'));
+    };
+    if(usable.length>1) {
+      const select=document.createElement('select');select.setAttribute('aria-label','Available time slot');
+      usable.forEach(([from,to],i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=`${from.slice(11)}–${to.slice(11)}`;select.append(option);});
+      select.value=String(Math.max(0,initial));select.addEventListener('change',()=>apply(usable[Number(select.value)]));summary.append(select);
+    }
+    scheduleInput('now-field').classList.toggle('hidden',start!==today || Boolean(editingSchedule));
+    apply(usable[Math.max(0,initial)]);
+  } catch(error) { if(request===rangeRequest) scheduleInput('selection').textContent=`Could not check availability: ${error.message}`; }
+}
+scheduleInput('now').addEventListener('change',async()=>{
+  if(scheduleInput('now').checked) {
+    const today=calendarDate(Date.now()/1000,scheduleInput('timezone').value);
+    scheduleInput('date').value=today;
+    if(!scheduleInput('end-date').value || scheduleInput('end-date').value<today) scheduleInput('end-date').value=today;
+    rangeSelectingEnd=false;
+  }
+  await constrainGuestTimes();paintSelectedRange();
+});

@@ -91,8 +91,16 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
     channel = payload.get("channel", "email")
     if channel not in {"email", "tablet"}:
         raise ValueError("Choose email or Wall Tablet delivery")
+    start_now = payload.get("start_now", False)
+    if type(start_now) is not bool or (start_now and (channel != "tablet" or kind != "once" or now is None)):
+        raise ValueError("Start now is available only for a one-time Wall Tablet guest")
+    if start_now:
+        local = datetime.fromtimestamp(now, ZoneInfo(zone))
+        payload = {**payload, "date": local.date().isoformat(), "start_time": local.strftime("%H:%M")}
     result = {"channel": channel, "label": label, "email": validate_email(payload.get("email")) if channel == "email" else "",
               "timezone": zone, "kind": kind}
+    if start_now:
+        result["start_now_at"] = now
     language = payload.get("language", "en")
     if language not in LANGUAGES:
         raise ValueError("Unsupported guest language")
@@ -153,6 +161,8 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
     if now is not None:
         if kind == "once":
             window = occurrence_window(result, date.fromisoformat(result["date"]))
+            if start_now and window["reason"]:
+                raise ValueError(window["reason"])
             if window["start"] is not None and window["end"] is not None:
                 send = max(now, intended_send(result, window["start"], now))
                 if window["end"] - send > QURL_MAX_LIFETIME_DAYS * 86400:
@@ -199,7 +209,7 @@ def occurrence_window(definition, day):
           (d["last_date"] and key > d["last_date"])):
         return None
     zone = ZoneInfo(d["timezone"])
-    start = local_instant(day, d["start_time"], zone)
+    start = d.get("start_now_at") if d["kind"] == "once" and d.get("start_now_at") is not None else local_instant(day, d["start_time"], zone)
     try:
         end = local_instant(day + timedelta(days=end_day_offset(d)), d["end_time"], zone)
     except OverflowError:
@@ -221,7 +231,7 @@ def upcoming(definition, now, limit=5):
     rows = []
     for offset in range(370):
         candidate = occurrence_window(definition, day + timedelta(days=offset))
-        if candidate and (candidate["start"] is None or candidate["start"] > now):
+        if candidate and (candidate["start"] is None or candidate["start"] > now or candidate["start"] == now == definition.get("start_now_at")):
             rows.append(candidate)
             if len(rows) >= limit:
                 break
@@ -398,7 +408,7 @@ class ScheduleStore:
                 if db.execute("SELECT count(*) FROM schedules WHERE status!='deleted'").fetchone()[0] >= MAX_SCHEDULES:
                     raise ValueError("Maximum of 200 schedules reached")
                 schedule_id = "schedule_" + secrets.token_hex(12)
-                db.execute("INSERT INTO schedules VALUES(?,?,?,'enabled',1,?,?)", (schedule_id, page, json.dumps(definition), now, guest_id))
+                db.execute("INSERT INTO schedules VALUES(?,?,?,'enabled',1,?,?)", (schedule_id, page, json.dumps(definition), now - 0.001 if definition.get("start_now_at") == now else now, guest_id))
         return schedule_id
 
     def status(self, schedule_id, status, now, revoke=False):

@@ -1623,3 +1623,10 @@ input:disabled {
 #tablet-guests-dialog { width:min(50rem,calc(100vw - 2rem)); max-height:90dvh; }
 #tablet-guests-dialog .panel { min-width:0; }
 #schedule-conflict { color:#f5c35b; }
+
+.tablet-options { border:1px solid var(--border, #304764); border-radius:14px; padding:18px; margin-top:12px; }
+.calendar-day.selected-range { background:#193c57; outline:2px solid #4acbe5; outline-offset:-3px; }
+.calendar-day.range-edge { background:#25627b; }
+.calendar-day:disabled { opacity:.4; cursor:not-allowed; }
+.calendar-heading input[type="month"] { width:auto; min-width:0; max-width:180px; }
+#schedule-selection { white-space:pre-line; }

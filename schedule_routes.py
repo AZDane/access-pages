@@ -112,6 +112,8 @@ def handle(handler, path, runtime, payload=None):
             elif action == "pause_all":
                 store.pause_page(page_id, now, revoke=payload.get("revoke_active") is True or page.get("wall_tablet", False))
             elif action == "preview":
+                if schedule_id and payload.get("definition", {}).get("start_now"):
+                    raise ValueError("Add a new guest to start now; existing stays keep their access window")
                 definition = validate_schedule(payload.get("definition"), default_delivery=current["definition"].get("delivery", "at_start") if schedule_id else "day_before", now=now)
                 if definition.get("channel") == "tablet" and (not page.get("wall_tablet") or schedule_mode(runtime) != "local"):
                     raise ValueError("Enable Wall Tablet mode with local-only access before scheduling tablet visits")
@@ -127,6 +129,8 @@ def handle(handler, path, runtime, payload=None):
                                          "warning": "Other schedules exist for this guest on this page; check for overlapping access." if overlaps else ""})
                 return True
             elif action == "save":
+                if schedule_id and payload.get("definition", {}).get("start_now"):
+                    raise ValueError("Add a new guest to start now; existing stays keep their access window")
                 if schedule_mode(runtime) is None:
                     raise ValueError("Configure the Home Assistant App guest access mode before scheduling")
                 if not schedule_id and payload.get("definition", {}).get("channel", "email") == "email" and not runtime.SMTP_CONFIG_STORE.configured():

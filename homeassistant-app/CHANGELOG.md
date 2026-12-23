@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.197
+
+- Preview: use the occupied calendar to select start/end dates and available times, including same-day changeovers and cross-month stays.
+- Add an explicit Start now option for new Wall Tablet guests, preserving the chosen expiry.
+- Hide and group Wall Tablet editor settings when the mode is disabled/enabled.
+- Withhold both QR cards and Wi-Fi details outside active guest stays, including older saved configurations.
+- Use compact phone/Wi-Fi buttons and reorder QR cards in Edit and Preview; assign their area groups in Edit.
+
 ## 0.1.196
 
 - Keep Guests as the place to manage Wall Tablet stays; separate Tablet setup handles pairing and Wi-Fi. Explain that one guest can represent a person, family or group.

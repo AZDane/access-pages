@@ -1,3 +1,11 @@
+async function chooseDates(page, start, end, available=true) {
+  const calendar=page.locator('#schedule-occupied-calendar');
+  await calendar.locator('input[type="month"]').fill(start.slice(0,7));
+  await calendar.locator(`[data-date="${start}"]`).click();
+  if(start.slice(0,7)!==end.slice(0,7)) await calendar.locator('input[type="month"]').fill(end.slice(0,7));
+  await calendar.locator(`[data-date="${end}"]`).click();
+  if(available) await expect(page.locator('#schedule-end')).toBeEnabled();
+}
 const {test, expect} = require('@playwright/test');
 test('wall pairing, QR separation, responsive layout, offline expiry and revocation', async ({page, browser, request}) => {
   const setup = await (await request.post('/__wall/setup')).json();
@@ -7,16 +15,16 @@ test('wall pairing, QR separation, responsive layout, offline expiry and revocat
     await expect(page.getByRole('button', {name: 'Pair this tablet'})).toBeVisible();
     expect(page.url()).not.toContain('#pair=');
     await page.getByRole('button', {name: 'Pair this tablet'}).click();
-    const qr = page.locator('[data-resource-id="wall-access"] svg');
-    await page.getByRole('button', {name:'Open room controls',exact:true}).click();
+    const qr = page.locator('[data-resource-id="wall-access"] .wall-qr-content svg');
+    await page.getByRole('button', {name:'Use controls on your phone',exact:true}).click();
     await expect(qr).toBeVisible();
-    await expect(page.getByText('Join Wi-Fi', {exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Join Wi-Fi',exact:true})).toBeVisible();
     const cookies = await page.context().cookies();
     const tabletCookie = cookies.find(c => c.name === 'access_pages_tablet');
     expect(tabletCookie).toMatchObject({secure:true,httpOnly:true,sameSite:'Strict'});
     await page.reload();
     await expect(qr).toBeHidden();
-    await page.getByRole('button', {name:'Open room controls',exact:true}).click();
+    await page.getByRole('button', {name:'Use controls on your phone',exact:true}).click();
     await expect(qr).toBeVisible();
     for (const viewport of [{width:390,height:844},{width:820,height:1180},{width:1180,height:820}]) {
       await page.setViewportSize(viewport);
@@ -34,12 +42,11 @@ test('wall pairing, QR separation, responsive layout, offline expiry and revocat
     await expect(page.getByText('No active guest stay',{exact:true})).toBeVisible();
     await expect(qr).toHaveCount(0);
     await expect(page.locator('[data-resource-id="garden"]')).toHaveCount(0);
-    await page.getByRole('button', {name:'Join Wi-Fi',exact:true}).click();
-    await expect(page.locator('[data-resource-id="wall-wifi"] svg')).toBeVisible();
+    await expect(page.getByRole('button', {name:'Join Wi-Fi',exact:true})).toHaveCount(0);
     await page.context().setOffline(true);
     await expect(page.locator('.wall-qr-content svg')).toHaveCount(0);
     await page.context().setOffline(false);
-    await expect(page.locator('[data-resource-id="wall-wifi"] svg')).toBeVisible();
+    await expect(page.locator('[data-resource-id="wall-wifi"]')).toHaveCount(0);
     await request.post('/__wall/revoke');
     await expect(page.locator('.wall-qr-content svg')).toHaveCount(0);
   } finally {
@@ -62,7 +69,7 @@ test('owner arranges tablet QR placeholders and manages pairing without exposing
     await expect(page.locator('.wall-qr-content svg')).toHaveCount(0);
     await page.getByRole('button',{name:'Arrange layout',exact:true}).click();
     const frame = page.frameLocator('iframe[title="Editable guest layout"]');
-    await frame.getByRole('button',{name:'Move Open room controls earlier',exact:true}).click();
+    await frame.getByRole('button',{name:'Move Use controls on your phone earlier',exact:true}).click();
     await page.getByRole('button',{name:'Save layout',exact:true}).click();
     await expect(page.getByRole('dialog',{name:'Arrange layout'})).toHaveCount(0);
     const after = await (await request.get(endpoint)).json();
@@ -121,16 +128,16 @@ test('owner schedules and edits multi-day visits with responsive date fields', a
     await expect(page.locator('#schedule-channel')).toBeHidden();
     await expect(page.locator('#schedule-guest')).toBeHidden();
     await page.locator('#schedule-name').fill('Two week visit');
-    await page.locator('#schedule-date').fill('2099-01-01');
-    await page.locator('#schedule-end-date').fill('2099-01-15');
     await page.locator('#schedule-timezone').selectOption('UTC');
+    await chooseDates(page, '2099-01-01', '2099-01-15');
     await page.locator('#schedule-end').fill('09:00');
     await expect(page.locator('#schedule-limit-help')).toContainText('30 days');
     for (const viewport of [{width:390,height:844},{width:820,height:1180}]) {
       await page.setViewportSize(viewport);
       const dialog = page.locator('#schedule-dialog');
       expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-      await expect(page.locator('#schedule-end-date')).toBeVisible();
+      await expect(page.locator('#schedule-end-date')).toBeHidden();
+      await expect(page.locator('#schedule-selection')).toContainText('2099-01-15');
     }
     await page.locator('#preview-schedule').click();
     await expect(page.locator('#schedule-preview')).toContainText('Jan 15, 2099');
@@ -179,8 +186,7 @@ test('Wall Tablet guests show occupied dates and reject overlaps without hiding 
     await page.getByRole('button',{name:'Add guest',exact:true}).click();
     await page.locator('#schedule-name').fill('Family A');
     await page.locator('#schedule-timezone').selectOption('UTC');
-    await page.locator('#schedule-date').fill('2099-01-05');
-    await page.locator('#schedule-end-date').fill('2099-01-10');
+    await chooseDates(page, '2099-01-05', '2099-01-10');
     await page.locator('#schedule-start').fill('12:00');
     await page.locator('#schedule-end').fill('10:00');
     await page.locator('#save-schedule').click(); await page.locator('#accept-confirm').click();
@@ -190,20 +196,18 @@ test('Wall Tablet guests show occupied dates and reject overlaps without hiding 
     await page.getByRole('button',{name:'Add guest',exact:true}).click();
     await page.locator('#schedule-name').fill('Family B');
     await page.locator('#schedule-timezone').selectOption('UTC');
-    await page.locator('#schedule-date').fill('2099-01-07');
-    await page.locator('#schedule-end-date').fill('2099-01-11');
-    await page.locator('#schedule-start').fill('12:00');
-    await page.locator('#schedule-end').fill('10:00');
+    await page.locator('input[aria-label="Calendar month"]').fill('2099-01');
     const occupied=page.locator('#schedule-occupied-calendar');
-    await occupied.getByRole('button',{name:'2099-01-07: occupied time',exact:true}).click();
-    await expect(occupied.locator('.calendar-detail')).toContainText('Family A');
-    await expect(page.locator('#schedule-conflict')).toContainText('cannot overlap');
+    await expect(occupied.getByRole('button',{name:'2099-01-07: occupied time',exact:true})).toBeDisabled();
+    await chooseDates(page, '2099-01-04', '2099-01-11', false);
+    await expect(page.locator('#schedule-selection')).toContainText('cross an existing guest stay');
     for(const width of [390,820]) {
       await page.setViewportSize({width,height:1180});
       expect(await page.locator('#schedule-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
       await page.locator('#schedule-dialog').screenshot({path:testInfo.outputPath(`occupied-${width}.png`)});
     }
-    await page.locator('#schedule-date').fill('2099-01-10');
+    await chooseDates(page, '2099-01-10', '2099-01-11');
+    await expect(page.locator('#schedule-start')).toHaveAttribute('min','10:00');
     await page.locator('#schedule-start').fill('10:00');
     await page.locator('#schedule-end').focus();
     await expect(page.locator('#schedule-conflict')).toContainText('do not overlap');
@@ -219,4 +223,72 @@ test('Wall Tablet guests show occupied dates and reject overlaps without hiding 
     if(id) await request.post(`${endpoint}/schedules/${id}`,{data:{action:'delete'}});
     await request.post('/__wall/reset');
   }
+});
+
+test('QR cards can be ordered in Edit, assigned to an area, and settings hide when mode is off', async ({page,request},testInfo)=>{
+  await request.post('/__wall/setup');
+  const prefix='/api/hassio_ingress/browser-test', endpoint=`${prefix}/api/admin/pages/wall-room`;
+  try {
+    await page.goto(`${prefix}/`);
+    await page.locator('.page-card').filter({hasText:'Guestroom'}).getByRole('button',{name:'Edit',exact:true}).click();
+    await expect(page.locator('#wall-tablet-options')).toBeVisible();
+    await expect(page.locator('#tablet-wifi-between-visits')).toHaveCount(0);
+    const qr=page.locator('[data-entity-id="wall-access"]');
+    await expect(qr).toBeVisible();
+    await qr.getByRole('button',{name:'Move Use controls on your phone up',exact:true}).click();
+    await qr.getByLabel('Area group').selectOption({label:'Garden'});
+    await page.locator('#group-by-area').check();
+    await page.locator('#save').click();
+    await expect.poll(async()=> (await (await request.get(endpoint)).json()).tablet_card_order[0]).toBe('wall-access');
+    const saved=await (await request.get(endpoint)).json();
+    expect(saved.tablet_card_areas['wall-access'].area_name).toBe('Garden');
+    expect(saved.resources.some(r=>r.domain==='wall_qr')).toBe(false);
+    await page.locator('.page-card').filter({hasText:'Guestroom'}).getByRole('button',{name:'Edit',exact:true}).click();
+    await page.locator('#wall-tablet').uncheck();
+    await expect(page.locator('#wall-tablet-options')).toBeHidden();
+    await expect(page.locator('[data-entity-id="wall-access"]')).toHaveCount(0);
+    await page.locator('#wall-tablet').check();
+    await expect(page.locator('#tablet-wifi-enabled')).toBeChecked();
+    await expect(page.locator('[data-entity-id="wall-wifi"]')).toBeVisible();
+    await page.locator('#save').click();
+    const preview=await (await request.post(`${endpoint}/preview`,{data:{}})).json();
+    await page.goto(`${prefix}/${preview.preview_url}`);
+    await expect(page.locator('[data-resource-id="wall-access"]')).toBeVisible();
+    await expect(page.locator('.resource-area').filter({has:page.locator('[data-resource-id="garden"]')}).locator('[data-resource-id="wall-access"]')).toBeVisible();
+    expect(await page.locator('[data-resource-id="wall-access"] .wall-qr-toggle').evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(80);
+    await page.screenshot({path:testInfo.outputPath('compact-qr-preview.png')});
+  }finally { await request.post('/__wall/reset'); }
+});
+
+test('calendar selects a same-day slot and a cross-month stay; Start now uses save time', async({page,request},testInfo)=>{
+  await request.post('/__wall/setup');
+  const prefix='/api/hassio_ingress/browser-test',endpoint=`${prefix}/api/admin/pages/wall-room/schedules`;
+  try {
+    await page.goto(`${prefix}/`);
+    await page.locator('.page-card').filter({hasText:'Guestroom'}).getByRole('button',{name:'Guests',exact:true}).click();
+    await page.getByRole('button',{name:'Add guest',exact:true}).click();
+    await page.locator('#schedule-name').fill('Calendar test');
+    await page.locator('#schedule-timezone').selectOption('UTC');
+    await chooseDates(page,'2099-01-31','2099-02-02');
+    await expect(page.locator('#schedule-selection')).toContainText('2099-01-31 → 2099-02-02');
+    await page.locator('#preview-schedule').click();
+    await expect(page.locator('#schedule-preview')).toContainText('Feb 2, 2099');
+    await chooseDates(page,'2099-02-05','2099-02-05');
+    await page.locator('#schedule-start').fill('10:00');await page.locator('#schedule-end').fill('12:00');
+    await page.locator('#preview-schedule').click();
+    await expect(page.locator('#schedule-preview')).toContainText('Feb 5, 2099');
+    const today=new Date().toISOString().slice(0,10),tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
+    await chooseDates(page,today,tomorrow);
+    await page.locator('#schedule-now').check();
+    await expect(page.locator('#schedule-start')).toBeDisabled();
+    await expect(page.locator('#schedule-end')).toBeEnabled();
+    await page.locator('#schedule-end').fill('12:00');
+    const before=Date.now()/1000;
+    await page.locator('#save-schedule').click();await page.locator('#accept-confirm').click();
+    await expect(page.locator('#schedule-dialog')).toBeHidden();
+    const list=await(await request.get(endpoint)).json(),row=list.schedules.find(s=>s.definition.label==='Calendar test');
+    expect(row.definition.start_now_at).toBeGreaterThanOrEqual(before-1);
+    expect(row.definition.end_time).toBe('12:00');
+    await request.post(`${endpoint}/${row.id}`,{data:{action:'delete'}});
+  }finally{await request.post('/__wall/reset');}
 });

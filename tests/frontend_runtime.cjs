@@ -910,7 +910,7 @@ async function testGuestDraftAndValidation() {
   events = [{value: "initial_login"}];
   await preview(); await close(); assert.equal(confirms, 2, "A preview is not a successful save");
   previewEmpty = true; await preview();
-  assert.equal(e("schedule-date").getAttribute("aria-invalid"), "true");
+  assert.equal(e("schedule-start").getAttribute("aria-invalid"), "true");
   previewEmpty = false;
   overdue = true; await preview();
   const deliveryNotice = e("schedule-preview").children.find(child => child.className === "schedule-delivery-notice");

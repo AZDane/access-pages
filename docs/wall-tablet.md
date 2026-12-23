@@ -25,16 +25,24 @@ mode. A Wi-Fi QR joins the network; it does not grant network reachability.
    person, family or group: everyone scanning shares the same approved controls
    until this stay ends. Set arrival/departure dates and timezone. No email setup
    or individual phone approval is needed. Marked calendar dates have occupied
-   time; select a day for exact times. Same-day back-to-back stays are allowed.
+   time. Click the start day, then the end day (twice on one day for a same-day
+   stay), and choose available arrival/departure times. The range cannot cross
+   an existing booking; same-day back-to-back stays are allowed. Use the month
+   selector to jump months. For today, **Start now when saved** uses the server
+   clock at save time and preserves the selected end. This option is only for a
+   new one-time guest; it cannot reissue an existing occurrence.
    Expand a guest row to edit, pause, resume or delete it. When editing, the current
    schedule is excluded from the calendar, but already-issued access remains shown.
 5. Optionally save network details in **Tablet setup → Wi-Fi**. In Edit, enable
-   **Show a Join Wi-Fi card on the tablet** and optionally keep it visible between
-   guests. Passwords are never read back into the editor.
-6. QR cards start collapsed. Tap **Join Wi-Fi** or **Open room controls** to expand,
+   **Show a Join Wi-Fi card on the tablet**. Both QR cards and Wi-Fi details are
+   withheld outside an active guest stay, including on older saved pages. Passwords are never read back into the editor.
+6. QR cards start collapsed. Tap **Join Wi-Fi** or **Use controls on your phone** to expand,
    then tap again to collapse. The choice survives live refreshes. Reloading or a
    new guest stay uses the owner's **Show QR codes expanded by default** setting.
-   Preview → Arrange layout positions the cards using placeholders, never secrets.
+   Wall Tablet settings appear in their own section only when the mode is enabled.
+   QR cards appear alongside controls in Edit; reorder them and choose their area
+   group there. Preview → Arrange layout also positions the cards using clearly
+   labelled placeholders, never secrets. The collapsed buttons stay compact.
 
 Only one tablet authorization is permitted per page. **Replace tablet and generate
 QR** requires confirmation and immediately revokes the previous tablet and unused
@@ -58,7 +66,7 @@ mode or restoring a backup revokes enrollment; switching back does not revive it
 ## Visit behavior and existing limits
 
 The calendar creates one reusable invitation per occurrence. The displayed
-**Open room controls** QR is that invitation, never the tablet's credential.
+**Use controls on your phone** QR is that invitation, never the tablet's credential.
 Each phone receives its own ordinary guest browser session; repeated scanning
 neither invalidates other phones nor extends the visit or adds another guest.
 Phone pages do not receive Wi-Fi credentials, pairing controls or QR-sharing UI.
@@ -106,7 +114,8 @@ until the OS resumes JavaScript; server-side expiry still blocks its use.
   or guest QR should return. Start the next visit without opening administration.
 - Try overlapping, overnight and back-to-back schedules. Check the chosen timezone.
 - Save an SSID/password containing punctuation and scan **Join Wi-Fi**. Check the
-  between-visits setting. Remove saved Wi-Fi details and confirm the card disappears.
+  absence of both QR cards and Wi-Fi data after the stay ends. Remove saved
+  Wi-Fi details and confirm the card disappears.
 - Arrange QR cards in portrait and landscape Preview. Test the seven languages,
   branding toggle and hidden language-selector default.
 - Disable Wall Tablet mode or switch access mode. Old tablet/phone authority must

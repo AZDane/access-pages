@@ -1039,8 +1039,10 @@ occupied-date calendar and guest management. Stays cannot overlap; back-to-back
 stays are allowed. Existing qURL lifetime limits apply (default 30 days).
 
 The QR cards start collapsed; tap to show/hide them. The owner can select expanded
-defaults in Edit. Wi-Fi may remain available between guests; controls and the phone
-QR always follow guest dates. Mode switching requires confirmation and ends old
+defaults in Edit. Both QR cards and Wi-Fi details are withheld between guests.
+Select start/end days in the calendar, then available times; new guests can Start
+now. QR cards can be reordered in Edit and Preview, with area groups selected in
+Edit. Mode switching requires confirmation and ends old
 access, schedules and enrollment. Older multi-tablet setups require replacement
 or removal of extras. Older mixed regular access has an explicit review path.
 
