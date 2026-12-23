@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.201
+
+- Explain that Wall Tablet controls appear automatically when a scheduled guest stay begins, with guidance to add a guest and choose stay dates.
+- Hide the misleading “No controls assigned” message between stays; retain it for genuinely empty active pages. Update all seven guest languages.
+
 ## 0.1.200
 
 - Avoid repeated durable writes when Wall Tablet pages remain inactive; preserve active freshness renewal and the first inactive transition.
