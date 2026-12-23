@@ -1026,7 +1026,7 @@ These settings change the interface language. Add translated titles, welcome
 messages and device names under **Optional guest translations** when needed;
 otherwise the original owner wording is used.
 
-## Wall Tablet mode (Preview)
+## Wall Tablet mode
 
 Local-only pages support one paired tablet and one guest stay at a time. A guest
 entry can represent a person, family or group. Phones scanning its QR share the
@@ -1046,16 +1046,7 @@ Edit. Mode switching requires confirmation and ends old
 access, schedules and enrollment. Older multi-tablet setups require replacement
 or removal of extras. Older mixed regular access has an explicit review path.
 
-See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/codex/wall-tablet-local-preview/docs/wall-tablet.md).
-
-## Local DNS diagnostics
-
-Local-only DuckDNS updates now emit structured App log events with explicit UTC
-timestamps, the reason (`startup`, `configuration_changed`, or `dns_mismatch`),
-observed before/after A and AAAA answers, and the intended records. Unavailable
-observations are `null`; an observed empty answer is `[]`. Resolver caches mean
-these observations are not authoritative DNS history. Provisioner startup and
-certificate operations are logged separately, without credentials or tool output.
+See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/main/docs/wall-tablet.md).
 
 ### Reading the guest calendar
 
@@ -1093,3 +1084,12 @@ early displays its start time (explicit UTC), without creating a session or
 consuming a one-time invitation. Reopen the same link at the scheduled time.
 Unknown, revoked and expired invitations remain denied. LayerV continues to
 enforce its own admission window; its hosted early-opening screen is unchanged.
+
+## Local DNS diagnostics
+
+Local-only DuckDNS updates now emit structured App log events with explicit UTC
+timestamps, the reason (`startup`, `configuration_changed`, or `dns_mismatch`),
+observed before/after A and AAAA answers, and the intended records. Unavailable
+observations are `null`; an observed empty answer is `[]`. Resolver caches mean
+these observations are not authoritative DNS history. Provisioner startup and
+certificate operations are logged separately, without credentials or tool output.

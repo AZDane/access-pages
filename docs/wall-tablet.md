@@ -1,10 +1,10 @@
-# Wall Tablet Preview
+# Wall Tablet mode
 
 Wall Tablet mode is intended for local access in trusted environments. Anyone
 who can use the tablet or scan its access QR code is trusted to use the controls
 shared on this page.
 
-This Preview supports **local-only** access. Tablets and phones must reach the
+Wall Tablet mode supports **local-only** access. Tablets and phones must reach the
 existing local Access Pages **HTTPS** endpoint, including its configured allowed
 source networks. A separate guest Wi-Fi network may need an existing route to
 that endpoint. This feature does not open ports, create listeners, expose Home
@@ -104,7 +104,7 @@ wake/reconnection, the server rechecks enrollment and the active visit before
 restoring controls. A suspended browser may show its last painted frame briefly
 until the OS resumes JavaScript; server-side expiry still blocks its use.
 
-## Preview checklist
+## Device test checklist
 
 - Pair a tablet, reload and restart it. Try a second enrollment: it must require
   replacement. Replace the tablet and confirm the old browser and QR lose access.

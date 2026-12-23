@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.200
+
+- Add local-only Wall Tablet pages for trusted environments: one browser-based tablet per page, one-time setup, persistent enrollment, and owner-controlled replacement or removal.
+- Manage guest stays in a colored availability calendar with date-range selection, exact times, same-day changeovers, and overlap prevention. Allow multi-day schedules within the configured qURL lifetime.
+- Show collapsible, arrangeable phone-access and optional Wi-Fi QR cards during active stays. Keep tablet authorization separate from ordinary phone sessions, and expire guest access at the end of the stay.
+- Share active guest invitations by link, downloadable QR, or configured email without extending access. Explain early local invitations and inactive tablet state.
+- Add a step-by-step Wall Tablet README and clarify calendar colors, local reachability, and the difference between setup and guest links.
+
 ## 0.1.199
 
 - Preview: simplify browser-only tablet setup with Send setup link, Show QR code and Copy setup link. Keep existing one-use, ten-minute pairing.

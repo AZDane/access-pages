@@ -1,4 +1,5 @@
 """Tablet authority, calendar lifecycle and isolation using real durable stores."""
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -38,6 +39,15 @@ class EnrollmentTests(unittest.TestCase):
         self.assertNotIn(self.pair, self.store.path('room').read_text())
         self.assertEqual(self.sessions.path.stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.store.path('room').stat().st_mode & 0o777, 0o640)
+
+    def test_concurrent_pairing_consumes_setup_authorization_once(self):
+        def attempt(_):
+            return self.sessions.pair('room', self.id, self.pair, self.registration, 101)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(attempt, range(8)))
+        accepted = [secret for secret in results if secret is not None]
+        self.assertEqual(len(accepted), 1)
+        self.assertTrue(self.sessions.valid('room', self.id, accepted[0], self.registration))
 
     def test_storage_rejects_traversal_and_symlink_escape(self):
         for page in ('../secret', '/tmp/secret', 'room/../../secret', 'room\\secret', ' room', ''):
@@ -260,6 +270,18 @@ class TabletBrokerTests(unittest.TestCase):
         ha_broker.HA_CLIENT.call_service.assert_called_once()
         self.assertNotEqual(self.call('action', **{**action, 'visit': 'next-visit'})[0], 200)
         self.assertEqual(ha_broker.HA_CLIENT.call_service.call_count, 1)
+
+    def test_revocation_during_action_preparation_prevents_ha_dispatch(self):
+        original = ha_broker._service_data
+        def revoke_before_dispatch(*args, **kwargs):
+            result = original(*args, **kwargs)
+            self.store.revoke('page-a', self.tablet)
+            return result
+        with patch('ha_broker._service_data', side_effect=revoke_before_dispatch):
+            status, _ = self.call('action', visit='visit-one', resource_id='garden',
+                                  action_id='turn_on', parameters={}, proximity=None)
+        self.assertNotEqual(status, 200)
+        ha_broker.HA_CLIENT.call_service.assert_not_called()
 
 class WallOwnerRoutesTests(WallCalendarFixture, unittest.TestCase):
     # Keep fixture helpers without duplicating inherited test discovery below.
