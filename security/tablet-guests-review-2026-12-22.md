@@ -26,16 +26,24 @@ passes against the expected application inventories for both architectures: all
 194 SQL calls remain constant statements with bound data, and the existing sole
 native SQLite binding is unchanged.
 
-Expected runtime inventories were derived from the previously reviewed Preview
-inventories (run 51131577543), first verifying their runtime/native hashes match
-0.1.195's policy. Only the five changed Python sources and their parsed imports/calls
-were substituted. All other observations and native files are byte-identical.
-These are source-reviewed expectations, not claimed execution of new images.
-Fresh CI and release-image collection on both architectures must match them before
-publication. Collector hashes, control hashes, advisory fingerprints, decisions,
-review expiry and all fail-closed checks remain unchanged.
+Runtime inventories were collected from both actual final-version images in CI
+run 51261655457, with retained vulnerability/runtime artifacts for each architecture.
+Both images passed the packaged tests, upstream runtime checks and observation
+collection. All five changed source files match the reviewed source; all other
+source hashes and native binaries match the prior reviewed Preview inventory.
+The existing SQLite verifier also passes against these actual image inventories.
 
-| Architecture | Expected runtime.json | Unchanged native.json |
+The initial locally derived expected inventory differed only in the AST text of
+two pre-existing calls in schedules.py: local Python's ast.unparse used different
+quotes for an f-string than the image's Python. The actual image output for those
+calls is identical to the prior reviewed image inventory. No executable change,
+new consumer, SQL statement or native binary explains or accompanies this formatting
+difference. The fingerprints below bind the actual retained image evidence.
+Collector hashes, control hashes, advisory fingerprints, decisions, review expiry
+and all fail-closed checks remain unchanged. Fresh CI and release collections must
+match these fingerprints before publication.
+
+| Architecture | Reviewed runtime.json | Unchanged native.json |
 | --- | --- | --- |
-| amd64 | `f507080fec8f7196f9732eece658fabf785fe8f8bc8eeefbda1f579b4c9948ee` | `346aaebb5a8c939c829e573ebd16390643f35079d843d091748ee273969181ff` |
-| arm64 | `bb9a78468e9d0e3f5b66d849b821816c4af1dfcb98ad7aa629bd7952ebdba5b1` | `846c474ee116c1b280832d75c4e69c5f1ff02ea95575378632db4ccad7a56e39` |
+| amd64 | `f4ba5cb300f18f7da86a8684777510ceb32b4a264f8078bb148090b404a1f133` | `346aaebb5a8c939c829e573ebd16390643f35079d843d091748ee273969181ff` |
+| arm64 | `4e18a777adb75d0d926a5af9aca3c714b84b95885075c3773d8f2f9932cbbea0` | `846c474ee116c1b280832d75c4e69c5f1ff02ea95575378632db4ccad7a56e39` |
