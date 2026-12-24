@@ -93,6 +93,10 @@
         "CGA-mc7p-cj9w-hx64": {
           "cve": "CVE-2026-154165",
           "sha256": "b4d080e2b48f63a520be63534c45d2d1b04d4ad91502336c8e2d804722daca13"
+        },
+        "CGA-79jv-53xm-gxh3": {
+          "cve": "CVE-2026-154165",
+          "sha256": "b1588bc4eb4dc415d6f0c3b26f5eb530953812d887bf1404c75787bb283e3526"
         }
       },
       "collector_sha256": {
@@ -198,6 +202,10 @@
         "CGA-w9jp-4wm8-65wh": {
           "cve": "CVE-2026-154165",
           "sha256": "df3c1914f4fbc6c77c9a7d6beec4f8b620ec584968235eec3fcf0513b77b2f5a"
+        },
+        "CGA-w533-72xq-hf9f": {
+          "cve": "CVE-2026-154165",
+          "sha256": "7208e2ba1b5e33a40af4681945710aa4d30a8a2fea28cb7c1311d66082b97680"
         }
       },
       "collector_sha256": {

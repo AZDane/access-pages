@@ -56,3 +56,23 @@ publication must reproduce all checks for the final commit.
 | --- | --- |
 | amd64 | `b4d080e2b48f63a520be63534c45d2d1b04d4ad91502336c8e2d804722daca13` |
 | arm64 | `df3c1914f4fbc6c77c9a7d6beec4f8b620ec584968235eec3fcf0513b77b2f5a` |
+
+### Source-package advisory records
+
+Run 51488753637 then reported two additional records for the same CVE under
+the `expat` source package. Both exact inventories contain only
+`libexpat1 2.11.0-r0`, sourced from `expat`; neither contains an Expat executable.
+The complete ELF inventories still show only the library and the unused stdlib
+pyexpat binding. The source records have the same CVE, affected version and CVSS
+conditions as the library records above. The existing exact-inventory and XML
+consumer checks cover this source-package attribution as well.
+
+Add these two records to the same bounded assessment, retaining both raw source
+and library records. Rechecking both run artifacts leaves no unresolved vendor
+advisories, no missing watch records and no high/critical scanner findings.
+No additional CVE disposition or exception is introduced.
+
+| Architecture | Publisher record | Semantic fingerprint |
+| --- | --- | --- |
+| amd64 | `CGA-79jv-53xm-gxh3` | `b1588bc4eb4dc415d6f0c3b26f5eb530953812d887bf1404c75787bb283e3526` |
+| arm64 | `CGA-w533-72xq-hf9f` | `7208e2ba1b5e33a40af4681945710aa4d30a8a2fea28cb7c1311d66082b97680` |
