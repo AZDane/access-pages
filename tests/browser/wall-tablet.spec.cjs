@@ -7,6 +7,75 @@ async function chooseDates(page, start, end, available=true) {
   if(available) await expect(page.locator('#schedule-end')).toBeEnabled();
 }
 const {test, expect} = require('@playwright/test');
+test('tablet commands retain the visit and authorization refresh recovers without reloading', async ({page,request}) => {
+  const setup = await (await request.post('/__wall/setup')).json();
+  try {
+    const ownerEndpoint = '/api/hassio_ingress/browser-test/api/admin/pages/wall-room';
+    const saved = await (await request.get(ownerEndpoint)).json();
+    saved.resources[0].actions.push({id:'turn_off',name:'Turn off',service:'turn_off'});
+    expect((await request.post(ownerEndpoint,{data:saved})).status()).toBe(200);
+    await page.goto(setup.url);
+    await page.getByRole('button',{name:'Confirm setup',exact:true}).click();
+    const control = page.locator('[data-resource-id="garden"] button:not([disabled])');
+    await expect(control).toBeEnabled();
+    const calls = (await (await request.get('/__calls')).json()).length;
+    await control.click();
+    await expect.poll(async () => (await (await request.get('/__calls')).json()).length).toBe(calls + 1);
+    await expect(control).toBeEnabled();
+    const originalCookie = (await page.context().cookies()).find(c => c.name === 'access_pages_tablet').value;
+    const qr = page.locator('.wall-qr-content svg');
+    const endpoint = '**/api/access/wall-room';
+    const deny = route => route.fulfill({status:401,json:{error:'Tablet access unavailable'}});
+    await page.route(endpoint, deny);
+    // A freshness boundary may deny a poll even while the stay remains active.
+    await expect(page.locator('#status')).toHaveText('Waiting for a fresh tablet connection…');
+    await expect(page.locator('#resources')).toBeEmpty();
+    await expect(qr).toHaveCount(0);
+    await page.unroute(endpoint, deny);
+    await expect(control).toBeEnabled();
+    await expect(page.locator('[data-resource-id="wall-access"]')).toBeVisible();
+
+    // Model leaving/returning to a suspended tab with an unavailable first read.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', {configurable:true,get:() => true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(page.locator('#resources')).toBeEmpty();
+    await page.route(endpoint, deny);
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(page.locator('#status')).toHaveText('Waiting for a fresh tablet connection…');
+    await page.unroute(endpoint, deny);
+    await expect(control).toBeEnabled();
+    expect((await page.context().cookies()).find(c => c.name === 'access_pages_tablet').value).toBe(originalCookie);
+    // A rejected command is never automatically replayed while reconnecting.
+    let commands = 0;
+    const denyAction = route => { commands++; return route.fulfill({status:401,json:{error:'Tablet access unavailable'}}); };
+    await page.route('**/api/access/wall-room/garden/*', denyAction);
+    await page.route(endpoint, deny);
+    await control.click();
+    await expect(page.locator('#status')).toHaveText('Waiting for a fresh tablet connection…');
+    await expect(page.locator('#resources')).toBeEmpty();
+    await page.unroute(endpoint, deny);
+    // The command denial plus its first denied refresh use the 12-second backoff.
+    await expect(control).toBeEnabled({timeout:20000});
+    expect(commands).toBe(1);
+    expect((await (await request.get('/__calls')).json()).length).toBe(calls + 1);
+
+    // Real server revocation remains denied on subsequent automatic retries.
+    await request.post('/__wall/revoke');
+    await expect(page.locator('#status')).toHaveText('Waiting for a fresh tablet connection…');
+    await expect(page.locator('#resources')).toBeEmpty();
+    const nextDeniedRead = page.waitForResponse(response => response.url().endsWith('/api/access/wall-room') && response.status() === 401);
+    await nextDeniedRead;
+    await expect(page.locator('#resources')).toBeEmpty();
+    await expect(qr).toHaveCount(0);
+    expect((await (await request.get('/__calls')).json()).length).toBe(calls + 1);
+  } finally { await request.post('/__wall/reset'); }
+});
+
 test('wall pairing, QR separation, responsive layout, offline expiry and revocation', async ({page, browser, request}) => {
   const setup = await (await request.post('/__wall/setup')).json();
   const phones = [];

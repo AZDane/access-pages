@@ -244,6 +244,17 @@ function showConnectionUnavailable(error) {
 
 function endAccess() {
   invalidateState();
+  if (isWallTablet) {
+    // A visit/projection can change during a refresh without revoking the
+    // tablet's persistent enrollment. Clear everything and retry through the
+    // same server authorization checks; never replay a failed command.
+    connectionUnavailable = true;
+    connectionFailures = Math.min(connectionFailures + 1, 5);
+    statusBox.className = "status error";
+    statusBox.textContent = t("Waiting for a fresh tablet connection…");
+    schedulePoll();
+    return;
+  }
   accessEnded = true;
   clearTimeout(pollTimer);
   statusBox.className = "status error";
@@ -1994,6 +2005,7 @@ async function runAction(
   if (previewLayout.active || accessEnded || !controlsFresh || connectionUnavailable || commandInProgress || document.hidden || !navigator.onLine) return;
   const detailsFocusLabel = deviceDetailsContent.contains(document.activeElement)
     ? document.activeElement.getAttribute("aria-label") : null;
+  const actionVisit = tabletVisit;
   invalidateState({clear: false});
   const generation = stateGeneration;
   const isSelect = button.tagName === "SELECT";
@@ -2019,7 +2031,7 @@ async function runAction(
       pageId,
       resourceId,
       actionId,
-      isWallTablet ? {...requestPayload, visit: tabletVisit} : requestPayload,
+      isWallTablet ? {...requestPayload, visit: actionVisit} : requestPayload,
     );
 
     const data = await responseData(response);
