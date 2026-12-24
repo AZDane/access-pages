@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.202
+
+- Recover Wall Tablet access automatically after a temporary authorization failure, including when returning to the page. Clear controls and QR codes until a fresh authorized response arrives; retain server-side expiry and revocation checks.
+- Preserve the current stay identifier when submitting tablet controls, so clearing stale display state does not reject valid commands. Never automatically replay a failed command.
+
 ## 0.1.201
 
 - Explain that Wall Tablet controls appear automatically when a scheduled guest stay begins, with guidance to add a guest and choose stay dates.
