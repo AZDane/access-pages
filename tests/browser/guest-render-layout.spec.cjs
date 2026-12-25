@@ -82,7 +82,8 @@ test('real guest cards respond to their content width in both modes', async ({pa
             descriptionVisible: getComputedStyle(document.querySelector('#description')).display !== 'none',
             documentWidth: document.documentElement.scrollWidth,
             clientWidth: document.documentElement.clientWidth,
-            cards: cards.map(card => ({...box(card), scrollWidth: card.scrollWidth,
+            cards: cards.map(card => ({...box(card), gridWidth: box(card.parentElement).width,
+              scrollWidth: card.scrollWidth,
               clientWidth: card.clientWidth, title: box(card.querySelector('h2')),
               state: box(card.querySelector('.entity-state'))})),
             driveway: box(byName('Driveway Light with a Very Long Display Name')),
@@ -118,10 +119,11 @@ test('real guest cards respond to their content width in both modes', async ({pa
         }
         if (width <= 480) {
           for (const card of layout.cards) {
-            expect(card.width, label).toBeGreaterThan(width - 35);
+            // Area groups now have their own border and padding. A single
+            // column fills its grid, not the outer guest pane.
+            expect(Math.abs(card.width - card.gridWidth), label).toBeLessThan(1);
           }
           expect(layout.entry.y, label).toBeGreaterThan(layout.driveway.y);
-          expect(layout.climate.width, label).toBeGreaterThan(width - 35);
         } else if (compact && width >= 768) {
           expect(layout.entry.x, label).toBeGreaterThan(layout.driveway.x);
           expect(Math.abs(layout.entry.y - layout.driveway.y), label).toBeLessThan(3);
