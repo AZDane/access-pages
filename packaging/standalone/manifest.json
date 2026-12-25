@@ -34,10 +34,21 @@
       "source_file": "Lib/http/client.py",
       "upstream_commit": "7ac989f86503b6c7707c698ecb77eee93e861897",
       "upstream_url": "https://github.com/python/cpython/commit/7ac989f86503b6c7707c698ecb77eee93e861897"
+    },
+    {
+      "cve": "CVE-2026-147483",
+      "installed_path": "/usr/local/lib/python3.15/http/client.py",
+      "source_file": "Lib/http/client.py",
+      "patch_file": "CVE-2026-147483.patch",
+      "patch_sha256": "16f0d59d23e58555dd1a11e5889b6565429413c963eedbd0de76b12affae7330",
+      "before_sha256": "c83a8f3c0dcc873c1b22dcb83ff376df7a520e23b40533a276387fd7a2063246",
+      "after_sha256": "b488e321e081962ef7b7d43cfd384aaa22caf94db2569e032afacb7f62ee2a86",
+      "upstream_commit": "095a8c223edea836e093e11c96bbc324a8e73ad8",
+      "upstream_url": "https://github.com/python/cpython/commit/095a8c223edea836e093e11c96bbc324a8e73ad8"
     }
   ],
   "replacement": "Remove backports when an official vendor image passes the same regression tests; do not extend the review without new evidence.",
   "review_before": "2027-02-26T00:00:00+00:00",
-  "reviewed_at": "2026-11-28T00:00:00+00:00",
+  "reviewed_at": "2026-12-19T00:00:00+00:00",
   "schema": 1
 }

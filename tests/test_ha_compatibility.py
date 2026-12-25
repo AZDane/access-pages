@@ -100,6 +100,8 @@ class CompatibilityTests(unittest.TestCase):
                     with self.subTest(domain=domain, service=service, flags=flags):
                         state = {"state": "on", "attributes": {
                             "supported_features": flags, "source_list": ["AUX 1"],
+                            "fan_modes": ["auto"], "preset_modes": ["none"],
+                            "swing_modes": ["off"],
                         }}
                         self.assertEqual(action_supported(domain, service, state), supported)
 

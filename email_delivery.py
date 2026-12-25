@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from localization import language_code, translate
+
 from dataclasses import dataclass
 from email.message import EmailMessage
 from html import escape
@@ -261,9 +263,10 @@ def validate_smtp_config(payload: object, *, require_password: bool) -> SMTPConf
     )
 
 
-def _email_shell(title: str, content: str) -> str:
+def _email_shell(title: str, content: str, language="en") -> str:
+    language = language_code(language)
     return f"""<!doctype html>
-<html lang="en">
+<html lang="{language}">
   <body style="margin:0;padding:0;background:#f3f6fa;color:#172033;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f6fa;padding:28px 12px;">
       <tr><td align="center">
@@ -274,7 +277,7 @@ def _email_shell(title: str, content: str) -> str:
           </td></tr>
           <tr><td style="padding:30px;">{content}</td></tr>
           <tr><td style="padding:18px 30px;border-top:1px solid #e6ebf2;color:#66758a;font-size:12px;line-height:1.5;">
-            This message was sent by Access Pages for Home Assistant, powered by LayerV. If you were not expecting it, you can safely ignore it.
+            {escape(translate("This message was sent by Access Pages for Home Assistant, powered by LayerV. If you were not expecting it, you can safely ignore it.", language))}
           </td></tr>
         </table>
       </td></tr>
@@ -283,30 +286,35 @@ def _email_shell(title: str, content: str) -> str:
 </html>"""
 
 
-def verification_email_content(code: str) -> tuple[str, str]:
+def verification_email_content(code: str, *, language="en") -> tuple[str, str]:
+    def t(key):
+        return translate(key, language)
     if not re.fullmatch(r"\d{6}", str(code)):
         raise EmailConfigError("Verification code is invalid")
     text = (
-        "Your Access Pages verification code is:\n\n"
-        f"{code}\n\n"
-        "It expires in 10 minutes.\n"
+        t("Your Access Pages verification code is:") + "\n\n"
+        + f"{code}\n\n"
+        + t("It expires in 10 minutes.") + "\n"
     )
     content = f"""
-      <p style="margin:0 0 20px;font-size:16px;line-height:1.6;">Enter this one-time code on your Access Page:</p>
+      <p style="margin:0 0 20px;font-size:16px;line-height:1.6;">{escape(t("Enter this one-time code on your Access Page:"))}</p>
       <div style="margin:0 0 20px;padding:18px 20px;border:1px solid #bed4f2;border-radius:12px;background:#f2f7ff;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:.24em;color:#10233f;">{code}</div>
-      <p style="margin:0;color:#66758a;font-size:14px;line-height:1.6;">This code expires in 10 minutes and can be used only once. Do not forward it.</p>
+      <p style="margin:0;color:#66758a;font-size:14px;line-height:1.6;">{escape(t("This code expires in 10 minutes and can be used only once. Do not forward it."))}</p>
     """
-    return text, _email_shell("Your verification code", content)
+    return text, _email_shell(t("Your verification code"), content, language)
 
 
 def guest_invitation_email_content(
     qurl_link: str,
     *, verification_required: bool = True,
     access_window: tuple[str, str, str] | None = None,
+    language="en",
 ) -> tuple[str, str]:
+    def t(key):
+        return translate(key, language)
     verification_note = (
-        "A separate one-time verification code will be sent to this email address when you open the guest controls."
-        if verification_required else "Keep this invitation private. Access ends when your invitation expires or is revoked."
+        t("A separate one-time verification code will be sent to this email address when you open the guest controls.")
+        if verification_required else t("Keep this invitation private. Access ends when your invitation expires or is revoked.")
     )
     safe_qurl = escape(str(qurl_link), quote=True)
     button = (
@@ -319,33 +327,32 @@ def guest_invitation_email_content(
     if access_window is not None:
         start, end, zone = access_window
         window_note = (
-            "Opening early displays the start time. Access begins only when this window opens. "
-            "Access ends at the time shown, including already-open sessions, even if this email arrives late."
+            t("Opening early displays the start time. Access begins only when this window opens. Access ends at the time shown, including already-open sessions, even if this email arrives late.")
         )
-        window_text = f"Access window\nStarts: {start}\nEnds: {end}\nTimezone: {zone}\n{window_note}\n\n"
+        window_text = f"{t('Access window')}\n{t('Starts')}: {start}\n{t('Ends')}: {end}\n{t('Timezone')}: {zone}\n{window_note}\n\n"
         window_html = f"""
           <div style="margin:0 0 24px;padding:18px 20px;border:1px solid #bed4f2;border-radius:12px;background:#f2f7ff;font-size:15px;line-height:1.6;">
-            <strong>Access window</strong><br>
-            <strong>Starts:</strong> {escape(start)}<br>
-            <strong>Ends:</strong> {escape(end)}<br>
-            <strong>Timezone:</strong> {escape(zone)}
+            <strong>{escape(t("Access window"))}</strong><br>
+            <strong>{escape(t("Starts"))}:</strong> {escape(start)}<br>
+            <strong>{escape(t("Ends"))}:</strong> {escape(end)}<br>
+            <strong>{escape(t("Timezone"))}:</strong> {escape(zone)}
             <p style="margin:12px 0 0;font-size:13px;">{window_note}</p>
           </div>
         """
     text = (
-        "You have been given temporary access through Access Pages.\n\n"
-        f"{window_text}"
-        "Open your private guest link:\n"
+        t("You have been given temporary access through Access Pages.") + "\n\n"
+        + f"{window_text}"
+        + t("Open your private guest link:") + "\n"
         f"{qurl_link}\n\n"
         f"{verification_note}\n"
     )
     content = f"""
-      <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">You have been given temporary access to selected Home Assistant controls.</p>
+      <p style="margin:0 0 24px;font-size:16px;line-height:1.6;">{escape(t("You have been given temporary access to selected Home Assistant controls."))}</p>
       {window_html}
-      <a href="{safe_qurl}" style="{button}">Open Guest Controls</a>
+      <a href="{safe_qurl}" style="{button}">{escape(t("Open Guest Controls"))}</a>
       <p style="margin:24px 0 0;color:#66758a;font-size:13px;line-height:1.6;">{verification_note}</p>
     """
-    return text, _email_shell("Your Access Page", content)
+    return text, _email_shell(t("Your Access Page"), content, language)
 
 
 def send_email(

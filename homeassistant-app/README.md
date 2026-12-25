@@ -264,6 +264,78 @@ reliably associated remains in the previous guest history view.
 See [scheduled invitation documentation](DOCS.md#scheduled-guest-invitations)
 for retries, retention limits, and backup/restore behavior.
 
+## Wall Tablet mode
+
+Use a dedicated browser on **one tablet per page** to display room controls and
+let guests open those same controls on their phones. No Home Assistant app,
+Home Assistant account, or administrator login is needed on the tablet or phones.
+
+Wall Tablet mode works only with **Local-only HTTPS**. It is intended for trusted
+environments: anyone who can use the tablet or scan its guest QR is trusted to
+use the controls shared on that page. Both tablets and phones must be able to
+reach the local Access Pages HTTPS address. Joining Wi-Fi does not automatically
+provide that reachability, especially on an isolated guest network.
+
+### Set it up
+
+1. Complete [Local-only HTTPS setup](https://github.com/AZDane/access-pages/blob/main/homeassistant-app/LOCAL_ONLY_SETUP.md).
+2. **Edit** a page, enable **Wall Tablet mode**, choose the controls to share,
+   and save. Switching an existing page between regular and Wall Tablet mode
+   asks for confirmation and ends its previous guest access, schedules, and
+   tablet enrollment.
+3. Open **Tablet setup**, enter a device name, and select **Set up tablet**.
+   Use **Send setup link…**, **Show QR code**, or **Copy setup link** to open the
+   link in the tablet's intended browser. Confirm setup within ten minutes.
+   Device sharing may offer AirDrop on compatible Apple devices; QR and copy
+   remain available when the browser does not support sharing.
+4. Bookmark the resulting tablet page. Enrollment survives normal reloads,
+   browser restarts, and App restarts. Clearing browser data requires setup again.
+   **Replace tablet** revokes the previous tablet immediately.
+5. Open **Guests → Add guest**, enter the guest name, and select their stay.
+   One guest can represent a person, family, or group; individual phones do not
+   need separate guest records or owner approval.
+6. Optionally enter network details in **Tablet setup → Wi-Fi** and enable
+   **Show a Join Wi-Fi card on the tablet** in Edit. Move the QR cards alongside
+   the controls in Edit or **Preview → Arrange layout**.
+
+**Tablet setup and guest sharing use different links.** The one-time setup link
+pairs the tablet. The QR displayed on the enrolled tablet gives phones ordinary
+guest access for the current stay; it never contains the tablet's authorization.
+
+### Add guests using the calendar
+
+Click the arrival date, then the departure date, and choose the available start
+and end times. Click the same date twice for a same-day stay. For a new guest
+arriving now, use **Start now when saved**. Stays can last from two minutes up to
+the configured qURL lifetime, normally 30 days.
+
+- Each guest has a matching color in the calendar, legend, and guest list.
+- Diagonal halves mark arrival or departure days; two colors show a changeover.
+  They do **not** represent exact half-day bookings. Select a date for exact times.
+- Select a guest below the calendar to highlight their stay.
+- Stays cannot overlap. A guest may leave at exactly the time the next arrives.
+
+### What guests see
+
+During an active stay, the tablet shows the shared controls, **Use controls on
+your phone**, and the optional **Join Wi-Fi** card. Tap a compact QR button to
+show its code, then tap again to hide it. You can choose expanded defaults in Edit.
+Multiple phones can scan the same guest QR; another scan neither disconnects
+existing phones nor extends the stay.
+
+When the stay ends, tablet controls and phone access expire, and both QR cards
+are hidden. The tablet remains enrolled and shows **Tablet ready. No guest access
+is currently active.** It switches automatically when the next stay starts.
+
+In **Guests**, expand an active guest and select **Share guest access** to copy
+their link, show or download its QR, or email it when email delivery is configured.
+This shares the existing invitation with the same expiry. Sharing is unavailable
+before the stay starts and after it ends. Sending a link does not make local-only
+access available over the internet.
+
+See the [detailed Wall Tablet guide](https://github.com/AZDane/access-pages/blob/main/docs/wall-tablet.md)
+for revocation, restart behavior, scheduling details, and a device test checklist.
+
 ## License and branding
 
 Access Pages LLC owns the founder-owned Access Pages intellectual property

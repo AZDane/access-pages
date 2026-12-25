@@ -190,11 +190,13 @@ def handle_post(handler, path, payload, runtime):
         handler._send_json(runtime.HTTPStatus.NOT_FOUND, {"error": "not found"})
         return
     try:
-        text, html = runtime.verification_email_content(code)
+        from localization import translate
+        language = grant.get("language", "en")
+        text, html = runtime.verification_email_content(code, language=language)
         runtime.send_email(
             runtime.SMTP_CONFIG_STORE.load(),
             runtime.VERIFICATION_RECIPIENTS.get(page_id, grant_id),
-            "Your Access Pages verification code",
+            translate("Your Access Pages verification code", language),
             text,
             html_body=html,
         )

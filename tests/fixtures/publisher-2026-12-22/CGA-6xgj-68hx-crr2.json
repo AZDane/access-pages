@@ -1,0 +1,140 @@
+{
+  "affected": [
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "python-3.15",
+            "component_purl": "pkg:apk/python-3.15@3.15.2_git20261113-r0",
+            "component_type": "apk",
+            "component_version": "3.15.2_git20261113-r0",
+            "latest_event_status": "fixed",
+            "latest_event_timestamp": "2026-12-22T01:30:44Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Chainguard",
+        "name": "python-3.15",
+        "purl": "pkg:apk/chainguard/python-3.15?arch=aarch64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "3.15.2_git20261204-r0"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    },
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "python-3.15",
+            "component_purl": "pkg:apk/python-3.15@3.15.2_git20261113-r0",
+            "component_type": "apk",
+            "component_version": "3.15.2_git20261113-r0",
+            "latest_event_status": "fixed",
+            "latest_event_timestamp": "2026-12-22T01:30:44Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Wolfi",
+        "name": "python-3.15",
+        "purl": "pkg:apk/wolfi/python-3.15?arch=aarch64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "3.15.2_git20261204-r0"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    }
+  ],
+  "id": "CGA-6xgj-68hx-crr2",
+  "modified": "2026-12-22T09:05:24Z",
+  "published": "2026-11-17T16:04:06Z",
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/CVEProject/cvelistV5/tree/main/cves/2026/115xxx/CVE-2026-115559.json"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://mail.python.org/archives/list/security-announce@python.org/thread/LVAGFOFG26QVXEM6VXXPRMMOZBHM4CVB/"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-115559"
+    },
+    {
+      "type": "REPORT",
+      "url": "https://github.com/python/cpython/issues/160369"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/python/cpython/pull/160370"
+    },
+    {
+      "type": "PACKAGE",
+      "url": "https://github.com/python/cpython"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/python/cpython/commit/2f0e294d85c905691e360586ebd1d1f7e7a1f5df"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/python/cpython/commit/712ab1d4abefde5a925d517a31453e1054cf325c"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/python/cpython/commit/71d4d3c4ae8de31da9e6373ae9fe4c7a7e02f113"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/python/cpython/commit/823087b4f5df6f6e6bf70bfd231fb5c5ecfc40b7"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/python/cpython/commit/ffe572873595c6d12c9d96a6a0b0363f497432c4"
+    }
+  ],
+  "schema_version": "1.7.5",
+  "severity": [
+    {
+      "score": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "type": "CVSS_V4"
+    }
+  ],
+  "upstream": [
+    "CVE-2026-115559",
+    "GHSA-xmjp-7865-vg6q"
+  ]
+}

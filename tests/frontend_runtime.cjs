@@ -45,7 +45,7 @@ class Element {
   constructor() {
     this.children = [];
     this.dataset = {};
-    this.style = {};
+    this.style = {setProperty(name, value) { this[name] = value; }};
     this.listeners = new Map();
     this.attributes = new Map();
     const classes = new Set();
@@ -62,14 +62,22 @@ class Element {
     this.value = "";
     this.open = false;
   }
-  addEventListener(name, callback) { this.listeners.set(name, callback); }
+  addEventListener(name, callback) {
+    const previous = this.listeners.get(name);
+    this.listeners.set(name, previous ? (...args) => Promise.all([previous(...args), callback(...args)]) : callback);
+  }
   checkValidity() { return this.value.includes("@"); }
   appendChild(child) { this.children.push(child); return child; }
   append(...children) { this.children.push(...children); }
+  prepend(...children) { this.children.unshift(...children); }
   replaceChildren(...children) {
     this.children = children.flatMap(child => child.isFragment ? child.children : [child]);
   }
   setAttribute(name, value) { this.attributes.set(name, value); }
+  contains(element) { return this === element || this.children.some(child => child?.contains?.(element)); }
+  querySelector() { return new Element(); }
+  closest() { return new Element(); }
+  querySelectorAll() { return []; }
   getAttribute(name) { return name === "src" ? this.src || null : this.attributes.get(name) || null; }
   removeAttribute(name) { this.attributes.delete(name); if (name === "src") this.src = ""; }
   insertAdjacentElement(_position, element) { this.adjacent = element; }
@@ -83,6 +91,7 @@ class Element {
 function harness(name, api) {
   const clock = new Clock();
   const elements = new Map();
+  const shell = new Element();
   const documentEvents = new Map();
   const windowEvents = new Map();
   const navigations = [];
@@ -91,7 +100,12 @@ function harness(name, api) {
     baseURI: "https://ha.example/api/hassio_ingress/session/",
     documentElement: {dataset: {pageId: "fixture"}},
     getElementById(id) {
-      if (!elements.has(id)) { const element = new Element(); element.id = id; elements.set(id, element); }
+      if (!elements.has(id)) {
+        const element = new Element();
+        element.id = id;
+        if (id === "resources") element.closest = selector => selector === ".shell" ? shell : null;
+        elements.set(id, element);
+      }
       return elements.get(id);
     },
     createElement() { return new Element(); },
@@ -120,17 +134,25 @@ function harness(name, api) {
   };
   class FakeDate extends Date { static now() { return clock.now; } }
   const context = vm.createContext({
-    document, window, navigator: {onLine: true}, URL, URLSearchParams,
-    Date: FakeDate, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
+    document, window, navigator: {onLine: true}, URL, URLSearchParams, structuredClone,
+    Date: FakeDate, performance: {now: () => clock.now}, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     sessionStorage: {getItem() { return null; }, setItem() {}},
     history: {replaceState() {}},
+    MutationObserver: class MutationObserver { observe() {} },
+    ResizeObserver: class ResizeObserver { observe() {} disconnect() {} },
     createAdminApi: () => api,
     createAccessApi: () => api,
+    t: (key, values = {}) => key.replace(/\{([a-z_]+)\}/g, (match, name) => values[name] ?? match),
+    translatedPage: page => page,
+    guestLanguage: () => "en",
+    configureGuestLanguage: () => {},
+    initializeLanguages: () => Promise.resolve(),
     AccessConnectionError: class AccessConnectionError extends Error {},
   });
   let source = fs.readFileSync(path.join(root, "static", `${name}.js`), "utf8");
-  source = source.replace(/^import .*;\n/, "");
+  source = source.replace(/^import .*;\n/gm, "");
   source = source.replace(name === "admin" ? "\nloadApplication();" : "\nload();", "");
+  source = source.replace(/\ninitializeLanguages\(\(\) => \{[\s\S]*?\}\)\.finally\(load\);/, "");
   vm.runInContext(source, context, {filename: `${name}.js`});
   return {clock, context, document, documentEvents, windowEvents, elements, navigations};
 }
@@ -241,6 +263,49 @@ async function testAdminModeTransition() {
   };
   await fixture.elements.get("switch-guest-access").listeners.get("click")();
   assert.match(confirmation, /disable the 8443\/tcp mapping/);
+}
+
+async function testLocalToLayerVOnboarding() {
+  for (const postStatus of [202, 401, 404, 503, "interrupted"]) {
+    let healthReads = 0;
+    const fixture = harness("admin", {
+      async fetch(route, options = {}) {
+        if (route === "api/admin/guest-access/mode") {
+          assert.equal(options.method, "POST");
+          assert.deepEqual(JSON.parse(options.body), {mode: "layerv", confirmation: "SWITCH"});
+          if (postStatus === "interrupted") throw new Error("Upstream switched");
+          return jsonResponse(postStatus, {success: postStatus === 202});
+        }
+        assert.ok(route.startsWith("health?mode-transition="));
+        healthReads++;
+        // Neither a stale local gateway nor an unsuccessful setup response is ready.
+        if (healthReads === 1) return jsonResponse(200, {status: "ok", guest_mode: "local"});
+        if (healthReads === 2) return jsonResponse(503, {status: "setup_required"});
+        return jsonResponse(200, {status: "setup_required"});
+      },
+    });
+    vm.runInContext("activeGuestMode = 'local'", fixture.context);
+    fixture.context.confirmAction = async () => true;
+    const switching = fixture.elements.get("switch-guest-access").listeners.get("click")();
+    await settle();
+    assert.equal(fixture.navigations.length, 0);
+    await fixture.clock.advance(500);
+    assert.equal(fixture.navigations.length, 0);
+    await fixture.clock.advance(500);
+    assert.equal(fixture.navigations.length, 1, `Setup must open after POST ${postStatus}`);
+    await switching;
+    const destination = new URL(fixture.navigations[0]);
+    assert.equal(destination.pathname, "/api/hassio_ingress/session/admin");
+    assert.ok(destination.searchParams.has("mode"));
+  }
+
+  const local = harness("admin", {async fetch() {
+    return jsonResponse(200, {status: "setup_required"});
+  }});
+  const waiting = vm.runInContext("waitForGuestMode('local', 1000)", local.context);
+  await settle();
+  await local.clock.advance(1000);
+  assert.equal(await waiting, false, "LayerV setup must not complete a switch to local mode");
 }
 
 async function testGuestVisibility() {
@@ -429,7 +494,7 @@ async function assertBodyTimeoutKeepsRequestId() {
   const clock = new Clock();
   let calls = 0;
   const context = vm.createContext({
-    AbortController, URLSearchParams, Response,
+    AbortController, URLSearchParams, Response, guestLanguage: () => "en",
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     window: {fetch: async (_url, options) => {
       calls++;
@@ -437,7 +502,7 @@ async function assertBodyTimeoutKeepsRequestId() {
         arrayBuffer: () => new Promise((_resolve, reject) => options.signal.addEventListener("abort", () => reject(new Error("aborted"))))};
     }},
   });
-  const source = fs.readFileSync(path.join(root, "static/access-api.js"), "utf8").replaceAll("export ", "");
+  const source = fs.readFileSync(path.join(root, "static/access-api.js"), "utf8").replace(/^import .*;\n/gm, "").replaceAll("export ", "");
   vm.runInContext(source, context);
   const pending = vm.runInContext('boundedRequest("synthetic")', context);
   const caught = pending.catch(error => error);
@@ -846,7 +911,7 @@ async function testGuestDraftAndValidation() {
   events = [{value: "initial_login"}];
   await preview(); await close(); assert.equal(confirms, 2, "A preview is not a successful save");
   previewEmpty = true; await preview();
-  assert.equal(e("schedule-date").getAttribute("aria-invalid"), "true");
+  assert.equal(e("schedule-start").getAttribute("aria-invalid"), "true");
   previewEmpty = false;
   overdue = true; await preview();
   const deliveryNotice = e("schedule-preview").children.find(child => child.className === "schedule-delivery-notice");
@@ -929,7 +994,8 @@ async function testScheduledGuestWorkflow() {
         rows.schedules[0].status = "enabled";
         return jsonResponse(200, {success: true});
       }
-      assert.equal(payload.action, "pause_all");
+      assert.equal(payload.action, "pause");
+      assert.ok(route.endsWith("/schedule_test"), "Pause scheduled guests must target only an email schedule");
       if (rows.schedules[0].status !== "revoked") rows.schedules[0].status = "paused";
       return jsonResponse(200, {success: true});
     }
@@ -1043,8 +1109,17 @@ async function testScheduledGuestWorkflow() {
   fixture.elements.get("schedule-kind").listeners.get("change")();
   assert.equal(fixture.elements.get("schedule-weekdays").classList.contains("hidden"), false);
   assert.equal(fixture.elements.get("schedule-date").required, false);
+  vm.runInContext(`Intl.DateTimeFormat = function () { return {
+    resolvedOptions: () => ({timeZone: "America/Los_Angeles"}), format: () => "local time"
+  }; };`, fixture.context);
+  rows.schedules.push({...structuredClone(rows.schedules[0]), id: "tablet_visit", guest_id: "tablet_guest", definition: {...rows.schedules[0].definition, channel: "tablet", label: "Room visit", email: ""}});
+  rows.guests.push({id: "tablet_guest", label: "Room visit", email: ""});
+  await vm.runInContext("loadSchedules()", fixture.context);
+  assert.ok(!descendants(fixture.elements.get("schedule-list")).some(e => e.textContent?.startsWith("Room visit")));
+  assert.ok(descendants(fixture.elements.get("tablet-visit-list")).some(e => e.textContent?.startsWith("Room visit")));
   await fixture.elements.get("pause-schedules").listeners.get("click")();
   assert.equal(rows.schedules[0].status, "paused");
+  assert.equal(rows.schedules[1].status, "enabled", "Pausing scheduled guests preserves tablet visits");
 }
 
 async function testExplicitFinishedSharing() {
@@ -1303,6 +1378,7 @@ async function testEntityUnsavedChanges() {
   await assertBodyTimeoutKeepsRequestId();
   await testAdminReset();
   await testAdminModeTransition();
+  await testLocalToLayerVOnboarding();
   await testGuestVisibility();
   await testRevocationOnReturn();
   await testUnavailableOnReturn();

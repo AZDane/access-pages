@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import http.client
+import ipaddress
 import json
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import ssl
 import subprocess  # nosec B404 - invokes only the fixed packaged lego binary
-import sys
 import time
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -27,6 +28,52 @@ LEGO = "/usr/local/bin/lego"
 STAGING = "https://acme-staging-v02.api.letsencrypt.org/directory"
 PRODUCTION = "https://acme-v02.api.letsencrypt.org/directory"
 CHECK_INTERVAL = 15 * 60
+RESOLVERS = (
+    ("cloudflare", "https://cloudflare-dns.com/dns-query?"),
+    ("google", "https://dns.google/resolve?"),
+)
+
+
+def _event(event: str, config: dict | None = None, **fields) -> None:
+    """Only explicit diagnostic fields; never credentials, URLs or error text."""
+    payload = {"event": event,
+               "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")}
+    if config:
+        payload["hostname"] = config["hostname"]
+    print(json.dumps({**payload, **fields}, separators=(",", ":")), flush=True)
+
+
+def _observed_dns(config: dict) -> list[dict]:
+    observations = []
+    for name, base in RESOLVERS:
+        observation = {"resolver": name}
+        for kind, version in (("A", 4), ("AAAA", 6)):
+            try:
+                records = _resolver_records(config["hostname"], kind, base)
+                addresses = [ipaddress.ip_address(value) for value in records]
+                if any(address.version != version for address in addresses):
+                    raise ValueError("Unexpected address family")
+                observation[kind] = sorted(str(address) for address in addresses)
+            except (OSError, ValueError, KeyError, TypeError):
+                # Null means unavailable, not an observed empty answer.
+                observation[kind] = None
+        observations.append(observation)
+    return observations
+
+
+def _update_dns(config: dict, reason: str) -> None:
+    _event("local_dns_update_started", config, reason=reason,
+           observed_before=_observed_dns(config),
+           intended={"A": [config["private_ip"]], "AAAA": []})
+    try:
+        _duckdns_update(config)
+    except (OSError, ValueError, RuntimeError) as error:
+        _event("local_dns_update_failed", config, reason=reason,
+               error_type=type(error).__name__)
+        raise
+    # Provider acceptance does not establish resolver propagation.
+    _event("local_dns_update_accepted", config, reason=reason,
+           observed_after=_observed_dns(config))
 
 
 def _status(config: dict, state: str, verified_at: float = 0) -> None:
@@ -78,10 +125,7 @@ def _resolver_records(hostname: str, kind: str, base: str) -> set[str]:
 def verify_public_dns(config: dict) -> str:
     """Any confirmed mismatch denies; both resolvers must agree to reopen."""
     results = []
-    for base in (
-        "https://cloudflare-dns.com/dns-query?",
-        "https://dns.google/resolve?",
-    ):
+    for _name, base in RESOLVERS:
         try:
             a = _resolver_records(config["hostname"], "A", base)
             aaaa = _resolver_records(config["hostname"], "AAAA", base)
@@ -104,10 +148,18 @@ def _lego(config: dict, server: str, destination: Path) -> None:
     args = [LEGO, "run", "--server", server, "--dns", "duckdns",
             "--domains", config["hostname"], "--email", config["acme_email"],
             "--accept-tos", "--path", str(destination)]
-    result = subprocess.run(args, env=environment, capture_output=True,
-                            timeout=3600, check=False)  # nosec B603 - fixed CLI
-    if result.returncode:
-        raise RuntimeError("ACME issuance or renewal failed")
+    authority = "staging" if server == STAGING else "production"
+    _event("local_certificate_operation_started", config, authority=authority)
+    try:
+        result = subprocess.run(args, env=environment, capture_output=True,
+                                timeout=3600, check=False)  # nosec B603 - fixed CLI
+        if result.returncode:
+            raise RuntimeError("ACME issuance or renewal failed")
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        _event("local_certificate_operation_failed", config,
+               authority=authority, error_type=type(error).__name__)
+        raise
+    _event("local_certificate_operation_completed", config, authority=authority)
 
 
 def _install_certificate(config: dict) -> float:
@@ -142,6 +194,7 @@ def run() -> int:
         raise RuntimeError("Certificate provisioner requires its own identity")
     previous = None
     next_certificate = 0.0
+    _event("local_provisioner_started")
     while True:
         try:
             config = validate_local_config(json.loads(CONFIG.read_text(encoding="utf-8")))
@@ -151,13 +204,13 @@ def run() -> int:
             identity = (config["hostname"], config["private_ip"])
             if previous != identity:
                 _status(config, "pending")
-                _duckdns_update(config)
+                _update_dns(config, "startup" if previous is None else "configuration_changed")
                 previous = identity
             dns = verify_public_dns(config)
             if dns == "mismatch":
                 _status(config, "mismatch")
                 # Attempt repair only after the denial is durable.
-                _duckdns_update(config)
+                _update_dns(config, "dns_mismatch")
             elif dns == "good":
                 _status(config, "good", time.time())
                 if time.time() >= next_certificate:
@@ -166,8 +219,7 @@ def run() -> int:
             # On resolver outage, retain the last good timestamp for at most
             # 24 hours. On a prior mismatch, keep the explicit denial.
         except (OSError, ValueError, RuntimeError, ssl.SSLError, subprocess.TimeoutExpired) as error:
-            print(f"Local certificate provisioning unavailable: {type(error).__name__}",
-                  file=sys.stderr, flush=True)
+            _event("local_provisioner_error", error_type=type(error).__name__)
         time.sleep(CHECK_INTERVAL)
 
 

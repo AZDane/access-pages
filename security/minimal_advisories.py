@@ -22,12 +22,12 @@ from urllib.request import Request, urlopen
 
 try:
     from .image_evidence import bind_report, fingerprint, inspect_archive
-    from .backport_evidence import verify as verify_backports
-    from .applicability_decisions import QURL_ADVISORIES, verify as verify_applicability, verify_qurl
+    from .backport_evidence import PATCHED_IDS, verify as verify_backports
+    from .applicability_decisions import verify as verify_applicability, verify_qurl
 except ImportError:
     from image_evidence import bind_report, fingerprint, inspect_archive
-    from backport_evidence import verify as verify_backports
-    from applicability_decisions import QURL_ADVISORIES, verify as verify_applicability, verify_qurl
+    from backport_evidence import PATCHED_IDS, verify as verify_backports
+    from applicability_decisions import verify as verify_applicability, verify_qurl
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = 'https://advisories.cgr.dev/chainguard/v3/osv/'
@@ -90,11 +90,26 @@ def inventory_matches(report, inventory, architecture):
         raise ValueError('Timezone wheel missing from scanner inventory')
 
 
-def unresolved_high_findings(report, assessed_qurl):
+def unresolved_high_findings(report):
     return [v for result in report['Results'] for v in result.get('Vulnerabilities', [])
-            if v['Severity'] in ('HIGH', 'CRITICAL') and
-            (result.get('Type') != 'gobinary' or
-             (result['Target'], v['VulnerabilityID']) not in assessed_qurl)]
+            if v['Severity'] in ('HIGH', 'CRITICAL')]
+
+
+def collect_publisher_records(records, watch, architecture):
+    # Retain and validate reviewed fix records even after OSV closes them.
+    policy = json.loads((ROOT / 'packaging/minimal/applicability.json').read_text())
+    ids = (set(records) | set(watch[architecture]) | set(PATCHED_IDS[architecture])
+           | set(policy['architectures'][architecture]['advisories']))
+    publisher = {}
+    for advisory_id in sorted(ids):
+        if advisory_id.startswith('CGA-'):
+            if not re.fullmatch(r'CGA-[a-z0-9-]+', advisory_id):
+                raise ValueError('Malformed Chainguard advisory ID')
+            data = fetch(BASE + advisory_id + '.json')
+            if data.get('id') != advisory_id or not data.get('affected'):
+                raise ValueError('Missing publisher advisory detail')
+            publisher[advisory_id] = data
+    return publisher
 
 
 def collect(image, report_path, architecture, output, runtime_evidence, applicability_evidence, version=None):
@@ -148,39 +163,26 @@ def collect(image, report_path, architecture, output, runtime_evidence, applicab
                     records[record['id']] = record
 
     watch = json.loads((ROOT / 'packaging/minimal/advisory-watch.json').read_text())
-    ids = set(records) | set(watch[architecture])
-    publisher = {}
-    for advisory_id in sorted(ids):
-        if advisory_id.startswith('CGA-'):
-            if not re.fullmatch(r'CGA-[a-z0-9-]+', advisory_id):
-                raise ValueError('Malformed Chainguard advisory ID')
-            data = fetch(BASE + advisory_id + '.json')
-            if data.get('id') != advisory_id or not data.get('affected'):
-                raise ValueError('Missing publisher advisory detail')
-            publisher[advisory_id] = data
+    publisher = collect_publisher_records(records, watch, architecture)
     (output / 'publisher-advisories.json').write_text(json.dumps(publisher, indent=2, sort_keys=True))
     # Never silently accept a watch record disappearing from the matching feed.
     # A new fix or applicability decision needs a review of the watch list too.
     missing_watch = sorted(set(watch[architecture]) - set(records))
-    trivy_high = [v for result in report['Results'] for v in result.get('Vulnerabilities', [])
-                  if v['Severity'] in ('HIGH', 'CRITICAL')]
-    backports = verify_backports(inventory, image_id, architecture, runtime_evidence, publisher)
-    applicability = verify_applicability(image_id, architecture, applicability_evidence, publisher)
-    go_advisories = {key: fetch('https://vuln.go.dev/ID/' + key + '.json') for key in sorted(QURL_ADVISORIES)}
-    (output / 'go-advisories.json').write_text(json.dumps(go_advisories, indent=2, sort_keys=True))
-    qurl = verify_qurl(report, json.loads((applicability_evidence / 'runtime.json').read_text()),
-                       applicability.pop('qurl_policy'), go_advisories)
-    assessed_qurl = {tuple(row) for row in qurl['finding_targets']}
-    unresolved_high = unresolved_high_findings(report, assessed_qurl)
+    # Keep the runtime proof alongside the advisory decision, including when
+    # validation fails. Release reviewers must be able to inspect its inputs.
     for filename in ('evidence.json', 'observations.json'):
         (output / ('runtime-' + filename)).write_bytes((runtime_evidence / filename).read_bytes())
+    backports = verify_backports(inventory, image_id, architecture, runtime_evidence, publisher)
+    applicability = verify_applicability(image_id, architecture, applicability_evidence, publisher)
+    qurl = verify_qurl(report)
+    unresolved_high = unresolved_high_findings(report)
     unresolved = sorted(set(records) - set(backports['advisory_ids']) - set(applicability['advisory_ids']))
     evidence.update({'verified_backports': backports, 'verified_applicability': applicability,
                      'verified_qurl_applicability': qurl,
                      'unresolved_vendor_advisory_ids': unresolved})
     evidence.update({'complete': True, 'query_count': len(queries),
                      'vendor_advisory_ids': sorted(records), 'watch_missing_from_osv': missing_watch,
-                     'trivy_high_critical_records': len(trivy_high),
+                     'trivy_high_critical_records': len(unresolved_high),
                      'unresolved_trivy_high_critical_records': len(unresolved_high),
                      'promotion_allowed': not (unresolved or missing_watch or unresolved_high)})
     evidence['inputs_sha256'] = {p.name: sha256(p.read_bytes()).hexdigest()

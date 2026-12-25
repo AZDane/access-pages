@@ -1,0 +1,90 @@
+{
+  "affected": [
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "glibc-2.44-locale-posix",
+            "component_purl": "pkg:apk/glibc-2.44-locale-posix@2.44-r35",
+            "component_type": "apk",
+            "component_version": "2.44-r35",
+            "latest_event_status": "fixed",
+            "latest_event_timestamp": "2026-12-22T01:37:41Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Chainguard",
+        "name": "glibc-2.44-locale-posix",
+        "purl": "pkg:apk/chainguard/glibc-2.44-locale-posix?arch=aarch64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.44-r37"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    },
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "glibc-2.44-locale-posix",
+            "component_purl": "pkg:apk/glibc-2.44-locale-posix@2.44-r35",
+            "component_type": "apk",
+            "component_version": "2.44-r35",
+            "latest_event_status": "fixed",
+            "latest_event_timestamp": "2026-12-22T01:37:41Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Wolfi",
+        "name": "glibc-2.44-locale-posix",
+        "purl": "pkg:apk/wolfi/glibc-2.44-locale-posix?arch=aarch64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.44-r37"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    }
+  ],
+  "id": "CGA-8w8c-h2fm-635f",
+  "modified": "2026-12-22T09:18:02Z",
+  "published": "2026-12-17T11:40:50Z",
+  "references": null,
+  "schema_version": "1.7.5",
+  "severity": null,
+  "upstream": [
+    "CVE-2026-145112",
+    "GHSA-96c9-9hf6-38qm"
+  ]
+}

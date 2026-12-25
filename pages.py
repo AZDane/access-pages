@@ -327,6 +327,7 @@ def validate_access_grants(raw_grants: object) -> list[dict]:
             raise PageConfigError("Each access grant must be an object")
 
         allowed_fields = {
+            "language", "wall_tablet",
             "id",
             "token_hash",
             "created_at",
@@ -374,6 +375,10 @@ def validate_access_grants(raw_grants: object) -> list[dict]:
         if flow != "bootstrap-v1":
             raise PageConfigError("Invalid guest credential flow")
         transport = raw.get("transport", "layerv")
+        from localization import LANGUAGES
+        language = raw.get("language", "en")
+        if language not in LANGUAGES:
+            raise PageConfigError("Unsupported guest language")
         if transport not in {"layerv", "local"}:
             raise PageConfigError("Invalid guest transport")
         if not re.fullmatch(r"grant_[A-Za-z0-9_-]{16}", grant_id):
@@ -423,6 +428,8 @@ def validate_access_grants(raw_grants: object) -> list[dict]:
                 "target_path_applied": bool(raw.get("target_path_applied", False)),
                 "credential_flow": flow,
                 "transport": transport,
+                **({"wall_tablet": True} if raw.get("wall_tablet") is True else {}),
+                "language": language,
                 "resource_crid": str(raw.get("resource_crid", "")).strip(),
                 "upstream_scope": upstream_scope,
             }
@@ -482,6 +489,16 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
     compact_cards = payload.get("compact_cards", False)
     if not isinstance(compact_cards, bool):
         raise PageConfigError("compact_cards must be true or false")
+
+    columns = payload.get("columns", "auto")
+    if columns not in ("auto", "1", "2", "3", "4"):
+        raise PageConfigError("columns must be auto, 1, 2, 3, or 4")
+    show_branding = payload.get("show_branding", True)
+    if not isinstance(show_branding, bool):
+        raise PageConfigError("show_branding must be true or false")
+    expandable_details = payload.get("expandable_details", False)
+    if not isinstance(expandable_details, bool):
+        raise PageConfigError("expandable_details must be true or false")
 
     raw_proximity = payload.get("proximity", {})
     if raw_proximity is None:
@@ -643,12 +660,52 @@ def validate_page(payload: object, required_id: str | None = None) -> dict:
             resource["remote_profile"] = remote_profile
         resources.append(resource)
 
+    tablet_qr_expanded = payload.get("tablet_qr_expanded", False)
+    if type(tablet_qr_expanded) is not bool:
+        raise PageConfigError("tablet_qr_expanded must be true or false")
+    tablet_wifi_enabled = payload.get("tablet_wifi_enabled", False)
+    if type(tablet_wifi_enabled) is not bool:
+        raise PageConfigError("tablet_wifi_enabled must be true or false")
+    tablet_wifi_between_visits = payload.get("tablet_wifi_between_visits", False)
+    if type(tablet_wifi_between_visits) is not bool:
+        raise PageConfigError("tablet_wifi_between_visits must be true or false")
+    tablet_card_areas = payload.get("tablet_card_areas", {})
+    if (not isinstance(tablet_card_areas, dict) or set(tablet_card_areas) - {"wall-access", "wall-wifi"}
+            or any(not isinstance(v, dict) or set(v) != {"area_id", "area_name"}
+                   or any(not isinstance(s, str) or len(s) > 120 for s in v.values()) for v in tablet_card_areas.values())):
+        raise PageConfigError("Invalid tablet card areas")
+    from wall_tablet import validate_setting
+    try:
+        wall_tablet, tablet_card_order = validate_setting(payload)
+    except ValueError as error:
+        raise PageConfigError(str(error)) from error
+    from localization import LANGUAGES, validate_translations
+    guest_language = payload.get("guest_language", "auto")
+    if guest_language not in ("auto", *LANGUAGES):
+        raise PageConfigError("Choose a supported guest language or auto")
+    show_language_selector = payload.get("show_language_selector", False)
+    if not isinstance(show_language_selector, bool):
+        raise PageConfigError("show_language_selector must be true or false")
+    try:
+        translations = validate_translations(payload.get("translations", {}), {r["id"] for r in resources})
+    except ValueError as error:
+        raise PageConfigError(str(error)) from error
+
     return {
         "id": page_id,
         "title": title,
         "description": description,
         "group_by_area": group_by_area,
         "compact_cards": compact_cards,
+        "columns": columns,
+        "show_branding": show_branding,
+        "guest_language": guest_language,
+        "show_language_selector": show_language_selector,
+        "wall_tablet": wall_tablet, "tablet_card_order": tablet_card_order, "tablet_card_areas": tablet_card_areas,
+        "tablet_wifi_enabled": tablet_wifi_enabled, "tablet_qr_expanded": tablet_qr_expanded,
+        "tablet_wifi_between_visits": tablet_wifi_between_visits,
+        "expandable_details": expandable_details,
+        "translations": translations,
         "proximity": {
             "enabled": proximity_enabled,
             "radius_meters": proximity_radius,
@@ -669,12 +726,26 @@ def grant_admin_view(grant: dict) -> dict:
 
 
 def page_admin_view(page: dict) -> dict:
+    from wall_tablet import layout_resources
     return {
         "id": page["id"],
         "title": page["title"],
         "description": page["description"],
         "group_by_area": page.get("group_by_area", False),
         "compact_cards": page.get("compact_cards", False),
+        "columns": page.get("columns", "auto"),
+        "show_branding": page.get("show_branding", True),
+        "guest_language": page.get("guest_language", "auto"),
+        "show_language_selector": page.get("show_language_selector", False),
+        "wall_tablet": page.get("wall_tablet", False),
+        "tablet_card_order": page.get("tablet_card_order", []),
+        "tablet_card_areas": page.get("tablet_card_areas", {}),
+        "tablet_wifi_enabled": page.get("tablet_wifi_enabled", False),
+        "tablet_qr_expanded": page.get("tablet_qr_expanded", False),
+        "tablet_wifi_between_visits": page.get("tablet_wifi_between_visits", False),
+        **({"layout_resources": layout_resources(page)} if page.get("wall_tablet") else {}),
+        "expandable_details": page.get("expandable_details", False),
+        "translations": page.get("translations", {}),
         "proximity": page.get("proximity", {
             "enabled": False,
             "radius_meters": 500,
@@ -695,6 +766,7 @@ def page_admin_summary(page: dict) -> dict:
         "proximity_enabled": bool(
             page.get("proximity", {}).get("enabled", False)
         ),
+        "wall_tablet": page.get("wall_tablet", False),
         "resource_count": len(page["resources"]),
         "access_path": f"/access/{page['id']}",
         "grant_count": len(page["access_grants"]),

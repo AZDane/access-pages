@@ -3,7 +3,7 @@
 import json
 import math
 
-from ha import HomeAssistantError, validate_action_state
+from ha import HomeAssistantError, validate_action_state, device_control_data, home_assistant_service
 
 
 def _matches_step(value, minimum, maximum, step):
@@ -74,7 +74,19 @@ def execute_public_action(
 
     # Only accept tightly-scoped parameters for approved climate actions.
     # The client can never choose an entity, domain, or arbitrary service.
-    if resource["domain"] == "climate":
+    try:
+        device_data = device_control_data(
+            resource["domain"], action["service"], payload,
+            normalize_capabilities(resource["domain"], state.get("state"),
+                                   state.get("attributes") or {},
+                                   {item["service"] for item in resource["actions"]}),
+        )
+    except HomeAssistantError as error:
+        handler._send_json(error.status or 400, {"error": str(error)})
+        return
+    if device_data is not None:
+        service_data = device_data
+    elif resource["domain"] == "climate":
         attributes = state.get("attributes") or {}
         capabilities = normalize_capabilities(
             "climate",
@@ -198,21 +210,6 @@ def execute_public_action(
             return
         service_data["percentage"] = percentage
 
-    elif resource["domain"] == "light" and action["service"] == "turn_on":
-        if "brightness_pct" in payload:
-            try:
-                brightness = int(payload["brightness_pct"])
-            except (TypeError, ValueError, OverflowError):
-                handler._send_json(400, {"error": "A brightness percentage is required"})
-                return
-            if brightness < 1 or brightness > 100:
-                handler._send_json(
-                    400,
-                    {"error": "Brightness must be between 1 and 100"},
-                )
-                return
-            service_data["brightness_pct"] = brightness
-
     elif resource["domain"] == "media_player" and action["service"] == "volume_set":
         try:
             volume = float(payload.get("volume_level"))
@@ -261,7 +258,7 @@ def execute_public_action(
             validate_dispatch_deadline(deadline)
         ha_client.call_service(
             resource["domain"],
-            action["service"],
+            home_assistant_service(resource["domain"], action["service"]),
             resource["entity_id"],
             service_data,
             page_id=page["id"],

@@ -1586,3 +1586,59 @@ input:disabled {
 .guest-field-error { outline: 2px solid var(--danger); outline-offset: 3px; }
 .guest-field-message { display: block; color: var(--danger); font-weight: 600; margin: 8px 0; }
 #confirm-dialog { height: fit-content; max-height: 90vh; overflow-y: auto; }
+
+.tablet-pair-result { overflow-wrap: anywhere; }
+#tablet-dialog { max-width: min(650px, 94vw); }
+
+#tablet-dialog { width: min(760px, 94vw); max-height: 90dvh; overflow-y: auto; }
+#tablet-dialog .secure-access-heading { align-items: start; flex-wrap: wrap; }
+.tablet-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1rem; }
+.tablet-tabs button { flex: 1 1 150px; min-height: 44px; white-space: normal; }
+.tablet-tabs button[aria-pressed="false"] { background: transparent; border: 1px solid var(--line); }
+#tablet-dialog label { display: block; margin-block: .75rem; }
+#tablet-dialog input:not([type="checkbox"]), #tablet-dialog select { width: 100%; min-width: 0; }
+.tablet-pair-result:empty { display: none; }
+.tablet-pair-result { margin-block: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.tablet-pair-result .share-qr-code { display: block; width: min(280px, 100%); height: auto; margin: 1rem auto; }
+.tablet-pair-result .editor-actions { flex-wrap: wrap; }
+.tablet-visit { margin-block: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; overflow-wrap: anywhere; }
+.tablet-visit h4 { margin-top: 0; }
+
+#tablet-dialog .tablet-check { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
+#tablet-dialog input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; padding: 0; margin: 0; flex: 0 0 18px; accent-color: var(--accent); }
+.tablet-tabs button[aria-pressed="true"] { border-color: var(--accent); background: rgba(0, 184, 217, .15); }
+#tablet-dialog button, #tablet-dialog a.link-button { white-space: normal; max-width: 100%; }
+#tablet-dialog .tablet-visit .editor-actions { flex-wrap: wrap; }
+
+.occupancy-calendar { max-width: 36rem; margin-block: 1rem; }
+.calendar-heading { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.calendar-heading button { padding:.5rem; font-size:.85rem; }
+.calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:.3rem; margin-top:.6rem; text-align:center; }
+.calendar-grid > span { font-size:.75rem; color:var(--muted,#a5b8d5); }
+.calendar-grid .calendar-day { min-width:0; padding:.5rem .1rem; border-radius:.5rem; }
+.calendar-day.occupied { box-shadow:inset 0 -4px #16c5df; background:#21445a; }
+.calendar-day[aria-pressed="true"] { outline:2px solid #f5c35b; }
+.calendar-detail { font-size:.9rem; white-space:pre-line; }
+.tablet-visit > summary { cursor:pointer; font-weight:600; padding:.5rem 0; overflow-wrap:anywhere; }
+#tablet-guests-dialog { width:min(50rem,calc(100vw - 2rem)); max-height:90dvh; }
+#tablet-guests-dialog .panel { min-width:0; }
+#schedule-conflict { color:#f5c35b; }
+
+.tablet-options { border:1px solid var(--border, #304764); border-radius:14px; padding:18px; margin-top:12px; }
+.calendar-day.selected-range { background:#193c57; outline:2px solid #4acbe5; outline-offset:-3px; }
+.calendar-day.range-edge { background:#25627b; }
+.calendar-day:disabled { opacity:.4; cursor:not-allowed; }
+.calendar-heading input[type="month"] { width:auto; min-width:0; max-width:180px; }
+#schedule-selection { white-space:pre-line; }
+
+/* Booking colors remain visible beneath the date-range/guest-selection outline. */
+.calendar-grid .calendar-day.occupied { background: var(--booking-background); box-shadow: none; color: #fff; text-shadow: 0 1px 2px #091525; }
+.calendar-grid .calendar-day.selected-guest-day { outline: 3px solid #ffe29a; outline-offset: -3px; }
+.calendar-grid .calendar-day.selected-range { outline: 3px solid #70eaff; outline-offset: -3px; }
+.calendar-grid .calendar-day.range-edge { border-color: #70eaff; }
+.calendar-day-note { display: block; font-size: .6rem; line-height: 1.2; }
+.calendar-guest-key { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .6rem; font-size: .8rem; }
+.calendar-guest-key > span { display: inline-flex; align-items: center; gap: .4rem; overflow-wrap: anywhere; }
+.calendar-guest-key > span::before { content: ''; width: .75rem; height: .75rem; flex: 0 0 .75rem; border-radius: 50%; background: var(--guest-color); border: 1px solid #b6c7db; }
+#tablet-visit-list .tablet-visit { border-left: 5px solid var(--guest-color); }
+#tablet-visit-list .tablet-visit.selected-guest { outline: 2px solid #ffe29a; }
