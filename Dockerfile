@@ -3,7 +3,7 @@ FROM python:3.15.3-alpine@sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda1
 COPY security/runtime_backports.py /opt/build/backports.py
 COPY packaging/minimal/patches/ /usr/share/access-pages/backports/
 COPY packaging/standalone/ /usr/share/access-pages/backports/
-RUN python /opt/build/backports.py --base sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd \
+RUN python /opt/build/backports.py --base sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b \
     && rm /opt/build/backports.py
 
 WORKDIR /app
