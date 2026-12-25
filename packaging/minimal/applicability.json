@@ -97,6 +97,38 @@
         "CGA-79jv-53xm-gxh3": {
           "cve": "CVE-2026-154165",
           "sha256": "b1588bc4eb4dc415d6f0c3b26f5eb530953812d887bf1404c75787bb283e3526"
+        },
+        "CGA-2x2c-vh3j-m28r": {
+          "cve": "CVE-2026-154740",
+          "sha256": "ee3988e8315074c0374ca6be536ac6958a2b3ad05a5bedb06394567914c721c6"
+        },
+        "CGA-5j6h-mwpv-5fpm": {
+          "cve": "CVE-2026-154742",
+          "sha256": "63d28296d5a0acf8e2bf9537b666d88d535873f29505f34f54fc35aba6ccae1a"
+        },
+        "CGA-c65c-9j8w-f6wg": {
+          "cve": "CVE-2026-154739",
+          "sha256": "1e91a792bafda827e00e9d5a46fce432f2d09835925605f5b98d8ab3d0ee1e32"
+        },
+        "CGA-hmp9-wqcc-3c32": {
+          "cve": "CVE-2026-154741",
+          "sha256": "78a9110c96544976f95d9de1d992e26311d6a3e6344b93e403fcde611c954e78"
+        },
+        "CGA-mc77-j238-xfcx": {
+          "cve": "CVE-2026-154739",
+          "sha256": "31469d2de4c518ec55d4e2fc9f6f03dcfd08be4c6ec29a5b5ab2f3e6a901c9c8"
+        },
+        "CGA-w2hx-2c9v-62qv": {
+          "cve": "CVE-2026-154742",
+          "sha256": "3a8d8bd1e17d9a7c8b074b3f929300f986aa412429d1d6dfbe3b053d837b9c17"
+        },
+        "CGA-wf53-gcgf-9c5f": {
+          "cve": "CVE-2026-154741",
+          "sha256": "5128c55b49b4e07214e67c177ec2b0b9dd321ece60839952b66e42658bb9e12d"
+        },
+        "CGA-xqrv-2gxw-fm8x": {
+          "cve": "CVE-2026-154740",
+          "sha256": "6ec4172e21c2c00cc6e1ad58c94754a5ebf684dd45a2201e04519954580f297c"
         }
       },
       "collector_sha256": {
@@ -206,6 +238,38 @@
         "CGA-w533-72xq-hf9f": {
           "cve": "CVE-2026-154165",
           "sha256": "7208e2ba1b5e33a40af4681945710aa4d30a8a2fea28cb7c1311d66082b97680"
+        },
+        "CGA-638r-26rq-4vrx": {
+          "cve": "CVE-2026-154740",
+          "sha256": "1d41650e0d016b96293d7f322e965e7c687d1ccc58518ad377237fec33a2fb63"
+        },
+        "CGA-8c6c-92cc-4f54": {
+          "cve": "CVE-2026-154739",
+          "sha256": "036dd42b2618f5a109372352eeee86cfd32d134d148860b94135e194773434b9"
+        },
+        "CGA-hf7m-pgj4-rxh7": {
+          "cve": "CVE-2026-154740",
+          "sha256": "c3c896f7f6d950341e7ca22f6297f36b7a5bd64b72b609279aa4630f1a25e688"
+        },
+        "CGA-m74h-56f5-6ch5": {
+          "cve": "CVE-2026-154741",
+          "sha256": "cda02e021d5498bfc18ad6163cf36361144d65d0e9d3ec38d15d8da114807cfb"
+        },
+        "CGA-phjq-wg36-j99w": {
+          "cve": "CVE-2026-154739",
+          "sha256": "d660e358d1d8ac7431c5076fd40a01fe887d7a47472ebbfc869d0344e1dd0101"
+        },
+        "CGA-pq4v-qrqw-569c": {
+          "cve": "CVE-2026-154741",
+          "sha256": "31fb1d3493f4a370e18b815eb3560c2fa9b12b6a7e257b5c58857e7e27b517ac"
+        },
+        "CGA-r2gw-vmr3-qgjc": {
+          "cve": "CVE-2026-154742",
+          "sha256": "20ae0bb407196c0908e346f6f0c9520772e016234eca495c2533e003445644f2"
+        },
+        "CGA-v4pq-7fwq-qgvf": {
+          "cve": "CVE-2026-154742",
+          "sha256": "8f1568e95ebf567b4bf4882c758be70439c41bdf78c51f44bb61b65e07609daa"
         }
       },
       "collector_sha256": {
@@ -284,6 +348,22 @@
     "CVE-2026-154165": {
       "disposition": "unreachable",
       "reason": "External DTD/parameter entity parsing requires libexpat. The exact packaged application has no XML imports or dynamic import paths, and pyexpat is the sole native libexpat consumer. The existing verify_expat_consumers gate rejects any new parser path; the library is not claimed patched."
+    },
+    "CVE-2026-154739": {
+      "disposition": "unreachable",
+      "reason": "FTS5 NEAR/position-list processing is unreachable: no virtual tables, FTS queries or arbitrary SQL; exact image-matched source and the sole stdlib SQLite binding consumer are enforced by sqlite_fts_review.py. SQLite is not claimed patched."
+    },
+    "CVE-2026-154740": {
+      "disposition": "unreachable",
+      "reason": "FTS5 prefix-index merging is unreachable: no FTS indexes, MATCH queries, imported databases or arbitrary SQL; exact image-matched source and native consumers are enforced by sqlite_fts_review.py. SQLite is not claimed patched."
+    },
+    "CVE-2026-154741": {
+      "disposition": "unreachable",
+      "reason": "FTS5 auxiliary cursor/highlight processing is unreachable: no FTS tables, auxiliary search functions, imported databases or arbitrary SQL; exact image-matched source and native consumers are enforced by sqlite_fts_review.py. SQLite is not claimed patched."
+    },
+    "CVE-2026-154742": {
+      "disposition": "unreachable",
+      "reason": "FTS5 secure-delete/vocabulary processing is unreachable: no FTS tables, virtual tables, imported databases or arbitrary SQL; exact image-matched source and native consumers are enforced by sqlite_fts_review.py. SQLite is not claimed patched."
     }
   },
   "owner": "Access Pages maintainer",
