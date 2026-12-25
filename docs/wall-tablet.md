@@ -103,6 +103,10 @@ Offline, hidden or expired displays clear QR content and disable controls. On
 wake/reconnection, the server rechecks enrollment and the active visit before
 restoring controls. A suspended browser may show its last painted frame briefly
 until the OS resumes JavaScript; server-side expiry still blocks its use.
+If a refresh is temporarily denied, the tablet clears its controls and QR codes,
+shows “Waiting for a fresh tablet connection…” and retries automatically. A
+retry does not extend a stay or bypass revoked enrollment, and failed commands
+are never automatically repeated.
 
 ## Device test checklist
 

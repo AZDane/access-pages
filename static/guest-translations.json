@@ -278,10 +278,12 @@
     "Tablet access unavailable": "Tablet access unavailable",
     "No active guest stay": "No active guest stay",
     "Use controls on your phone": "Use controls on your phone",
-    "Tablet ready. No guest access is currently active.": "Tablet ready. No guest access is currently active.",
     "Your access has not started yet": "Your access has not started yet",
     "Your access starts on {start}. Please open this same link then.": "Your access starts on {start}. Please open this same link then.",
-    "Works only when connected to the local network that serves Access Pages.": "Works only when connected to the local network that serves Access Pages."
+    "Works only when connected to the local network that serves Access Pages.": "Works only when connected to the local network that serves Access Pages.",
+    "Tablet ready": "Tablet ready",
+    "Room controls will appear automatically when a scheduled guest stay begins.": "Room controls will appear automatically when a scheduled guest stay begins.",
+    "To activate access, add a guest and select their stay dates in Access Pages.": "To activate access, add a guest and select their stay dates in Access Pages."
   },
   "th": {
     "Language": "ภาษา",
@@ -562,10 +564,12 @@
     "Tablet access unavailable": "ไม่สามารถเข้าถึงผ่านแท็บเล็ตได้",
     "No active guest stay": "ไม่มีช่วงเข้าพักของผู้เข้าพักในขณะนี้",
     "Use controls on your phone": "ใช้ตัวควบคุมบนโทรศัพท์ของคุณ",
-    "Tablet ready. No guest access is currently active.": "แท็บเล็ตพร้อมใช้งาน ขณะนี้ยังไม่มีช่วงการเข้าถึงของผู้เข้าพักที่ใช้งานอยู่",
     "Your access has not started yet": "ยังไม่ถึงเวลาเริ่มการเข้าถึงของคุณ",
     "Your access starts on {start}. Please open this same link then.": "การเข้าถึงของคุณเริ่มวันที่ {start} โปรดเปิดลิงก์เดิมนี้เมื่อถึงเวลา",
-    "Works only when connected to the local network that serves Access Pages.": "ใช้งานได้เฉพาะเมื่อเชื่อมต่อกับเครือข่ายภายในที่ให้บริการ Access Pages"
+    "Works only when connected to the local network that serves Access Pages.": "ใช้งานได้เฉพาะเมื่อเชื่อมต่อกับเครือข่ายภายในที่ให้บริการ Access Pages",
+    "Tablet ready": "แท็บเล็ตพร้อมใช้งาน",
+    "Room controls will appear automatically when a scheduled guest stay begins.": "ส่วนควบคุมห้องจะแสดงโดยอัตโนมัติเมื่อถึงเวลาเริ่มต้นการเข้าพักที่กำหนดไว้",
+    "To activate access, add a guest and select their stay dates in Access Pages.": "หากต้องการเปิดใช้งานการเข้าถึง ให้เพิ่มผู้เข้าพักและเลือกวันที่เข้าพักใน Access Pages"
   },
   "nl": {
     "Language": "Taal",
@@ -846,10 +850,12 @@
     "Tablet access unavailable": "Tablettoegang niet beschikbaar",
     "No active guest stay": "Geen actief gastenverblijf",
     "Use controls on your phone": "Gebruik de bediening op je telefoon",
-    "Tablet ready. No guest access is currently active.": "Tablet gereed. Er is momenteel geen gasttoegang actief.",
     "Your access has not started yet": "Je toegang is nog niet begonnen",
     "Your access starts on {start}. Please open this same link then.": "Je toegang begint op {start}. Open dan dezelfde link.",
-    "Works only when connected to the local network that serves Access Pages.": "Werkt alleen via het lokale netwerk waarop Access Pages beschikbaar is."
+    "Works only when connected to the local network that serves Access Pages.": "Werkt alleen via het lokale netwerk waarop Access Pages beschikbaar is.",
+    "Tablet ready": "Tablet gereed",
+    "Room controls will appear automatically when a scheduled guest stay begins.": "De bediening voor de kamer verschijnt automatisch wanneer een gepland gastenverblijf begint.",
+    "To activate access, add a guest and select their stay dates in Access Pages.": "Voeg in Access Pages een gast toe en selecteer de verblijfsdatums om toegang te activeren."
   },
   "es": {
     "Language": "Idioma",
@@ -1130,10 +1136,12 @@
     "Tablet access unavailable": "Acceso de la tableta no disponible",
     "No active guest stay": "No hay ninguna estancia activa",
     "Use controls on your phone": "Usa los controles en tu teléfono",
-    "Tablet ready. No guest access is currently active.": "Tableta lista. Actualmente no hay acceso de invitados activo.",
     "Your access has not started yet": "Tu acceso aún no ha comenzado",
     "Your access starts on {start}. Please open this same link then.": "Tu acceso comienza el {start}. Abre este mismo enlace entonces.",
-    "Works only when connected to the local network that serves Access Pages.": "Solo funciona al conectarse a la red local que sirve Access Pages."
+    "Works only when connected to the local network that serves Access Pages.": "Solo funciona al conectarse a la red local que sirve Access Pages.",
+    "Tablet ready": "Tableta lista",
+    "Room controls will appear automatically when a scheduled guest stay begins.": "Los controles de la habitación aparecerán automáticamente cuando comience una estancia programada.",
+    "To activate access, add a guest and select their stay dates in Access Pages.": "Para activar el acceso, añade un huésped y selecciona las fechas de su estancia en Access Pages."
   },
   "fr": {
     "Language": "Langue",
@@ -1414,10 +1422,12 @@
     "Tablet access unavailable": "Accès de la tablette indisponible",
     "No active guest stay": "Aucun séjour en cours",
     "Use controls on your phone": "Utiliser les commandes sur votre téléphone",
-    "Tablet ready. No guest access is currently active.": "Tablette prête. Aucun accès invité n’est actuellement actif.",
     "Your access has not started yet": "Votre accès n’a pas encore commencé",
     "Your access starts on {start}. Please open this same link then.": "Votre accès commence le {start}. Ouvrez ce même lien à ce moment-là.",
-    "Works only when connected to the local network that serves Access Pages.": "Fonctionne uniquement avec une connexion au réseau local qui héberge Access Pages."
+    "Works only when connected to the local network that serves Access Pages.": "Fonctionne uniquement avec une connexion au réseau local qui héberge Access Pages.",
+    "Tablet ready": "Tablette prête",
+    "Room controls will appear automatically when a scheduled guest stay begins.": "Les commandes de la chambre apparaîtront automatiquement au début du séjour programmé.",
+    "To activate access, add a guest and select their stay dates in Access Pages.": "Pour activer l’accès, ajoutez un invité et sélectionnez les dates de son séjour dans Access Pages."
   },
   "de": {
     "Language": "Sprache",
@@ -1698,10 +1708,12 @@
     "Tablet access unavailable": "Tablet-Zugriff nicht verfügbar",
     "No active guest stay": "Derzeit kein Gästeaufenthalt",
     "Use controls on your phone": "Steuerung auf deinem Handy nutzen",
-    "Tablet ready. No guest access is currently active.": "Tablet bereit. Derzeit ist kein Gastzugang aktiv.",
     "Your access has not started yet": "Ihr Zugang hat noch nicht begonnen",
     "Your access starts on {start}. Please open this same link then.": "Ihr Zugang beginnt am {start}. Öffnen Sie dann denselben Link.",
-    "Works only when connected to the local network that serves Access Pages.": "Funktioniert nur bei Verbindung mit dem lokalen Netzwerk, das Access Pages bereitstellt."
+    "Works only when connected to the local network that serves Access Pages.": "Funktioniert nur bei Verbindung mit dem lokalen Netzwerk, das Access Pages bereitstellt.",
+    "Tablet ready": "Tablet bereit",
+    "Room controls will appear automatically when a scheduled guest stay begins.": "Die Raumsteuerung wird automatisch angezeigt, sobald ein geplanter Gastaufenthalt beginnt.",
+    "To activate access, add a guest and select their stay dates in Access Pages.": "Um den Zugang zu aktivieren, fügen Sie in Access Pages einen Gast hinzu und wählen Sie die Aufenthaltsdaten."
   },
   "da": {
     "Language": "Sprog",
@@ -1982,9 +1994,11 @@
     "Tablet access unavailable": "Tabletadgang er ikke tilgængelig",
     "No active guest stay": "Intet aktivt gæsteophold",
     "Use controls on your phone": "Brug betjeningen på din telefon",
-    "Tablet ready. No guest access is currently active.": "Tabletten er klar. Ingen gæsteadgang er aktiv lige nu.",
     "Your access has not started yet": "Din adgang er ikke startet endnu",
     "Your access starts on {start}. Please open this same link then.": "Din adgang starter {start}. Åbn det samme link igen på det tidspunkt.",
-    "Works only when connected to the local network that serves Access Pages.": "Virker kun på det lokale netværk, hvor Access Pages er tilgængelig."
+    "Works only when connected to the local network that serves Access Pages.": "Virker kun på det lokale netværk, hvor Access Pages er tilgængelig.",
+    "Tablet ready": "Tabletten er klar",
+    "Room controls will appear automatically when a scheduled guest stay begins.": "Betjeningselementerne vises automatisk, når et planlagt gæsteophold begynder.",
+    "To activate access, add a guest and select their stay dates in Access Pages.": "Tilføj en gæst, og vælg datoerne for opholdet i Access Pages for at aktivere adgang."
   }
 }
