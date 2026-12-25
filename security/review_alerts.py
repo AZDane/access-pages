@@ -36,7 +36,7 @@ def hardened_reviews(directory):
                                  variant + ' Python vendor fix', '3.15.3'))
         for patch in manifest['patches']:
             entries.append(entry(patch['cve'], variant + '-backport', manifest,
-                                 variant + ' Python backport', '3.15.2'))
+                                 variant + ' Python backport', '3.15.3'))
     return entries
 
 

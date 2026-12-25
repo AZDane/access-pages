@@ -33,7 +33,11 @@ class ReviewAlertTests(unittest.TestCase):
         self.assertEqual({e['id'] for e in entries if e['type'] == 'hardened-runtime'},
                          REVIEWED_CVES)
         self.assertEqual({e['review_due'] for e in entries}, {'2027-02-26'})
-        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 4)
+        self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 1)
+        self.assertEqual([e['id'] for e in entries if e['type'] == 'standalone-vendor-fix'],
+                         ['CVE-2026-103995', 'CVE-2026-115559', 'GH-161104'])
+        self.assertEqual({p['version'] for e in entries if e['type'] == 'standalone-backport'
+                          for p in e['packages']}, {'3.15.3'})
         self.assertEqual([e['id'] for e in entries if e['type'] == 'hardened-vendor-fix'],
                          ['CVE-2026-115559', 'CVE-2026-147483'])
         planned = alerts({'dispositions': entries}, date(2027, 2, 12))

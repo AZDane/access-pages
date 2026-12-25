@@ -6,10 +6,11 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from security import runtime_backports as backports
 DIRECTORY = Path(__file__).resolve().parents[1] / 'packaging/minimal/patches'
-NOW = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 25, 12, tzinfo=timezone.utc)
 HARDENED_NOW = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
 
 
@@ -69,12 +70,38 @@ class RuntimeBackportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             backports.validate_manifest(manifest, NOW, expected_base='unreviewed')
 
-    def test_sequential_standalone_hunks_are_preflighted_before_any_write(self):
+    def test_standalone_vendor_fixes_require_exact_scope_and_original_bytes(self):
+        directory = DIRECTORY.parents[1] / 'standalone'
+        manifest = json.loads((directory / 'manifest.json').read_text())
+        base = manifest['base_index']
+        self.assertEqual([p['cve'] for p in manifest['patches']], ['CVE-2026-147483'])
+        for fix in manifest['vendor_fixes']:
+            altered = deepcopy(manifest)
+            altered['vendor_fixes'].remove(fix)
+            with self.assertRaisesRegex(ValueError, 'vendor fix scope'):
+                backports.validate_manifest(altered, NOW, expected_base=base)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / manifest['vendor_fixes'][0]['installed_path'].lstrip('/')
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b'vendor drift')
+            with self.assertRaisesRegex(ValueError, 'Vendor fix changed'):
+                backports.prepare(root, directory, NOW, expected_base=base)
+            self.assertEqual(target.read_bytes(), b'vendor drift')
+            self.assertFalse((root / 'usr/share/access-pages/runtime-backports.json').exists())
+
+    @patch.object(backports, 'validate_manifest')
+    def test_sequential_hunks_are_preflighted_before_any_write(self, _validate_manifest):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             patch_dir = root / 'patches'
             patch_dir.mkdir()
             manifest = json.loads((DIRECTORY.parents[1] / 'standalone/manifest.json').read_text())
+            # Exercise the generic patch engine with synthetic sequential hunks;
+            # exact production scope and vendor hashes are tested separately.
+            manifest['vendor_fixes'] = []
+            manifest['patches'].append(deepcopy(manifest['patches'][0]))
+            manifest['patches'][1]['patch_file'] = 'second.patch'
             expected = {}
             for index, entry in enumerate(manifest['patches']):
                 target = root / entry['installed_path'].lstrip('/')
@@ -101,12 +128,17 @@ class RuntimeBackportTests(unittest.TestCase):
             backports.prepare(root, patch_dir, NOW, expected_base=manifest['base_index'])
             self.assertTrue(all(target.read_bytes() == data for target, data in expected.items()))
 
-    def test_all_file_checks_precede_mutation_and_bytecode_is_removed(self):
+    @patch.object(backports, 'validate_manifest')
+    def test_all_file_checks_precede_mutation_and_bytecode_is_removed(self, _validate_manifest):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             patch_dir = root / 'patches'
             patch_dir.mkdir()
             manifest = json.loads((DIRECTORY.parents[1] / 'standalone/manifest.json').read_text())
+            manifest['vendor_fixes'] = []
+            manifest['patches'].append(deepcopy(manifest['patches'][0]))
+            manifest['patches'][1].update(installed_path='/usr/local/lib/python3.15/imaplib.py',
+                                          source_file='Lib/imaplib.py', patch_file='second.patch')
             targets = {}
             for index, entry in enumerate(manifest['patches']):
                 target = root / entry['installed_path'].lstrip('/')
