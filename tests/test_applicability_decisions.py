@@ -202,6 +202,23 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_sqlite_fts(runtime, native, self.root)
 
+    def test_fts_paths_rejected_with_unchanged_sql_counts_and_rebound_source(self):
+        runtime = json.loads((self.evidence / 'runtime.json').read_text())
+        native = json.loads((self.evidence / 'native.json').read_text())
+        source = self.root / 'activity.py'
+        original = source.read_bytes()
+        for sql in (
+            "CREATE VIRTUAL TABLE search USING fts5(body)",
+            "SELECT rowid FROM search WHERE search MATCH 'prefix*'",
+            "SELECT highlight(search, 0, '', '') FROM search",
+            "CREATE VIRTUAL TABLE terms USING fts5vocab(search, 'row')",
+        ):
+            with self.subTest(sql=sql):
+                source.write_bytes(original.replace(b'SELECT 1', sql.encode(), 1))
+                runtime['application']['files']['/app/activity.py'] = digest(source.read_bytes())
+                with self.assertRaisesRegex(ValueError, 'Dynamic or FTS-capable SQL'):
+                    verify_sqlite_fts(runtime, native, self.root)
+
     def test_expat_review_rejects_new_xml_import_or_native_consumer(self):
         runtime = json.loads((self.evidence / 'runtime.json').read_text())
         native = json.loads((self.evidence / 'native.json').read_text())
