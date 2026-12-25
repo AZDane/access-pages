@@ -1,0 +1,126 @@
+{
+  "affected": [
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "sqlite-libs",
+            "component_purl": "pkg:apk/sqlite-libs@3.55.0-r0",
+            "component_type": "apk",
+            "component_version": "3.55.0-r0",
+            "latest_event_status": "detection",
+            "latest_event_timestamp": "2026-12-24T11:46:21Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Chainguard",
+        "name": "sqlite-libs",
+        "purl": "pkg:apk/chainguard/sqlite-libs?arch=aarch64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    },
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "sqlite-libs",
+            "component_purl": "pkg:apk/sqlite-libs@3.55.0-r0",
+            "component_type": "apk",
+            "component_version": "3.55.0-r0",
+            "latest_event_status": "detection",
+            "latest_event_timestamp": "2026-12-24T11:46:21Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Wolfi",
+        "name": "sqlite-libs",
+        "purl": "pkg:apk/wolfi/sqlite-libs?arch=aarch64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    }
+  ],
+  "id": "CGA-pq4v-qrqw-569c",
+  "modified": "2026-12-24T11:46:21Z",
+  "published": "2026-12-24T11:46:21Z",
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/CVEProject/cvelistV5/tree/main/cves/2026/154xxx/CVE-2026-154741.json"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-154741"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://www.vulncheck.com/advisories/sqlite-through-3.55.0-use-after-free-via-fts5-highlight-forged-cursor-id"
+    },
+    {
+      "type": "REPORT",
+      "url": "https://sqlite.org/bugs/forumpost/84df900bc8"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/sqlite/sqlite/commit/028c36f0c9d947aae67fe00aa37b7464c6596d7a"
+    },
+    {
+      "type": "FIX",
+      "url": "https://sqlite.org/src/info/e9fd3210bc"
+    },
+    {
+      "type": "PACKAGE",
+      "url": "https://github.com/sqlite/sqlite"
+    },
+    {
+      "type": "ARTICLE",
+      "url": "https://github.com/sqlite/sqlite/blob/version-3.55.0/ext/fts5/fts5_main.c#L2983-L3006"
+    },
+    {
+      "type": "ARTICLE",
+      "url": "https://github.com/sqlite/sqlite/blob/version-3.55.0/ext/fts5/fts5_main.c#L3120-L3126"
+    }
+  ],
+  "schema_version": "1.7.5",
+  "severity": [
+    {
+      "score": "CVSS:4.0/AV:L/AC:L/AT:N/PR:N/UI:P/VC:L/VI:N/VA:L/SC:N/SI:N/SA:N",
+      "type": "CVSS_V4"
+    }
+  ],
+  "upstream": [
+    "CVE-2026-154741",
+    "GHSA-xqx2-9qfq-r79g"
+  ]
+}
