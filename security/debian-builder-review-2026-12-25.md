@@ -20,3 +20,8 @@ Dockerfile control fingerprint. Do not transplant the old runtime/native or
 publisher pins from #119. Current image inventories and all review deadlines
 remain mandatory. Both actual native package jobs and release-image validation
 must reproduce those inventories and pass the full gates before merging.
+
+Initial CI encountered HTTP 503 responses and a repeatable 90-second timeout
+while the 35 MB upstream Python test archive was still downloading. Give that
+archive 300 seconds per attempt, with a bounded retry window. Its URL, commit,
+SHA-256, test execution and pass/fail gates remain unchanged.
