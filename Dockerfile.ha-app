@@ -1,9 +1,9 @@
 # Only the archive signed by LayerV is used. CI verifies its Sigstore bundle,
 # SPDX inventory, license and the extracted executable on both architectures.
 ARG TARGETARCH
-FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS qurl-amd64
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS qurl-amd64
 ADD --checksum=sha256:bb1f7bf6cf13ce4327cf99f699118a0644a72df9889b6d0f79d80d5af4013512 https://github.com/layervai/qurl-integrations/releases/download/v4.11.2/qurl_4.11.2_linux_amd64.tar.gz /qurl.tar.gz
-FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS qurl-arm64
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS qurl-arm64
 ADD --checksum=sha256:44fd17d2a0c7f08948ac6c5382d48d45c026b0c92bfcdbe8724fbf0673599a85 https://github.com/layervai/qurl-integrations/releases/download/v4.11.2/qurl_4.11.2_linux_arm64.tar.gz /qurl.tar.gz
 FROM qurl-${TARGETARCH} AS qurl
 RUN mkdir -p /usr/local/bin && tar -xzf /qurl.tar.gz -C /usr/local/bin qurl
@@ -32,7 +32,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} \
          cp "/go/bin/${TARGETOS:-linux}_${TARGETARCH}/lego" /out/lego; \
        fi
 
-FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS timezone
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS timezone
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && mkdir /out \
     && curl -fsSL https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl -o /out/tzdata.whl \
