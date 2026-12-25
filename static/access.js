@@ -244,6 +244,17 @@ function showConnectionUnavailable(error) {
 
 function endAccess() {
   invalidateState();
+  if (isWallTablet) {
+    // A visit/projection can change during a refresh without revoking the
+    // tablet's persistent enrollment. Clear everything and retry through the
+    // same server authorization checks; never replay a failed command.
+    connectionUnavailable = true;
+    connectionFailures = Math.min(connectionFailures + 1, 5);
+    statusBox.className = "status error";
+    statusBox.textContent = t("Waiting for a fresh tablet connection…");
+    schedulePoll();
+    return;
+  }
   accessEnded = true;
   clearTimeout(pollTimer);
   statusBox.className = "status error";
@@ -1618,8 +1629,18 @@ function render(page) {
     resources.classList.remove("stacked-cards");
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent =
-      t("No controls have been assigned to this access page.");
+    if (isWallTablet && !page.wall_tablet?.active) {
+      for (const message of [
+        t("Room controls will appear automatically when a scheduled guest stay begins."),
+        t("To activate access, add a guest and select their stay dates in Access Pages."),
+      ]) {
+        const paragraph = document.createElement("p");
+        paragraph.textContent = message;
+        empty.append(paragraph);
+      }
+    } else {
+      empty.textContent = t("No controls have been assigned to this access page.");
+    }
     resources.replaceChildren(empty);
     closeDeviceDetails();
     return;
@@ -1969,7 +1990,7 @@ async function fetchPageSnapshot({showLoading, generation, onFresh}) {
     refreshed && !Number.isNaN(refreshed.getTime())
       ? t("Live status · updated {time}", {time: refreshed.toLocaleTimeString(guestLanguage())})
       : t("Live status connected");
-  if (isWallTablet && !data.wall_tablet?.active) statusBox.textContent = t("Tablet ready. No guest access is currently active.");
+  if (isWallTablet && !data.wall_tablet?.active) statusBox.textContent = t("Tablet ready");
   return true;
 }
 
@@ -1984,6 +2005,7 @@ async function runAction(
   if (previewLayout.active || accessEnded || !controlsFresh || connectionUnavailable || commandInProgress || document.hidden || !navigator.onLine) return;
   const detailsFocusLabel = deviceDetailsContent.contains(document.activeElement)
     ? document.activeElement.getAttribute("aria-label") : null;
+  const actionVisit = tabletVisit;
   invalidateState({clear: false});
   const generation = stateGeneration;
   const isSelect = button.tagName === "SELECT";
@@ -2009,7 +2031,7 @@ async function runAction(
       pageId,
       resourceId,
       actionId,
-      isWallTablet ? {...requestPayload, visit: tabletVisit} : requestPayload,
+      isWallTablet ? {...requestPayload, visit: actionVisit} : requestPayload,
     );
 
     const data = await responseData(response);
