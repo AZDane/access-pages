@@ -730,8 +730,13 @@ Changes to the installation or browser timezone do not move existing schedules.
 Weekly schedules follow local wall-clock time. Nonexistent or ambiguous DST
 boundaries are skipped and shown in previews/history. The weekday and final
 recurrence date refer to the start date, including overnight windows. Windows
-must be 2 minutes to 24 hours; a DST transition that makes the elapsed window
-longer than 24 hours is skipped.
+must be at least 2 minutes and fit within the configured qURL lifetime (default
+30 days) in both Local-only and LayerV modes. Set **Start date** and **End date**
+for a one-time stay; a blank end date means the start date. For weekly schedules,
+set **End days after start** (0 = same day, 1 = next day, 7 = one week later).
+Existing overnight schedules keep their timing. Actual elapsed time is checked
+across DST transitions; a window exceeding the lifetime limit is skipped.
+Wall Tablet schedules cannot overlap, including their own weekly occurrences.
 
 **Send invitation** separates email delivery from access. One-time schedules offer
 Immediately after saving, 24 hours before, 1 hour before, and When access starts.
@@ -746,13 +751,18 @@ Saving confirms it is queued; it does not claim email acceptance or change the
 scheduled access window.
 
 The configured invitation lifetime horizon (default 30 days) applies from link
-creation through expiration, separately from the access-window duration. Far-future
+creation through expiration. Advance delivery uses part of that limit: a full
+30-day stay requires delivery when access starts; delivery 24 hours before
+allows at most a 29-day stay with the default limit. Far-future
 dates remain supported when their email is scheduled closer to access. LayerV's
 anonymous/no-sign-up identity has a separate 24-hour lifetime limit; this is not
 imposed on Access Pages' registered-account schedules. If the account or API
 rejects an invitation, delivery stops with a visible error. No access timing is
-silently changed and no immediately usable fallback is created. A registered-account
-25-hour lifetime has not yet been verified by this implementation's live test.
+silently changed and no immediately usable fallback is created. Multi-day behavior is tested with a synthetic provider; live LayerV account
+acceptance still needs testing. Its separate admission/session limit stays at
+24 hours; reusable invitations can renew admission through the same qURL while
+the visit remains active. Single-use invitations cannot be redeemed again;
+use reusable invitations for multi-day stays.
 
 The App creates a fresh LayerV qURL or local HTTPS invitation when delivery
 becomes due. Each grant has absolute UTC `not_before` and `expires_at` values.
@@ -1015,6 +1025,65 @@ choice to show the selector is preserved.
 These settings change the interface language. Add translated titles, welcome
 messages and device names under **Optional guest translations** when needed;
 otherwise the original owner wording is used.
+
+## Wall Tablet mode
+
+Local-only pages support one paired tablet and one guest stay at a time. A guest
+entry can represent a person, family or group. Phones scanning its QR share the
+page's controls until the stay ends. The tablet and phones must reach the local
+Access Pages HTTPS endpoint. This mode is intended for trusted environments.
+
+Use **Tablet setup** for a one-time pairing QR, confirmed tablet replacement and
+optional Wi-Fi details. Use **Guests** for arrival/departure dates, the compact
+occupied-date calendar and guest management. Stays cannot overlap; back-to-back
+stays are allowed. Existing qURL lifetime limits apply (default 30 days).
+
+The QR cards start collapsed; tap to show/hide them. The owner can select expanded
+defaults in Edit. Both QR cards and Wi-Fi details are withheld between guests.
+Select start/end days in the calendar, then available times; new guests can Start
+now. QR cards can be reordered in Edit and Preview, with area groups selected in
+Edit. Mode switching requires confirmation and ends old
+access, schedules and enrollment. Older multi-tablet setups require replacement
+or removal of extras. Older mixed regular access has an explicit review path.
+
+See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/main/docs/wall-tablet.md).
+
+### Reading the guest calendar
+
+Enter the guest or group name above the calendar. Colors match each guest in the
+calendar, legend and guest list. A diagonal split marks partial-day arrival or
+departure; two colors mark a changeover. These halves are indicators, not precise
+duration charts. Tap a date for exact times and all guests, including multiple
+same-day stays. Midnight departures do not occupy the following day.
+
+Select a guest row below the calendar to open the relevant month and highlight
+their booked dates with a gold outline. New date-range selections have a cyan
+outline. Paused or ended stays have no future occupied dates to highlight.
+
+### Tablet setup and guest sharing
+
+In **Tablet setup**, name the device and choose **Set up tablet**. Use **Send
+setup link…** to open supported device sharing (including AirDrop on compatible
+Apple devices), or use **Show QR code** / **Copy setup link**. Sharing availability
+depends on the browser and embedding app; the QR and copy options remain usable.
+Open the link in the browser that will run the tablet and confirm setup within
+ten minutes. No Home Assistant app or administrator login is needed on the
+tablet. Setup works before a stay begins; the tablet then shows “Tablet ready.
+No guest access is currently active.” It updates automatically when a stay starts.
+
+In **Guests**, expand the active guest and select **Share guest access**. Copy
+the link, show/download its QR, or email it when SMTP is configured. These share
+the existing stay invitation, preserving all current phones and the scheduled
+expiry. Sharing is unavailable before the stay starts or after it ends. The
+recipient must be able to reach the local Access Pages HTTPS endpoint; an email
+does not make the endpoint remotely accessible. Wi-Fi credentials and tablet
+authorization are never included in guest sharing.
+
+For ordinary local scheduled invitations sent in advance, a valid link opened
+early displays its start time (explicit UTC), without creating a session or
+consuming a one-time invitation. Reopen the same link at the scheduled time.
+Unknown, revoked and expired invitations remain denied. LayerV continues to
+enforce its own admission window; its hosted early-opening screen is unchanged.
 
 ## Local DNS diagnostics
 

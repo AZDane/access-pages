@@ -16,7 +16,11 @@ def handle_get(handler, path, runtime):
     if page is None or not handler._require_preview_access(page):
         return
     try:
-        handler._send_json(200, handler._public_page(page))
+        result = handler._public_page(page)
+        if page.get("wall_tablet"):
+            from wall_tablet import layout_resources
+            result["resources"] = layout_resources({**page, "resources": result["resources"]})
+        handler._send_json(200, result)
     except runtime.HomeAssistantError as error:
         handler._send_ha_error(error)
 

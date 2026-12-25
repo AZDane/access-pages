@@ -1326,3 +1326,18 @@ body.layout-frame-mode #preview-toolbar { display: none !important; }
   border: 1px solid var(--line); color: var(--text); }
 
 .layout-save-actions { display: flex; gap: 10px; margin-left: auto; }
+
+.wall-qr-card { min-width: 0; text-align: center; }
+.wall-qr-content svg { display: block; width: 100%; max-width: 320px; aspect-ratio: 1; margin: 14px auto; background: white; border-radius: 8px; }
+.wall-qr-content p { overflow-wrap: anywhere; }
+.wall-qr-placeholder { padding: 20px 0; color: var(--muted, #aec0d9); }
+
+.wall-qr-content[hidden] { display:none; }
+.wall-qr-toggle { width:100%; text-align:left; }
+.wall-qr-toggle::after { content:" +"; float:right; }
+.wall-qr-toggle[aria-expanded="true"]::after { content:" −"; }
+
+.wall-qr-card { padding:12px; }
+.wall-qr-toggle { min-height:44px; padding:10px 12px; font-size:0.95rem; line-height:1.3; }
+
+.wall-qr-toggle > svg { vertical-align:middle; margin-right:8px; flex-shrink:0; }

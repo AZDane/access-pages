@@ -10,7 +10,8 @@ from pathlib import Path
 import re
 
 SQL_COUNTS = {'activity.py': 27, 'verification.py': 25, 'guest_resources.py': 56,
-              'upstream_cleanup.py': 6, 'layerv_broker.py': 7, 'schedules.py': 69}
+              'upstream_cleanup.py': 6, 'layerv_broker.py': 7, 'schedules.py': 69,
+              'wall_tablet.py': 4}
 FORBIDDEN_SQL = re.compile(r'\b(fts[345]|virtual|match|highlight|snippet|bm25|load_extension|attach)\b', re.I)
 
 

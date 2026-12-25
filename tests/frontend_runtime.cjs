@@ -62,15 +62,21 @@ class Element {
     this.value = "";
     this.open = false;
   }
-  addEventListener(name, callback) { this.listeners.set(name, callback); }
+  addEventListener(name, callback) {
+    const previous = this.listeners.get(name);
+    this.listeners.set(name, previous ? (...args) => Promise.all([previous(...args), callback(...args)]) : callback);
+  }
   checkValidity() { return this.value.includes("@"); }
   appendChild(child) { this.children.push(child); return child; }
   append(...children) { this.children.push(...children); }
+  prepend(...children) { this.children.unshift(...children); }
   replaceChildren(...children) {
     this.children = children.flatMap(child => child.isFragment ? child.children : [child]);
   }
   setAttribute(name, value) { this.attributes.set(name, value); }
   contains(element) { return this === element || this.children.some(child => child?.contains?.(element)); }
+  querySelector() { return new Element(); }
+  closest() { return new Element(); }
   querySelectorAll() { return []; }
   getAttribute(name) { return name === "src" ? this.src || null : this.attributes.get(name) || null; }
   removeAttribute(name) { this.attributes.delete(name); if (name === "src") this.src = ""; }
@@ -129,7 +135,7 @@ function harness(name, api) {
   class FakeDate extends Date { static now() { return clock.now; } }
   const context = vm.createContext({
     document, window, navigator: {onLine: true}, URL, URLSearchParams, structuredClone,
-    Date: FakeDate, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
+    Date: FakeDate, performance: {now: () => clock.now}, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     sessionStorage: {getItem() { return null; }, setItem() {}},
     history: {replaceState() {}},
     MutationObserver: class MutationObserver { observe() {} },
@@ -905,7 +911,7 @@ async function testGuestDraftAndValidation() {
   events = [{value: "initial_login"}];
   await preview(); await close(); assert.equal(confirms, 2, "A preview is not a successful save");
   previewEmpty = true; await preview();
-  assert.equal(e("schedule-date").getAttribute("aria-invalid"), "true");
+  assert.equal(e("schedule-start").getAttribute("aria-invalid"), "true");
   previewEmpty = false;
   overdue = true; await preview();
   const deliveryNotice = e("schedule-preview").children.find(child => child.className === "schedule-delivery-notice");
@@ -988,7 +994,8 @@ async function testScheduledGuestWorkflow() {
         rows.schedules[0].status = "enabled";
         return jsonResponse(200, {success: true});
       }
-      assert.equal(payload.action, "pause_all");
+      assert.equal(payload.action, "pause");
+      assert.ok(route.endsWith("/schedule_test"), "Pause scheduled guests must target only an email schedule");
       if (rows.schedules[0].status !== "revoked") rows.schedules[0].status = "paused";
       return jsonResponse(200, {success: true});
     }
@@ -1102,8 +1109,17 @@ async function testScheduledGuestWorkflow() {
   fixture.elements.get("schedule-kind").listeners.get("change")();
   assert.equal(fixture.elements.get("schedule-weekdays").classList.contains("hidden"), false);
   assert.equal(fixture.elements.get("schedule-date").required, false);
+  vm.runInContext(`Intl.DateTimeFormat = function () { return {
+    resolvedOptions: () => ({timeZone: "America/Los_Angeles"}), format: () => "local time"
+  }; };`, fixture.context);
+  rows.schedules.push({...structuredClone(rows.schedules[0]), id: "tablet_visit", guest_id: "tablet_guest", definition: {...rows.schedules[0].definition, channel: "tablet", label: "Room visit", email: ""}});
+  rows.guests.push({id: "tablet_guest", label: "Room visit", email: ""});
+  await vm.runInContext("loadSchedules()", fixture.context);
+  assert.ok(!descendants(fixture.elements.get("schedule-list")).some(e => e.textContent?.startsWith("Room visit")));
+  assert.ok(descendants(fixture.elements.get("tablet-visit-list")).some(e => e.textContent?.startsWith("Room visit")));
   await fixture.elements.get("pause-schedules").listeners.get("click")();
   assert.equal(rows.schedules[0].status, "paused");
+  assert.equal(rows.schedules[1].status, "enabled", "Pausing scheduled guests preserves tablet visits");
 }
 
 async function testExplicitFinishedSharing() {

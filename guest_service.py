@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from html import escape
+from localization import LANGUAGES, translate
+
 import json
 import http.client
 import mimetypes
@@ -33,9 +37,10 @@ BROKER_SOCKET = Path(os.environ.get(
     "HA_BROKER_GUEST_SOCKET", "/run/access-pages/ha-guest/http.sock"
 ))
 STATIC_DIR = Path("/app/static")
+TABLET_ROUTE = re.compile(r"/t/([a-z0-9][a-z0-9_-]{0,63})/(tablet_[A-Za-z0-9_-]{16})/(.*)")
 GUEST_ROUTE = re.compile(r"/g/([a-z0-9][a-z0-9_-]{0,63})/(grant_[A-Za-z0-9_-]{16})/(.*)")
 ASSETS = frozenset({
-    "guest-i18n.js", "guest-translations.json", "noto-sans-thai.ttf", "access.css", "themes.css", "access.js", "access-api.js", "home-assistant.png",
+    "vendor/qrcodegen.js", "guest-i18n.js", "guest-translations.json", "noto-sans-thai.ttf", "access.css", "themes.css", "access.js", "access-api.js", "home-assistant.png",
     "access-pages-mark.png", "access-pages-wordmark.png",
     "guest-access-lockup.png", "guest-access-mark-transparent.png",
     "layerv.png", "layerv-wordmark.png",
@@ -183,7 +188,7 @@ class GuestHandler(HealthHandler):
             cookies.load(values[0])
         except (CookieError, ValueError):
             return ""
-        token = cookies.get("access_pages_guest")
+        token = cookies.get("access_pages_tablet" if urlsplit(self.path).path.startswith("/t/") else "access_pages_guest")
         return token.value if token and re.fullmatch(r"[A-Za-z0-9_-]{16,128}", token.value) else ""
 
     def _asset(self, filename: str) -> None:
@@ -267,6 +272,9 @@ class GuestHandler(HealthHandler):
         if GUEST_MODE == "layerv" and not _connector_healthy():
             self._json(503, {"error": "Guest access temporarily unavailable"})
             return
+        if parsed.path.startswith("/t/"):
+            self._serve_tablet(method, parsed)
+            return
         match = GUEST_ROUTE.fullmatch(parsed.path)
         if (not match or not parsed.path.isascii() or "%" in parsed.path or
                 "\\" in parsed.path or any(part in {".", "..", ""}
@@ -307,6 +315,15 @@ class GuestHandler(HealthHandler):
                 "capability": capability, "page_id": page_id,
                 "grant_id": grant_id, "bootstrap": query["bootstrap"][0],
             })
+            if status == 200 and result.get("status") == "not_started":
+                language = result["language"]
+                starts = datetime.fromtimestamp(result["starts_at"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                heading = escape(translate("Your access has not started yet", language))
+                message = escape(translate("Your access starts on {start}. Please open this same link then.", language, start=starts))
+                html = (f'<!doctype html><html lang="{language}"><head><meta name="viewport" content="width=device-width, initial-scale=1">'
+                        f'<title>{heading}</title></head><body><main><h1>{heading}</h1><p>{message}</p></main></body></html>')
+                self._send(403, html.encode(), "text/html; charset=utf-8")
+                return
             if status != 200:
                 headers = ({"Retry-After": str(result["retry_after"])}
                            if result.get("retry_after") else None)
@@ -397,6 +414,75 @@ class GuestHandler(HealthHandler):
             self._send(200, result["body"], result["content_type"])
         else:
             self._json(200, result)
+
+
+    def _serve_tablet(self, method, parsed):
+        match = TABLET_ROUTE.fullmatch(parsed.path)
+        if GUEST_MODE != "local" or not match or parsed.query or "%" in parsed.path or "\\" in parsed.path:
+            self._json(404, {"error": "not found"})
+            return
+        page, tablet, suffix = match.groups()
+        claims = self.headers.get_all("X-Access-Pages-Page-ID", [])
+        caps = self.headers.get_all("X-Page-Capability", [])
+        if claims != [page] or len(caps) != 1:
+            self._json(401, {"error": "Invalid page identity"})
+            return
+        prefix = f"/t/{page}/{tablet}/"
+        session = self._cookie()
+        def cookie(value):
+            return f"access_pages_tablet={value}; Path={prefix}; Secure; HttpOnly; SameSite=Strict; Max-Age=34560000"
+        if method == "POST" and suffix == "pair":
+            if self.headers.get("X-Guest-Request") != "1":
+                raise ValueError("Invalid pairing request")
+            body = self._payload()
+            if set(body) != {"pair"}:
+                raise ValueError("Invalid pairing request")
+            status, result = _broker_tablet(caps[0], page, {"tablet_id": tablet, "secret": body["pair"], "operation": "pair"})
+            if status == 200:
+                self._json(200, {"paired": True}, {"Set-Cookie": cookie(result["session"])})
+            else:
+                self._json(status, {"error": "Pairing expired, already used or revoked. Ask the owner to pair this tablet again."})
+            return
+        if method == "GET" and suffix == "static/tablet-pair.js":
+            self._send(200, (STATIC_DIR / "tablet-pair.js").read_bytes(), "text/javascript")
+            return
+        if method == "GET" and not suffix and not session:
+            html = ('<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1">'
+                    f'<base href="{prefix}"><title>Pair wall tablet</title></head><body>'
+                    '<h1>Pair wall tablet</h1><p id="pair-status">Open the one-time pairing link supplied by the owner.</p>'
+                    '<button id="pair-tablet" hidden>Pair this tablet</button><script type="module" src="static/tablet-pair.js"></script></body></html>')
+            self._send(200, html.encode(), "text/html; charset=utf-8")
+            return
+        request = {"tablet_id": tablet, "secret": session, "operation": "status"}
+        if method == "GET" and (not suffix or suffix.startswith("static/")):
+            status, _ = _broker_tablet(caps[0], page, request)
+            if status != 200:
+                self._json(status, {"error": "Tablet enrollment unavailable. Ask the owner to pair again."})
+                return
+            if not suffix:
+                html = (STATIC_DIR / "access.html").read_text().replace('<html lang="en">', f'<html lang="en" data-page-id="{page}" data-wall-tablet="true">', 1)
+                html = render_guest_provider(html, "local").replace('src="/static/', f'src="{prefix}static/').replace('href="/static/', f'href="{prefix}static/')
+                html = html.replace('<head>', f'<head><base href="{prefix}">', 1)
+                self._send(200, render_theme(html).encode(), "text/html; charset=utf-8", {"Set-Cookie": cookie(session)})
+            elif suffix == "static/vendor/qrcodegen.js":
+                self._send(200, (STATIC_DIR / "vendor/qrcodegen.js").read_bytes(), "text/javascript")
+            else:
+                self._asset(suffix.removeprefix("static/"))
+            return
+        api = f"api/access/{page}"
+        if method == "GET" and suffix == api:
+            request['operation'] = 'view'
+        elif method == "POST" and suffix.startswith(api + '/'):
+            tail = suffix[len(api) + 1:].split('/')
+            if len(tail) != 2 or not all(re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', x) for x in tail) or self.headers.get('X-Guest-Request') != '1':
+                raise ValueError('Invalid tablet action')
+            body = self._payload()
+            request.update(operation='action', visit=body.get('visit'), resource_id=tail[0], action_id=tail[1], parameters=body.get('parameters', {}), proximity=body.get('proximity'))
+        else:
+            self._json(404, {'error': 'not found'})
+            return
+        status, result = _broker_tablet(caps[0], page, request)
+        self._json(status, result if status == 200 else {'error': 'Tablet access unavailable'}, {"Set-Cookie": cookie(session)} if status == 200 else None)
 
 
 class GuestSocketServer(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
@@ -620,6 +706,12 @@ def _broker_guest_auth_scoped(path: str, payload: dict) -> tuple[int, dict]:
             ):
                 raise RuntimeError("Guest broker returned invalid challenge status")
             return 200, result
+        if path == "/broker-bootstrap" and isinstance(result, dict) and result.get("status") == "not_started":
+            if (set(result) != {"status", "starts_at", "language"}
+                    or type(result["starts_at"]) is not int or not 0 < result["starts_at"] < 253402300800
+                    or result["language"] not in LANGUAGES):
+                raise RuntimeError("Guest broker returned invalid pending invitation")
+            return 200, result
         expected = {"page_id", "grant_id", "expires_at", "status"}
         if field_name == "bootstrap":
             expected.add("session")
@@ -656,6 +748,40 @@ def main() -> None:
         SOCKET_PATH.chmod(0o660)
         server.serve_forever()
 
+
+
+def _broker_tablet(capability, page_id, payload):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", capability):
+        raise ValueError("Invalid page capability")
+    action = payload.get("operation") == "action"
+    timing = lifetime.CURRENT.get()
+    if action:
+        if timing is None:
+            raise ValueError("Missing action lifetime")
+        timing.operation = "action"
+        timing.action_deadline = True
+        lifetime.action_remaining(20)
+    body = json.dumps(payload).encode('ascii')
+    route = '/guest/v1/tablet-action' if action else '/guest/v1/tablet'
+    with _connect_broker() as connection:
+        connection.settimeout(lifetime.action_remaining(20))
+        connection.sendall((f"POST {route} HTTP/1.1\r\nHost: guest-broker\r\n"
+                            f"X-Page-Capability: {capability}\r\nX-Access-Pages-Page-ID: {page_id}\r\n"
+                            + (timing.headers() if timing else '')
+                            + f"Content-Length: {len(body)}\r\n\r\n").encode('ascii') + body)
+        response = http.client.HTTPResponse(connection)
+        response.begin()
+        diagnostics.receive_stages(response.getheader(diagnostics.STAGES))
+        raw = response.read(262145)
+        if len(raw) > 262144:
+            raise ValueError('Tablet response too large')
+        result = json.loads(raw, object_pairs_hook=_unique_object_pairs)
+        if not isinstance(result, dict):
+            raise ValueError('Invalid tablet broker response')
+        if response.status == 200 and payload.get('operation') == 'pair':
+            if set(result) != {'session'} or not isinstance(result['session'], str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}', result['session']):
+                raise ValueError('Invalid tablet pairing response')
+        return response.status, result
 
 if __name__ == "__main__":
     main()
