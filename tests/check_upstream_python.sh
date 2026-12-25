@@ -14,7 +14,9 @@ http_commit=095a8c223edea836e093e11c96bbc324a8e73ad8
 archive_sha=dfca5a2de0f4bc61eb6e506c43a201199627532e215ba7fd84e8a6d3d22c9950
 imap_sha=424a1554cdf016cb36e040c896d0e1d6b952b85598256f6a40d2f5423017dd98
 http_sha=25f6e2b43ac1605a891922ff46d0c1277082d304aa8529f487c12c5871ca3589
-curl --fail --location --proto '=https' --tlsv1.2 --max-time 90 --retry 3 --retry-delay 2 --retry-max-time 180 \
+# The pinned archive is about 35 MB; slow but progressing GitHub transfers can
+# exceed 90 seconds. Keep a bounded allowance and verify the same exact hash.
+curl --fail --location --proto '=https' --tlsv1.2 --max-time 300 --retry 3 --retry-delay 2 --retry-max-time 600 \
   "https://codeload.github.com/python/cpython/tar.gz/$commit" -o "$workspace/source.tar.gz"
 curl --fail --location --proto '=https' --tlsv1.2 --max-time 90 --retry 3 --retry-delay 2 --retry-max-time 180 \
   "https://raw.githubusercontent.com/python/cpython/$imap_commit/Lib/test/test_imaplib.py" -o "$workspace/test_imaplib.py"

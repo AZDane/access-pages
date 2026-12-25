@@ -91,6 +91,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-coverage-${{ github.sha }}
+          retention-days: 14
           path: coverage.xml
           if-no-files-found: error
 
@@ -141,6 +142,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: go-coverage-${{ github.sha }}
+          retention-days: 14
           path: coverage-go.out
           if-no-files-found: error
 
@@ -200,7 +202,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.0
 
       - name: Retain OCI images and attestations locally
-        uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5
+        uses: docker/setup-docker-action@73d4724fbf5a35e09681793722cf06186c27f833 # v5
         with:
           daemon-config: '{"features":{"containerd-snapshotter":true}}'
 
@@ -300,7 +302,7 @@ jobs:
             runtime-standalone/
             runtime-app/
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 14
 
       - name: Validate packaged application
         run: bash tests/check_packaged_image.sh access-pages-app:${{ matrix.arch }} ${{ matrix.arch }}
