@@ -29,6 +29,118 @@ from verification import VerificationStore
 
 
 class HomeAssistantBrokerPolicyTests(unittest.TestCase):
+    def test_apple_tv_profile_matches_working_remote_commands(self):
+        resource = {"entity_id": "remote.living_room_3", "domain": "remote",
+                    "remote_profile": "apple_tv"}
+        commands = {
+            "command_up": "up", "command_down": "down",
+            "command_left": "left", "command_right": "right",
+            "command_select": "select", "command_back": "menu",
+            "command_home": "home", "command_play_pause": "play_pause",
+            "command_volume_up": "volume_up", "command_volume_down": "volume_down",
+        }
+        resource["actions"] = [{"id": service, "service": service, "name": service}
+                               for service in commands]
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [{"entity_id": "remote.living_room_3",
+                                               "state": "on", "attributes": {}}]
+            for service, command in commands.items():
+                with self.subTest(service=service):
+                    self.assertEqual(
+                        ha_broker._service_data(resource, {"service": service}, {}),
+                        {"command": command},
+                    )
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker._service_data(resource, {"service": "command_mute"}, {})
+
+    def test_sony_bravia_profile_uses_fixed_model_commands(self):
+        resource = {"id": "sony", "entity_id": "remote.sony_tv", "domain": "remote",
+                    "remote_profile": "sony_bravia", "actions": [
+                        {"id": service, "service": service, "name": service}
+                        for service in ("command_up", "command_select", "command_back",
+                                        "command_play_pause", "command_volume_up")
+                    ]}
+        state = {"entity_id": "remote.sony_tv", "state": "on", "attributes": {}}
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [state]
+            expected = {
+                "command_up": "Up", "command_select": "Confirm",
+                "command_back": "Return", "command_play_pause": "PlayPause",
+                "command_volume_up": "VolumeUp",
+            }
+            for service, command in expected.items():
+                action = next(item for item in resource["actions"] if item["service"] == service)
+                with self.subTest(service=service):
+                    self.assertEqual(ha_broker._service_data(resource, action, {}),
+                                     {"command": command})
+                    with self.assertRaises(ha_broker.BrokerPolicyError):
+                        ha_broker._service_data(resource, action, {"command": "HOME"})
+
+    def test_remote_keys_are_fixed_and_each_requires_a_saved_grant(self):
+        resource = {"id": "tv", "entity_id": "remote.tv", "domain": "remote",
+                    "actions": [{"id": "command_up", "service": "command_up", "name": "Up"}]}
+        state = {"entity_id": "remote.tv", "state": "on", "attributes": {}}
+        with patch("ha_broker.HA_CLIENT") as client, patch("ha_broker._page", return_value={
+            "resources": [resource],
+        }):
+            client.get_states.return_value = [state]
+            self.assertEqual(ha_broker._service_data(resource, resource["actions"][0], {}),
+                             {"command": "DPAD_UP"})
+            for payload in ({"command": "HOME"}, {"hold_secs": 2},
+                            {"entity_id": "remote.other"}):
+                with self.subTest(payload=payload), self.assertRaises(ha_broker.BrokerPolicyError):
+                    ha_broker.execute_page_action("page", "tv", "command_up", payload)
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker.execute_page_action("page", "tv", "command_home", {})
+            client.call_service.assert_not_called()
+            ha_broker.execute_page_action("page", "tv", "command_up", {})
+            client.call_service.assert_called_once_with(
+                "remote", "send_command", "remote.tv", {"command": "DPAD_UP"},
+            )
+            state["state"] = "unavailable"
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker.execute_page_action("page", "tv", "command_up", {})
+
+    def test_media_mute_requires_boolean_and_live_feature(self):
+        resource = {"id": "tv", "entity_id": "media_player.tv", "domain": "media_player",
+                    "actions": [{"id": "volume_mute", "service": "volume_mute"}]}
+        action = resource["actions"][0]
+        state = {"entity_id": "media_player.tv", "state": "on",
+                 "attributes": {"supported_features": 8}}
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [state]
+            for supplied in ({}, {"is_volume_muted": 1}, {"is_volume_muted": "true"},
+                             {"is_volume_muted": True, "extra": "x"}):
+                with self.subTest(supplied=supplied), self.assertRaises(ha_broker.BrokerPolicyError):
+                    ha_broker._service_data(resource, action, supplied)
+            self.assertEqual(ha_broker._service_data(resource, action,
+                                                     {"is_volume_muted": True}),
+                             {"is_volume_muted": True})
+            state["attributes"]["supported_features"] = 0
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker._service_data(resource, action, {"is_volume_muted": False})
+            client.call_service.assert_not_called()
+
+    def test_media_source_requires_saved_action_and_live_option(self):
+        resource = {"id": "tv", "entity_id": "media_player.tv", "domain": "media_player",
+                    "actions": [{"id": "select_source", "service": "select_source"}]}
+        state = {"entity_id": "media_player.tv", "state": "on", "attributes": {
+            "supported_features": 2048, "source_list": ["AUX1", "HDMI 1"],
+        }}
+        with patch("ha_broker.HA_CLIENT") as client:
+            client.get_states.return_value = [state]
+            for supplied in ({}, {"source": "Unknown"}, {"source": 1},
+                             {"source": "AUX1", "entity_id": "media_player.other"}):
+                with self.subTest(supplied=supplied), self.assertRaises(ha_broker.BrokerPolicyError):
+                    ha_broker._service_data(resource, resource["actions"][0], supplied)
+            self.assertEqual(ha_broker._service_data(resource, resource["actions"][0],
+                                                     {"source": "HDMI 1"}),
+                             {"source": "HDMI 1"})
+            state["attributes"]["source_list"] = ["AUX1"]
+            with self.assertRaises(ha_broker.BrokerPolicyError):
+                ha_broker._service_data(resource, resource["actions"][0], {"source": "HDMI 1"})
+            client.call_service.assert_not_called()
+
     def test_guest_page_capability_resolves_only_one_current_page(self):
         token = "synthetic-page-capability-123456"
         registry = Path(self.temporary.name) / "guest-registry.json"
@@ -88,6 +200,7 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
                     (token, "guest", "/v1/states", 404),
                     (token, "guest", "/v1/page-action", 404),
                     (token, "guest", "/v1/discovery", 404),
+                    (token, "guest", "/v1/page-areas", 404),
                     (token, "guest", "/v1/send-notification", 404),
                 ):
                     with self.subTest(supplied=supplied, claim=claim, route=route):
@@ -229,6 +342,59 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
                     self.assertIn(b"light.one", response.read())
                     connection.close()
                     client.discover_entities.assert_called_once_with(force=False)
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_admin_area_route_uses_only_saved_page_entities(self):
+        page = self.store.load("guest")
+        page["group_by_area"] = True
+        self.store.replace("guest", page)
+        with (patch("ha_broker.PAGE_STORE", self.store),
+              patch("ha_broker.HA_CLIENT") as client,
+              ThreadingHTTPServer(("127.0.0.1", 0), ha_broker.Handler) as listener):
+            client.get_selected_entity_areas.return_value = {
+                "light.allowed": {"area_id": "office", "area_name": "Office"},
+            }
+            thread = threading.Thread(target=listener.serve_forever)
+            thread.start()
+            try:
+                connection = http.client.HTTPConnection("127.0.0.1", listener.server_port)
+                connection.request("POST", "/v1/page-areas",
+                                   body=json.dumps({"page_id": "guest"}), headers={
+                                       "X-Broker-Role": "admin",
+                                       "X-Broker-Token": "synthetic-admin-broker-token",
+                                   })
+                response = connection.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(set(json.loads(response.read())), {"light.allowed"})
+                connection.close()
+                client.get_selected_entity_areas.assert_called_once_with({"light.allowed"})
+            finally:
+                listener.shutdown()
+                thread.join()
+
+    def test_admin_action_failure_exposes_status_but_not_upstream_body(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), ha_broker.Handler) as server:
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            try:
+                with patch("ha_broker.execute_page_action", side_effect=HomeAssistantError(
+                    "private upstream text", status=400, detail="private-token",
+                )):
+                    connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
+                    connection.request("POST", "/v1/page-action", body="{}", headers={
+                        "X-Broker-Role": "admin",
+                        "X-Broker-Token": "synthetic-admin-broker-token",
+                    })
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 502)
+                    body = response.read()
+                    self.assertEqual(json.loads(body), {
+                        "error": "Home Assistant failed", "ha_status": 400,
+                    })
+                    self.assertNotIn(b"private-token", body)
+                    connection.close()
             finally:
                 server.shutdown()
                 thread.join()
@@ -481,6 +647,7 @@ class HomeAssistantBrokerPolicyTests(unittest.TestCase):
 
     def test_broker_derives_upstream_target_from_saved_policy(self):
         """Keep native HA authority out of the caller-controlled protocol."""
+        self.client.get_states.return_value[0]["attributes"]["supported_color_modes"] = ["brightness"]
         with (
             patch("ha_broker.PAGE_STORE", self.store),
             patch("ha_broker.HA_CLIENT", self.client),

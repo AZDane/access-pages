@@ -8,9 +8,12 @@ import tempfile
 import unittest
 
 from security.applicability_decisions import (
-    QURL_ADVISORIES, REVIEWED_CVES, digest, verify, verify_glibc_consumers, verify_qurl,
+    GLIBC_FIXES, GLIBC_PACKAGES, GLIBC_RECIPE, GLIBC_SOURCE, REVIEWED_CVES,
+    digest, verify, verify_expat_consumers, verify_glibc_fixes,
+    verify_glibc_consumers, verify_qurl,
 )
-from security.advisory_scope import advisory_fingerprint, finding_fingerprint
+from security.advisory_scope import advisory_fingerprint
+from security.sqlite_fts_review import SQL_COUNTS, verify_sqlite_fts
 
 
 class ApplicabilityDecisionTests(unittest.TestCase):
@@ -23,22 +26,39 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         self.image = 'sha256:' + 'a' * 64
         self.policy = json.loads(Path('packaging/minimal/applicability.json').read_text())
         self.now = datetime.fromisoformat(self.policy['reviewed_at']) + timedelta(hours=12)
-        self.policy['decisions'] = {cve: {'disposition': 'unreachable', 'reason': 'fixture'}
-                                    for cve in REVIEWED_CVES}
         for name in self.policy['controls_sha256']:
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b'reviewed control')
             self.policy['controls_sha256'][name] = digest(path.read_bytes())
+        files = {}
+        for filename, count in {**{f'{i}.py': 0 for i in range(20)}, **SQL_COUNTS}.items():
+            source = ('db.execute("SELECT 1")\n' * count).encode()
+            (self.root / filename).write_bytes(source)
+            files['/app/' + filename] = digest(source)
         runtime = {'schema': 1, 'architecture': 'amd64',
-                   'application': {'files': {'/app/a.py': 'b' * 64}},
+                   'application': {'files': files, 'imports': {name: [] for name in files},
+                                   'calls': {name: [] for name in files}},
                    'qurl': {'sha256': 'c' * 64, 'function_count': 2000},
                    'commands': dict.fromkeys(('sqlite3', 'xmlwf', 'sh', 'bash', 'openssl')),
                    'library_and_config_sha256': {'ssl.py': 'd' * 64},
+                   'glibc_provenance': {
+                       name: {'sha256': 'd' * 64, 'components': sorted([
+                           [name, '2.44-r38'], ['glibc-2.44.yaml', GLIBC_RECIPE],
+                           ['gnutools/glibc', GLIBC_SOURCE]])} for name in GLIBC_PACKAGES},
                    'python_tls': {'default_ciphers': ['TLS_AES_256_GCM_SHA384']}}
         self.write('runtime.json', runtime)
-        self.write('native.json', [{'path': '/reviewed/fixture', 'sha256': 'e' * 64,
-                                    'undefined': [], 'needed': []}])
+        self.write('native.json', [
+            {'path': '/usr/lib/libsqlite3.so.3.55.0', 'sha256': 'e' * 64, 'undefined': [], 'needed': []},
+            {'path': '/usr/lib/python3.15/lib-dynload/_sqlite3.cpython-315-x86_64-linux-gnu.so',
+             'sha256': 'e' * 64, 'undefined': [], 'needed': ['libsqlite3.so.0']},
+            {'path': '/usr/lib/libc.so.6', 'sha256': 'e' * 64, 'undefined': [], 'needed': []},
+            {'path': '/usr/lib/ld-linux-x86-64.so.2', 'sha256': 'd' * 64, 'undefined': [], 'needed': []},
+            {'path': '/usr/lib/libexpat.so.1.14.0', 'sha256': 'e' * 64,
+             'undefined': [], 'needed': []},
+            {'path': '/usr/lib/python3.15/lib-dynload/pyexpat.cpython-315-x86_64-linux-gnu.so',
+             'sha256': 'f' * 64, 'undefined': [], 'needed': ['libexpat.so.1']},
+        ])
         inputs = {name: digest((self.evidence / name).read_bytes())
                   for name in ('runtime.json', 'native.json')}
         collectors = {}
@@ -47,7 +67,12 @@ class ApplicabilityDecisionTests(unittest.TestCase):
             path.write_bytes(b'reviewed collector')
             collectors[name] = digest(path.read_bytes())
         self.publisher = {f'CGA-test-{i}': {'id': f'CGA-test-{i}', 'upstream': [cve], 'affected': []}
-                          for i, cve in enumerate(sorted(REVIEWED_CVES))}
+                          for i, cve in enumerate(sorted(REVIEWED_CVES - GLIBC_FIXES))}
+        for cve in GLIBC_FIXES:
+            for package in GLIBC_PACKAGES:
+                key = f'CGA-test-{package}-{cve}'
+                self.publisher[key] = {'id': key, 'upstream': [cve],
+                                       'affected': [{'package': {'name': package}}]}
         self.policy['architectures']['amd64'] = {
             'inputs_sha256': inputs, 'collector_sha256': collectors,
             'advisories': {key: {'cve': value['upstream'][0], 'sha256': advisory_fingerprint(value)}
@@ -150,6 +175,108 @@ class ApplicabilityDecisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check()
 
+    def test_sqlite_fts_rejects_dynamic_sql_extensions_and_changed_consumers(self):
+        runtime = json.loads((self.evidence / 'runtime.json').read_text())
+        native = json.loads((self.evidence / 'native.json').read_text())
+        verify_sqlite_fts(runtime, native, self.root)
+        source = self.root / 'activity.py'
+        original = source.read_bytes()
+        cases = [b'db.execute("SELECT 1")', b'db.execute(user_sql)', b'db.execute("CREATE VIRTUAL TABLE x USING fts5(y)")',
+                 b'db.execute("SELECT highlight(x,0) FROM x")', b'db.load_extension("module")',
+                 b'db.deserialize(data)', b'import ctypes', b'db.execute("ATTACH DATABASE x AS y")']
+        for bad in cases:
+            with self.subTest(source=bad):
+                source.write_bytes(original + bad)
+                runtime['application']['files']['/app/activity.py'] = digest(source.read_bytes())
+                with self.assertRaises(ValueError):
+                    verify_sqlite_fts(runtime, native, self.root)
+        source.write_bytes(original)
+        runtime['application']['files']['/app/activity.py'] = digest(original)
+        runtime['commands']['sqlite3'] = '/usr/bin/sqlite3'
+        with self.assertRaises(ValueError):
+            verify_sqlite_fts(runtime, native, self.root)
+        runtime['commands']['sqlite3'] = None
+        with self.assertRaises(ValueError):
+            verify_sqlite_fts(runtime, native + [{'path': '/app/new', 'needed': ['libsqlite3.so.0']}], self.root)
+        source.write_bytes(original + b'\n')
+        with self.assertRaises(ValueError):
+            verify_sqlite_fts(runtime, native, self.root)
+
+    def test_fts_paths_rejected_with_unchanged_sql_counts_and_rebound_source(self):
+        runtime = json.loads((self.evidence / 'runtime.json').read_text())
+        native = json.loads((self.evidence / 'native.json').read_text())
+        source = self.root / 'activity.py'
+        original = source.read_bytes()
+        for sql in (
+            "CREATE VIRTUAL TABLE search USING fts5(body)",
+            "SELECT rowid FROM search WHERE search MATCH 'prefix*'",
+            "SELECT highlight(search, 0, '', '') FROM search",
+            "CREATE VIRTUAL TABLE terms USING fts5vocab(search, 'row')",
+        ):
+            with self.subTest(sql=sql):
+                source.write_bytes(original.replace(b'SELECT 1', sql.encode(), 1))
+                runtime['application']['files']['/app/activity.py'] = digest(source.read_bytes())
+                with self.assertRaisesRegex(ValueError, 'Dynamic or FTS-capable SQL'):
+                    verify_sqlite_fts(runtime, native, self.root)
+
+    def test_expat_review_rejects_new_xml_import_or_native_consumer(self):
+        runtime = json.loads((self.evidence / 'runtime.json').read_text())
+        native = json.loads((self.evidence / 'native.json').read_text())
+        verify_expat_consumers(runtime, native)
+        runtime['application']['imports']['/app/0.py'] = ['xml.etree.ElementTree']
+        with self.assertRaises(ValueError):
+            verify_expat_consumers(runtime, native)
+        runtime['application']['imports']['/app/0.py'] = []
+        native.append({'path': '/usr/local/bin/xml-consumer', 'needed': ['libexpat.so.1']})
+        with self.assertRaises(ValueError):
+            verify_expat_consumers(runtime, native)
+
+    def test_expat_decisions_reject_rebound_xml_and_dynamic_import_paths(self):
+        # Even a re-pinned source inventory cannot approve a new parser path.
+        original = json.loads((self.evidence / 'runtime.json').read_text())
+        for field, name in (
+            ('imports', 'xml.parsers.expat'), ('imports', 'pyexpat'),
+            ('calls', 'xml.parsers.expat.ParserCreate'),
+            ('calls', 'pyexpat.ParserCreate'), ('calls', '__import__'),
+            ('calls', 'importlib.import_module'),
+        ):
+            with self.subTest(field=field, name=name):
+                runtime = deepcopy(original)
+                runtime['application'][field]['/app/0.py'] = [name]
+                self.write('runtime.json', runtime)
+                new_hash = digest((self.evidence / 'runtime.json').read_bytes())
+                self.observed['inputs_sha256']['runtime.json'] = new_hash
+                self.policy['architectures']['amd64']['inputs_sha256']['runtime.json'] = new_hash
+                self.save()
+                with self.assertRaisesRegex(ValueError, 'XML'):
+                    self.check()
+
+    def test_vendor_fix_needs_every_glibc_component_and_matching_loader(self):
+        runtime = json.loads((self.evidence / 'runtime.json').read_text())
+        native = json.loads((self.evidence / 'native.json').read_text())
+        with self.assertRaisesRegex(ValueError, 'native inventory'):
+            verify_glibc_fixes(runtime, native, 'arm64')
+        for name in GLIBC_PACKAGES:
+            altered = deepcopy(runtime)
+            altered['glibc_provenance'][name]['components'][-1][1] = 'different source'
+            with self.assertRaisesRegex(ValueError, 'Unreviewed glibc'):
+                verify_glibc_fixes(altered, native, 'amd64')
+            del altered['glibc_provenance'][name]
+            with self.assertRaisesRegex(ValueError, 'Incomplete glibc'):
+                verify_glibc_fixes(altered, native, 'amd64')
+
+    def test_glibc_records_cannot_be_dropped_or_reclassified(self):
+        cve = 'CVE-2026-145112'
+        self.policy['decisions'][cve]['disposition'] = 'unreachable'
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'Unreviewed applicability'):
+            self.check()
+        self.policy['decisions'][cve]['disposition'] = 'vendor_fixed'
+        del self.policy['architectures']['amd64']['advisories']['CGA-test-ld-linux-2.44-' + cve]
+        self.save()
+        with self.assertRaisesRegex(ValueError, 'Missing glibc'):
+            self.check()
+
     def test_glibc_aliases_internal_entrypoints_and_loaded_forms_require_review(self):
         for symbol in ('__isoc23_vswscanf', '__nldbl_vfwscanf', 'rpmatch', 'advance',
                        'step', '__re_compile_pattern', 're_search_2', 'regexec',
@@ -178,66 +305,38 @@ class ApplicabilityDecisionTests(unittest.TestCase):
                                    'undefined': [], 'needed': ['libstdc++.so.6']}])
 
 
-class QurlApplicabilityTests(unittest.TestCase):
+class QurlInventoryTests(unittest.TestCase):
     def setUp(self):
-        self.runtime = {'qurl': {'html_functions': [], 'openpgp_functions': [], 'function_count': 2000}}
-        self.advisories = {key: {'id': key, 'aliases': [value], 'affected': []}
-                           for key, value in QURL_ADVISORIES.items()}
-        findings = [{'VulnerabilityID': value, 'Severity': 'HIGH', 'PkgName': 'reviewed-fixture'}
-                    for value in QURL_ADVISORIES.values()]
-        self.policy = {'advisories': {key: advisory_fingerprint(value) for key, value in self.advisories.items()},
-                       'findings': {v['VulnerabilityID']: finding_fingerprint(v) for v in findings}}
-        targets = ['usr/local/bin/qurl', 'app/third_party_licenses/qurl-4.2.0-linux-amd64.spdx.json',
-                   'app/third_party_licenses/qurl-4.2.0-linux-arm64.spdx.json']
-        self.report = {'Results': [{'Type': 'gobinary', 'Target': target,
-                                   'Vulnerabilities': deepcopy(findings)} for target in targets]}
+        self.report = {'Results': []}
+        for path in ['usr/local/bin/qurl', 'app/third_party_licenses/qurl-4.11.2-linux-amd64.spdx.json',
+                     'app/third_party_licenses/qurl-4.11.2-linux-arm64.spdx.json']:
+            version = 'v4.11.2' if path.endswith('/qurl') else 'v1.8.1-0.20261219090131-893c572fcac3'
+            packages = {'stdlib': 'v1.27.5', 'github.com/layervai/qurl-connector': 'v0.14.13',
+                        'golang.org/x/net': 'v0.64.0', 'github.com/layervai/qurl-integrations': version}
+            self.report['Results'].append({'Type': 'gobinary', 'Target': path,
+                'Packages': [{'Name': k, 'Version': v} for k, v in packages.items()]})
 
-    def check(self):
-        return verify_qurl(self.report, self.runtime, self.policy, self.advisories)
-
-    def test_only_exact_reviewed_target_findings_are_assessed(self):
-        self.report['Results'].append({'Type': 'gobinary', 'Target': 'new-binary',
-                                      'Vulnerabilities': deepcopy(self.report['Results'][0]['Vulnerabilities'])})
-        result = self.check()
-        self.assertEqual(len(result['finding_targets']), 9)
-        self.assertNotIn('new-binary', {row[0] for row in result['finding_targets']})
-
-    def test_changed_linkage_or_incomplete_function_table_fails(self):
-        for field, value in [('html_functions', ['golang.org/x/net/html.Render']),
-                             ('openpgp_functions', ['golang.org/x/crypto/openpgp.ReadMessage']),
-                             ('function_count', 2)]:
-            with self.subTest(field=field):
-                original = self.runtime['qurl'][field]
-                self.runtime['qurl'][field] = value
-                with self.assertRaises(ValueError):
-                    self.check()
-                self.runtime['qurl'][field] = original
-
-    def test_changed_official_scope_fails_even_when_scanner_is_unchanged(self):
-        self.advisories['GO-2026-6860']['new_scope'] = 'expanded'
-        with self.assertRaises(ValueError):
-            self.check()
-
-    def test_official_advisory_metadata_does_not_require_reapproval(self):
-        self.advisories['GO-2026-6860']['references'] = [{'url': 'https://example.com'}]
-        self.check()
-
-    def test_missing_duplicate_and_changed_findings_fail(self):
-        original = deepcopy(self.report)
-        for operation in ('missing', 'duplicate', 'changed', 'changed_duplicate'):
-            with self.subTest(operation=operation):
-                self.report = deepcopy(original)
-                findings = self.report['Results'][0]['Vulnerabilities']
-                if operation == 'missing':
-                    findings.pop()
-                elif operation == 'duplicate':
-                    findings.append(deepcopy(findings[0]))
-                elif operation == 'changed':
-                    findings[0]['Severity'] = 'CRITICAL'
-                else:
-                    findings.append({**findings[0], 'Severity': 'CRITICAL'})
-                with self.assertRaises(ValueError):
-                    self.check()
+    def test_requires_both_inventories_and_executable(self):
+        self.assertEqual(verify_qurl(self.report)['version'], '4.11.2')
+        for index in range(3):
+            for change in ('missing', 'duplicate', 'downgrade', 'wrong_type', 'mismatch', 'wrong_release'):
+                with self.subTest(index=index, change=change), self.assertRaises(ValueError):
+                    report = deepcopy(self.report)
+                    rows = report['Results']
+                    row = rows[index]
+                    if change == 'missing':
+                        rows.pop(index)
+                    elif change == 'duplicate':
+                        rows.append(row)
+                    elif change == 'downgrade':
+                        row['Packages'][0]['Version'] = 'v1.26.11'
+                    elif change == 'wrong_type':
+                        row['Type'] = 'unknown'
+                    elif change == 'wrong_release':
+                        row['Packages'][-1]['Version'] = 'v4.2.0'
+                    else:
+                        row['Packages'].append({'Name': 'extra', 'Version': 'v1'})
+                    verify_qurl(report)
 
 
 if __name__ == '__main__':

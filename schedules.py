@@ -22,6 +22,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from email_delivery import EmailConfigError, guest_invitation_email_content, send_email, validate_email
 from invitations import invitation_grant
+from localization import LANGUAGES, translate
 from layerv import BrokerLayerVClient, LayerVError
 from pages import PageConfigError, PageNotFoundError, validate_notifications, validate_page_id
 
@@ -32,6 +33,7 @@ MAX_SCHEDULES = 200
 # have a separate one-day provider limit; do not apply that to registered accounts.
 QURL_MAX_LIFETIME_DAYS = min(30, int(os.getenv("QURL_MAX_LIFETIME_DAYS", "30")))
 TERMINAL = {"accepted", "ended", "skipped", "failed", "cancelled"}
+MAX_REPLACEMENTS = 3
 
 
 def stamp(value):
@@ -86,17 +88,36 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
     kind = payload.get("kind")
     if kind not in {"once", "weekly"}:
         raise ValueError("Choose a one-time or weekly schedule")
-    result = {"label": label, "email": validate_email(payload.get("email")),
+    channel = payload.get("channel", "email")
+    if channel not in {"email", "tablet"}:
+        raise ValueError("Choose email or Wall Tablet delivery")
+    start_now = payload.get("start_now", False)
+    if type(start_now) is not bool or (start_now and (channel != "tablet" or kind != "once" or now is None)):
+        raise ValueError("Start now is available only for a one-time Wall Tablet guest")
+    if start_now:
+        local = datetime.fromtimestamp(now, ZoneInfo(zone))
+        payload = {**payload, "date": local.date().isoformat(), "start_time": local.strftime("%H:%M")}
+    result = {"channel": channel, "label": label, "email": validate_email(payload.get("email")) if channel == "email" else "",
               "timezone": zone, "kind": kind}
+    if start_now:
+        result["start_now_at"] = now
+    language = payload.get("language", "en")
+    if language not in LANGUAGES:
+        raise ValueError("Unsupported guest language")
+    result["language"] = language
     delivery = payload.get("delivery", default_delivery)
     if delivery not in {"immediate", "day_before", "hour_before", "at_start"} or (kind == "weekly" and delivery == "immediate"):
         raise ValueError("Choose a valid invitation delivery time")
     result["delivery"] = delivery
+    if channel == "tablet" and delivery != "at_start":
+        raise ValueError("Wall Tablet delivery starts with the visit")
     for key, default in (("next_day", False), ("verification_required", True), ("one_time_use", False)):
         value = payload.get(key, default)
         if type(value) is not bool:
             raise ValueError(f"Invalid {key}")
         result[key] = value
+    if channel == "tablet" and (result["verification_required"] or result["one_time_use"]):
+        raise ValueError("Wall Tablet visits require reusable invitations without email verification")
     for key in ("start_time", "end_time"):
         value = payload.get(key, "")
         if not isinstance(value, str) or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value):
@@ -104,16 +125,30 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
         result[key] = value
     start = wall_time.fromisoformat(result["start_time"])
     end = wall_time.fromisoformat(result["end_time"])
-    minutes = (end.hour - start.hour) * 60 + end.minute - start.minute + 1440 * result["next_day"]
-    if not 2 <= minutes <= 1440:
-        raise ValueError("Access must last 2 minutes to 24 hours; use Ends next day for overnight access")
-    for key in ("date", "first_date", "last_date"):
+    for key in ("date", "end_date", "first_date", "last_date"):
         value = payload.get(key) or ""
         if not isinstance(value, str) or (value and date.fromisoformat(value).isoformat() != value):
             raise ValueError("Invalid schedule date")
         result[key] = value
     if kind == "once" and not result["date"]:
         raise ValueError("Select the access date")
+    offset = payload.get("end_day_offset", int(result["next_day"]))
+    if type(offset) is not int or not 0 <= offset <= QURL_MAX_LIFETIME_DAYS:
+        raise ValueError(f"End day must be 0 to {QURL_MAX_LIFETIME_DAYS} days after the start")
+    if kind == "once" and result["end_date"]:
+        offset = (date.fromisoformat(result["end_date"]) - date.fromisoformat(result["date"])).days
+    result["end_day_offset"] = offset
+    result["next_day"] = offset == 1  # Compatibility with existing overnight definitions.
+    minutes = (end.hour - start.hour) * 60 + end.minute - start.minute + 1440 * offset
+    if not 2 <= minutes <= QURL_MAX_LIFETIME_DAYS * 1440:
+        raise ValueError(f"Access must last 2 minutes to {QURL_MAX_LIFETIME_DAYS} days, within the configured qURL lifetime")
+    if kind == "once":
+        try:
+            result["end_date"] = (date.fromisoformat(result["date"]) + timedelta(days=offset)).isoformat()
+        except OverflowError:
+            raise ValueError("End date is outside the supported calendar range") from None
+    else:
+        result["end_date"] = ""
     if result["first_date"] and result["last_date"] and result["last_date"] < result["first_date"]:
         raise ValueError("The last date must be on or after the first date")
     weekdays = payload.get("weekdays", [])
@@ -126,12 +161,16 @@ def validate_schedule(payload, *, default_delivery="day_before", now=None):
     if now is not None:
         if kind == "once":
             window = occurrence_window(result, date.fromisoformat(result["date"]))
+            if start_now and window["reason"]:
+                raise ValueError(window["reason"])
             if window["start"] is not None and window["end"] is not None:
                 send = max(now, intended_send(result, window["start"], now))
                 if window["end"] - send > QURL_MAX_LIFETIME_DAYS * 86400:
                     raise ValueError(f"Scheduled invitations must expire within the configured {QURL_MAX_LIFETIME_DAYS}-day horizon after sending; choose delivery closer to access")
         elif minutes * 60 + delivery_lead(result) > QURL_MAX_LIFETIME_DAYS * 86400:
             raise ValueError(f"Scheduled invitations must expire within the configured {QURL_MAX_LIFETIME_DAYS}-day horizon after sending; choose delivery closer to access")
+    # Persist one relative end boundary; the editor reconstructs the end date.
+    result.pop("end_date")
     return result
 
 
@@ -153,6 +192,11 @@ def local_instant(day, clock, zone):
     return next(iter(candidates)) if len(candidates) == 1 else None
 
 
+def end_day_offset(definition):
+    """Read legacy overnight schedules without rewriting their dates or timing."""
+    return definition.get("end_day_offset", int(definition.get("next_day", False)))
+
+
 def occurrence_window(definition, day):
     """None means not selected. Invalid DST boundaries are visible skipped rows."""
     d = definition
@@ -165,12 +209,15 @@ def occurrence_window(definition, day):
           (d["last_date"] and key > d["last_date"])):
         return None
     zone = ZoneInfo(d["timezone"])
-    start = local_instant(day, d["start_time"], zone)
-    end = local_instant(day + timedelta(days=int(d["next_day"])), d["end_time"], zone)
+    start = d.get("start_now_at") if d["kind"] == "once" and d.get("start_now_at") is not None else local_instant(day, d["start_time"], zone)
+    try:
+        end = local_instant(day + timedelta(days=end_day_offset(d)), d["end_time"], zone)
+    except OverflowError:
+        return {"local_date": key, "start": start, "end": None, "reason": "Skipped: end date is outside the supported calendar range"}
     reason = ""
     if start is None or end is None:
         reason = "Skipped: ambiguous or nonexistent daylight-saving time"
-    elif end <= start or end - start > 86400:
+    elif end - start < 120 or end - start > QURL_MAX_LIFETIME_DAYS * 86400:
         reason = "Skipped: elapsed duration exceeds the invitation limit"
     return {"local_date": key, "start": start, "end": end, "reason": reason}
 
@@ -184,7 +231,7 @@ def upcoming(definition, now, limit=5):
     rows = []
     for offset in range(370):
         candidate = occurrence_window(definition, day + timedelta(days=offset))
-        if candidate and (candidate["start"] is None or candidate["start"] > now):
+        if candidate and (candidate["start"] is None or candidate["start"] > now or candidate["start"] == now == definition.get("start_now_at")):
             rows.append(candidate)
             if len(rows) >= limit:
                 break
@@ -361,7 +408,7 @@ class ScheduleStore:
                 if db.execute("SELECT count(*) FROM schedules WHERE status!='deleted'").fetchone()[0] >= MAX_SCHEDULES:
                     raise ValueError("Maximum of 200 schedules reached")
                 schedule_id = "schedule_" + secrets.token_hex(12)
-                db.execute("INSERT INTO schedules VALUES(?,?,?,'enabled',1,?,?)", (schedule_id, page, json.dumps(definition), now, guest_id))
+                db.execute("INSERT INTO schedules VALUES(?,?,?,'enabled',1,?,?)", (schedule_id, page, json.dumps(definition), now - 0.001 if definition.get("start_now_at") == now else now, guest_id))
         return schedule_id
 
     def status(self, schedule_id, status, now, revoke=False):
@@ -388,6 +435,39 @@ class ScheduleStore:
             rows = db.execute("""SELECT * FROM occurrences WHERE page=? AND state='cancelling'
                                  AND schedule IN (SELECT id FROM schedules WHERE page=? AND guest_id=?)""", (page, page, guest_id)).fetchall()
         return [{**dict(row), "record": json.loads(row["record"])} for row in rows]
+
+    def replace_invitation(self, page, occurrence_id, now, transport, active_grants):
+        """Reserve one replacement of an accepted email under the owner's page lock."""
+        if not isinstance(occurrence_id, str) or not re.fullmatch(r"occ_[0-9a-f]{32}", occurrence_id):
+            raise ValueError("Choose a scheduled invitation")
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("""SELECT o.*,s.status AS schedule_status FROM occurrences o
+                JOIN schedules s ON s.id=o.schedule WHERE o.id=? AND o.page=?""",
+                (occurrence_id, page)).fetchone()
+            if row is None or row["state"] != "accepted" or row["schedule_status"] not in {"enabled", "paused"}:
+                raise ValueError("This invitation is not available for replacement")
+            record = json.loads(row["record"])
+            if record.get("channel") == "tablet":
+                raise ValueError("Wall Tablet invitations are controlled by the calendar and cannot be replaced by email")
+            if transport is None or record.get("transport", "layerv") != transport:
+                raise ValueError("Guest access mode changed; this invitation cannot be replaced")
+            if (row["end"] <= now + 60 or not record.get("accepted_at")
+                    or record.get("grant_id") not in active_grants):
+                raise ValueError("This invitation has ended or cannot be replaced")
+            count = record.get("replacement_count", 0)
+            if count >= MAX_REPLACEMENTS or now - record["accepted_at"] < 60:
+                raise ValueError("Wait before replacing this invitation, or use a new schedule")
+            record.setdefault("email_history", []).append({"accepted_at": record["accepted_at"],
+                "email_attempts": record["email_attempts"], "replacement_count": count})
+            record["replacement_count"] = count + 1
+            record["replacement"] = True
+            record["replacement_requested_at"] = now
+            record.pop("accepted_at")
+            record["reason"] = "Replacing accepted invitation; old access is being revoked"
+            db.execute("UPDATE occurrences SET state='replacing',due=0,record=? WHERE id=?",
+                       (json.dumps(record), occurrence_id))
+        return {**dict(row), "state": "replacing", "record": record}
 
     def pause_page(self, page, now, revoke=False):
         # Page locks are held by owner routes and workers, including reset.
@@ -438,24 +518,44 @@ class ScheduleStore:
             if row["record"].get("grant_id"):
                 activity.link_scheduled_guest(row["page"], row["record"]["grant_id"], row["guest_id"], row)
 
-    def delivery_timeline(self, page, guest_id, occurrence_id, before, limit=51):
+    def delivery_timeline(self, page, guest_id, occurrence_id, before, limit=51, now=None):
+        now = time.time() if now is None else now
         with self.connect() as db:
             rows = db.execute(
                 """WITH deliveries AS (
-                    SELECT occurrences.*, COALESCE(json_extract(record,'$.accepted_at'),start) AS at,
-                           'delivery:' || occurrences.id AS key
+                    SELECT occurrences.*, COALESCE(json_extract(record,'$.accepted_at'),json_extract(record,'$.replacement_requested_at'),start) AS at,
+                           'delivery:' || occurrences.id AS key, NULL AS prior,
+                           schedules.status AS schedule_status
                     FROM occurrences JOIN schedules ON schedules.id=occurrences.schedule
+                    WHERE occurrences.page=? AND schedules.guest_id=?
+                    UNION ALL
+                    SELECT occurrences.*, json_extract(history.value,'$.accepted_at') AS at,
+                           'delivery:' || occurrences.id || ':' || json_extract(history.value,'$.replacement_count') AS key,
+                           history.value AS prior, schedules.status AS schedule_status
+                    FROM occurrences JOIN schedules ON schedules.id=occurrences.schedule
+                    JOIN json_each(occurrences.record,'$.email_history') AS history
                     WHERE occurrences.page=? AND schedules.guest_id=?
                 ) SELECT * FROM deliveries WHERE (? IS NULL OR id=?)
                     AND (at<? OR (at=? AND key<?)) ORDER BY at DESC,key DESC LIMIT ?""",
-                (page, guest_id, occurrence_id, occurrence_id, before[0], before[0], before[1], limit),
+                (page, guest_id, page, guest_id, occurrence_id, occurrence_id, before[0], before[0], before[1], limit),
             ).fetchall()
         result = []
         for row in rows:
             record = json.loads(row["record"])
-            result.append({key: row[key] for key in ("at", "key", "start", "end", "state", "due", "send_at")} |
-                          {"type": "delivery", "occurrence_id": row["id"]} |
-                          {key: record.get(key) for key in ("label", "reason", "attempts", "email_attempts", "accepted_at", "timezone")})
+            prior = json.loads(row["prior"]) if row["prior"] else None
+            event = {key: row[key] for key in ("at", "key", "start", "end", "state", "due", "send_at")}
+            event.update(type="delivery", channel=record.get("channel", "email"), occurrence_id=row["id"], label=record.get("label"),
+                         reason=record.get("reason"), attempts=record.get("attempts"),
+                         email_attempts=record.get("email_attempts"), accepted_at=record.get("accepted_at"),
+                         timezone=record.get("timezone"), can_replace=False)
+            if prior:
+                event.update(state="accepted", due=0, reason="Accepted by email server; link later replaced",
+                             email_attempts=prior["email_attempts"], accepted_at=prior["accepted_at"])
+            else:
+                event["can_replace"] = (record.get("channel", "email") == "email" and row["state"] == "accepted" and row["schedule_status"] in {"enabled", "paused"}
+                    and row["end"] > now + 60 and record.get("replacement_count", 0) < MAX_REPLACEMENTS
+                    and record.get("accepted_at", 0) <= now - 60)
+            result.append(event)
         return result
 
     def needs_attention(self, page, guest_id):
@@ -468,7 +568,7 @@ class ScheduleStore:
                    LIMIT 1""", (page, guest_id),
             ).fetchone())
 
-    def timeline(self, activity, page, guest_id, *, occurrence_id=None, kind="all", cursor=None):
+    def timeline(self, activity, page, guest_id, *, occurrence_id=None, kind="all", cursor=None, now=None):
         self.guest(page, guest_id)
         if not isinstance(kind, str) or kind not in {"all", "activity", "delivery"}:
             raise ValueError("Unknown history filter")
@@ -483,7 +583,7 @@ class ScheduleStore:
                 raise ValueError("Invalid history cursor")
             before = (cursor["at"], cursor["key"])
         self.link_activity(activity, page)
-        rows = [] if kind == "activity" else self.delivery_timeline(page, guest_id, occurrence_id, before)
+        rows = [] if kind == "activity" else self.delivery_timeline(page, guest_id, occurrence_id, before, now=now)
         if kind != "delivery":
             rows += activity.scheduled_timeline(page, guest_id, occurrence_id, before)
         rows.sort(key=lambda row: (row["at"], row["key"]), reverse=True)
@@ -594,7 +694,7 @@ class Scheduler:
                     schedule = self.store.get(schedule["id"])
                     if schedule["status"] != "enabled":
                         continue
-                    if not self.r.SMTP_CONFIG_STORE.configured():
+                    if schedule["definition"].get("channel", "email") == "email" and not self.r.SMTP_CONFIG_STORE.configured():
                         self.store.status(schedule["id"], "blocked", now)
                         continue
                     try:
@@ -632,8 +732,16 @@ class Scheduler:
             self.retire(row)
             self.store.put(row, record.get("final_state", "cancelled"))
             return
+        if row["state"] == "replacing":
+            # Keep the old grant ID journaled until remote retirement succeeds.
+            # Owner handling already denied it locally before returning success.
+            self.retire(row)
+            record["attempts"] = 0
+            record["email_attempts"] = 0
+            self.store.put(row, "pending")
+            return
         if row["state"] == "accepted":
-            if "grant" in record:
+            if "grant" in record and record.get("channel") != "tablet":
                 try:
                     self.r.PAGE_STORE.remove_saved_guest_link(row["page"], record["grant_id"])
                 except PageNotFoundError:
@@ -644,14 +752,15 @@ class Scheduler:
                 self.abandon(row, "ended", "Access window ended")
             return
         schedule = self.store.get(row["schedule"])
-        if schedule["status"] != "enabled" or schedule["revision"] != record["revision"]:
+        valid_status = schedule["status"] == "enabled" or (record.get("replacement") and schedule["status"] == "paused")
+        if not valid_status or (schedule["revision"] != record["revision"] and not record.get("replacement")):
             self.abandon(row, "cancelled", "Schedule changed or paused before delivery")
             return
-        deadline = min(row["start"] + GRACE, row["end"] - 60)
+        deadline = row["end"] - 60 if record.get("replacement") else min(row["start"] + GRACE, row["end"] - 60)
         if now >= deadline:
             self.abandon(row, "failed", "Delivery deadline passed; original access end preserved")
             return
-        if not self.r.SMTP_CONFIG_STORE.configured():
+        if record.get("channel", "email") == "email" and not self.r.SMTP_CONFIG_STORE.configured():
             self.store.status(schedule["id"], "blocked", now)
             self.abandon(row, "failed", "Email configuration unavailable; resume after configuring SMTP")
             return
@@ -661,7 +770,15 @@ class Scheduler:
             config = self.r.GUEST_ACCESS.local_config()
             if not config or not local_schedule_ready(self.r, config):
                 return
+        if record.get("channel") == "tablet":
+            page = self.r.PAGE_STORE.load(row["page"])
+            if schedule_mode(self.r) != "local" or not page.get("wall_tablet"):
+                self.abandon(row, "cancelled", "Wall Tablet mode unavailable")
+                return
         if delivery:
+            if record.get("channel") == "tablet":
+                self.store.put(row, "accepted")
+                return
             if now >= self.email_after:
                 self.deliver(row, now)
             return
@@ -698,6 +815,10 @@ class Scheduler:
             config = self.r.GUEST_ACCESS.local_config()
             if not local_schedule_ready(self.r, config):
                 return
+        if row["end"] - now > QURL_MAX_LIFETIME_DAYS * 86400 or row["end"] - row["start"] > QURL_MAX_LIFETIME_DAYS * 86400:
+            record["reason"] = "Skipped: invitation exceeds the configured qURL lifetime from creation to expiry"
+            self.store.put(row, "skipped")
+            return
         record["attempts"] += 1
         record["grant_id"] = "grant_" + secrets.token_urlsafe(12)
         secret = secrets.token_urlsafe(32)
@@ -732,8 +853,11 @@ class Scheduler:
                                  label=record["label"], lifetime=lifetime,
                                  one_time_use=record["one_time_use"],
                                  verification_required=record["verification_required"],
+                                 language=record.get("language", "en"),
                                  notifications=record["notifications"], not_before=stamp(row["start"]))
         grant["transport"] = record["transport"]
+        if record.get("channel") == "tablet":
+            grant["wall_tablet"] = True
         record["grant"] = grant
         self.store.put(row, "created")
         self.commit(row, self.clock())
@@ -741,7 +865,8 @@ class Scheduler:
     def commit(self, row, now):
         record = row["record"]
         grant = record["grant"]
-        if now >= min(row["start"] + GRACE, row["end"] - 60) or datetime.fromisoformat(grant["expires_at"]).timestamp() <= now + 60:
+        deadline = row["end"] - 60 if record.get("replacement") else min(row["start"] + GRACE, row["end"] - 60)
+        if now >= deadline or datetime.fromisoformat(grant["expires_at"]).timestamp() <= now + 60:
             self.abandon(row, "failed", "Creation finished too late for delivery")
             return
         page = self.r.PAGE_STORE.load(row["page"])
@@ -765,14 +890,18 @@ class Scheduler:
         record["email_attempts"] += 1
         self.store.put(row, "sending")
         zone = ZoneInfo(record["timezone"])
-        start, end = (datetime.fromtimestamp(row[key], zone).strftime("%b %d, %Y at %I:%M %p %Z (%z)") for key in ("start", "end"))
+        date_format = "%b %d, %Y at %I:%M %p %Z (%z)" if record.get("language", "en") == "en" else "%Y-%m-%d %H:%M %Z (%z)"
+        start, end = (datetime.fromtimestamp(row[key], zone).strftime(date_format) for key in ("start", "end"))
         text, html = guest_invitation_email_content(
             record["grant"]["qurl_link"], verification_required=record["verification_required"],
             access_window=(start, end, record["timezone"]),
+            language=record.get("language", "en"),
         )
         try:
-            send_email(self.r.SMTP_CONFIG_STORE.load(), record["email"], "Your scheduled Access Pages invitation", text, html_body=html,
-                       message_id=f'<{row["id"]}@access-pages.invalid>')
+            message_id = (f'<{row["id"]}.r{record["replacement_count"]}@access-pages.invalid>'
+                          if record.get("replacement_count") else f'<{row["id"]}@access-pages.invalid>')
+            send_email(self.r.SMTP_CONFIG_STORE.load(), record["email"], translate("Your scheduled Access Pages invitation", record.get("language", "en")), text, html_body=html,
+                       message_id=message_id)
         except EmailConfigError as error:
             if getattr(error, "permanent", False):
                 self.abandon(row, "failed", "Email server rejected the invitation")
@@ -807,6 +936,9 @@ class Scheduler:
         while not self.stop.is_set():
             try:
                 self.tick(delivery)
+                if not delivery and schedule_mode(self.r) == "local":
+                    from wall_tablet import publish_projection
+                    publish_projection(self.r, self.clock())
             except (OSError, sqlite3.Error, ValueError, PageConfigError):
                 self.r.audit("schedule_storage_unavailable")
             self.stop.wait(5)

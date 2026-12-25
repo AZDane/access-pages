@@ -7,6 +7,11 @@ HTTPS listener for guests on a trusted private network. The listener can be
 reached before the guest's invitation is checked, so use this mode only when
 that tradeoff is appropriate for your network.
 
+Local-only access is intended only for private network use. Port forwarding,
+public reverse proxies, tunnels, and other forms of internet exposure are
+unsupported. Use LayerV for remote guests. This distinction reflects the
+different connection and admission models, not licensing or monetization.
+
 LayerV remains the default. In that mode, Access Pages does not start the
 local HTTPS listener. Selecting local-only mode does not expose the Home
 Assistant UI or the Access Pages administration UI through the guest port.
@@ -17,9 +22,10 @@ You need a Home Assistant installation with an App host port available for
 TCP 8443, a dedicated DuckDNS subdomain and account, an email address for
 Let's Encrypt, and a private IPv4 address for the Home Assistant host.
 Guests must use a network that can reach that private address. Do not
-forward the guest port from the internet, and do not place a public reverse
-proxy in front of it. Choose the private source CIDRs that should be allowed
-to connect; use the actual client source addresses seen by the App.
+forward the guest port from the internet, place a public reverse proxy in
+front of it, or expose it through a tunnel. Choose the private source CIDRs
+that should be allowed to connect; use the actual client source addresses
+seen by the App.
 
 The dedicated DuckDNS token controls DNS for its account. Do not share an
 account that manages unrelated names. Access Pages keeps the token with its
@@ -83,6 +89,29 @@ network isolation. It depends on the source address the App actually sees;
 NAT, proxies, and unusual Supervisor networking can change that address.
 Verify the guest-device path and host firewall behavior on the actual Home
 Assistant installation before relying on the filter.
+
+## Diagnosing background DNS changes
+
+The local provisioner runs without an administration page open. It checks DNS
+every 15 minutes, reapplies the configured records on startup/configuration
+changes, and attempts repair after a confirmed mismatch. Certificate operations
+also use DuckDNS for domain validation.
+
+App logs use explicit UTC (`Z`) timestamps for provisioner events. Look for
+`local_dns_update_started`, `local_dns_update_accepted`, or
+`local_dns_update_failed`. The reason is `startup`, `configuration_changed`,
+or `dns_mismatch`. Logs show the intended private A record and empty AAAA set,
+plus before/after observations from Cloudflare and Google. These observations
+may be cached; they are not authoritative DuckDNS change history. `null` means
+an observation was unavailable, whereas `[]` means an observed empty answer.
+Provider acceptance alone does not establish propagation; the existing DNS
+verification still determines whether guest access can run.
+
+`local_provisioner_started` and `local_certificate_operation_*` events help
+distinguish worker restarts from certificate activity. Certificate events do
+not assert that the domain's A record changed. Tokens, contact emails, private
+keys, request URLs and certificate-tool output are excluded from these events.
+These logs cannot reconstruct changes made before this logging was installed.
 
 ## Backups and restoration
 

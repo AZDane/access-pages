@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,6 +56,64 @@ func probe(handler http.Handler, path string, headers http.Header) *httptest.Res
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	return response
+}
+
+// Discover dependencies from the shipped guest document and its static imports,
+// rather than iterating the router's own allowlist (which missed new modules).
+func TestGuestShellDependencies(t *testing.T) {
+	root := filepath.Join("..", "..", "static")
+	html, err := os.ReadFile(filepath.Join(root, "access.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := []string{}
+	for _, match := range regexp.MustCompile(`(?:src|href)="/static/([^"]+)"`).FindAllStringSubmatch(string(html), -1) {
+		queue = append(queue, match[1])
+	}
+	path := filepath.Join(t.TempDir(), "http.sock")
+	stop := testUnixServer(t, path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name := strings.SplitN(r.URL.Path, "/static/", 2)[1]
+		body, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write(body)
+	}))
+	defer stop()
+	handler := unixEndpoint(path, uint32(os.Getuid()), uint32(os.Getgid()))
+	seen := map[string]bool{}
+	dependencies := regexp.MustCompile(`(?:from\s+"\./|new URL\("\./|url\(["']?\./)([^"')]+)`)
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		body, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, prefix := range []string{"/g/airbnb/grant_mmmmmmmmmmmmmmmm/", "/t/airbnb/tablet_mmmmmmmmmmmmmmmm/"} {
+			response := probe(handler, prefix+"static/"+name, nil)
+			if response.Code != 200 || response.Body.String() != string(body) {
+				t.Fatalf("guest dependency %s: status %d", name, response.Code)
+			}
+		}
+		if strings.HasSuffix(name, ".js") || strings.HasSuffix(name, ".css") {
+			for _, match := range dependencies.FindAllStringSubmatch(string(body), -1) {
+				queue = append(queue, filepath.ToSlash(filepath.Join(filepath.Dir(name), match[1])))
+			}
+		}
+	}
+	for _, name := range []string{"admin.js", "admin-api.js", "preview-layout.js"} {
+		for _, prefix := range []string{"/g/airbnb/grant_mmmmmmmmmmmmmmmm/", "/t/airbnb/tablet_mmmmmmmmmmmmmmmm/"} {
+			if response := probe(handler, prefix+"static/"+name, nil); response.Code != 404 {
+				t.Fatalf("owner asset exposed: %s", name)
+			}
+		}
+	}
 }
 
 func TestPrivateCachePolicyAcrossGuestResponses(t *testing.T) {
@@ -583,5 +642,25 @@ func TestDeadlineSummaryRequiresPositiveNoDispatchEvidence(t *testing.T) {
 		if record.Outcome != expected {
 			t.Fatalf("dispatch=%d outcome=%s", dispatch, record.Outcome)
 		}
+	}
+}
+
+func TestTabletPathsAreBoundToTheirPage(t *testing.T) {
+	root := "/t/room/tablet_aaaaaaaaaaaaaaaa/"
+	for _, suffix := range []string{"", "pair", "static/tablet-pair.js", "static/vendor/qrcodegen.js", "static/access.js", "api/access/room", "api/access/room/lamp/turn_on"} {
+		if !allowedGuestServicePath("room", root+suffix) {
+			t.Fatalf("tablet route rejected: %s", suffix)
+		}
+		if allowedGuestServicePath("other", root+suffix) {
+			t.Fatalf("cross-page route accepted: %s", suffix)
+		}
+	}
+	for _, suffix := range []string{"api/admin/pages", "api/access/other", "static/admin.js", "../", "%2e%2e/"} {
+		if allowedGuestServicePath("room", root+suffix) {
+			t.Fatalf("privileged or malformed route accepted: %s", suffix)
+		}
+	}
+	if guestOperation("POST", root+"api/access/room/lamp/turn_on", false) != "action" {
+		t.Fatal("tablet action lost deadline classification")
 	}
 }

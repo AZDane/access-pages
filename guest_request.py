@@ -73,9 +73,9 @@ def action_remaining(default):
 def guest_operation(method, path, bootstrap=False):
     parts = path.split("/")
     if method == "GET" and (len(parts) == 3 and parts[1] == "static"
-                            or len(parts) == 6 and parts[1] == "g" and parts[4] == "static"):
+                            or len(parts) == 6 and parts[1] in {"g", "t"} and parts[4] == "static"):
         return "asset"
-    if len(parts) >= 5 and parts[1] == "g":
+    if len(parts) >= 5 and parts[1] in {"g", "t"}:
         if len(parts) == 5 and parts[4] == "":
             return "bootstrap" if bootstrap else "document"
         if method == "GET" and len(parts) == 7 and parts[4:6] == ["api", "access"]:

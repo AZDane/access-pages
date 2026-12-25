@@ -8,6 +8,7 @@ from unittest.mock import patch
 from pages import (
     PageConfigError,
     PageStore,
+    page_admin_view,
     validate_access_grants,
     validate_page,
     validate_notifications,
@@ -33,6 +34,55 @@ VALID_PAGE = {
 
 
 class PageStoreTests(unittest.TestCase):
+    def test_area_grouping_defaults_off_and_round_trips(self):
+        self.assertFalse(validate_page(VALID_PAGE)["group_by_area"])
+        self.assertTrue(validate_page({**VALID_PAGE, "group_by_area": True})["group_by_area"])
+        with self.assertRaises(PageConfigError):
+            validate_page({**VALID_PAGE, "group_by_area": "true"})
+
+    def test_compact_cards_defaults_off_and_round_trips(self):
+        self.assertFalse(validate_page(VALID_PAGE)["compact_cards"])
+        self.assertTrue(validate_page({**VALID_PAGE, "compact_cards": True})["compact_cards"])
+        with self.assertRaises(PageConfigError):
+            validate_page({**VALID_PAGE, "compact_cards": "true"})
+
+    def test_guest_presentation_defaults_validation_and_persistence(self):
+        page = validate_page(VALID_PAGE)
+        self.assertEqual(page["columns"], "auto")
+        self.assertTrue(page["show_branding"])
+        self.assertEqual(page["guest_language"], "auto")
+        self.assertFalse(page["show_language_selector"])
+        self.assertFalse(page["expandable_details"])
+        for columns in ("auto", "1", "2", "3", "4"):
+            with self.subTest(columns=columns), tempfile.TemporaryDirectory() as directory:
+                store = PageStore(Path(directory))
+                saved = store.create({**VALID_PAGE, "columns": columns,
+                                      "show_branding": False, "expandable_details": True,
+                                      "guest_language": "da", "show_language_selector": False})
+                loaded = page_admin_view(store.load(saved["id"]))
+                self.assertEqual(loaded["columns"], columns)
+                self.assertFalse(loaded["show_branding"])
+                self.assertEqual(loaded["guest_language"], "da")
+                self.assertFalse(loaded["show_language_selector"])
+                self.assertTrue(loaded["expandable_details"])
+                self.assertEqual(loaded["resources"], page["resources"])
+                self.assertEqual(loaded["description"], VALID_PAGE["description"])
+        enabled = validate_page({**VALID_PAGE, "show_language_selector": True})
+        self.assertTrue(page_admin_view(enabled)["show_language_selector"])
+        legacy = dict(page)
+        del legacy["show_language_selector"]
+        self.assertFalse(page_admin_view(legacy)["show_language_selector"])
+        for key, values in {
+            "columns": (0, 3, True, "5", "0", None, [], {}),
+            "show_branding": ("false", 0, None),
+            "guest_language": ("xx", "", None, True, [], {}),
+            "show_language_selector": ("false", 0, None),
+            "expandable_details": ("true", 1, None),
+        }.items():
+            for value in values:
+                with self.subTest(key=key, value=value), self.assertRaises(PageConfigError):
+                    validate_page({**VALID_PAGE, key: value})
+
     def test_missing_and_legacy_credential_flows_fail_closed(self):
         grant = {
             "id": "grant_" + "a" * 16,
@@ -118,6 +168,29 @@ class PageStoreTests(unittest.TestCase):
         resource = {**VALID_PAGE["resources"][0], "camera_refresh_interval": 30}
         with self.assertRaises(PageConfigError):
             validate_page({**VALID_PAGE, "resources": [resource]})
+
+    def test_remote_profile_is_validated_and_old_pages_keep_android_tv(self):
+        remote = {
+            "id": "sony", "name": "Sony TV", "entity_id": "remote.sony_tv",
+            "domain": "remote", "actions": [
+                {"id": "command_up", "name": "Up", "service": "command_up"}],
+        }
+        for profile in ("android_tv", "sony_bravia", "apple_tv"):
+            page = validate_page({**VALID_PAGE, "resources": [
+                {**remote, "remote_profile": profile}]})
+            self.assertEqual(page["resources"][0]["remote_profile"], profile)
+        old_page = validate_page({**VALID_PAGE, "resources": [remote]})
+        self.assertEqual(old_page["resources"][0]["remote_profile"], "android_tv")
+        with self.assertRaises(PageConfigError):
+            validate_page({**VALID_PAGE, "resources": [{**remote, "remote_profile": "apple_tv",
+                "actions": [{"id": "command_mute", "name": "Mute", "service": "command_mute"}]}]})
+        for profile in ("custom", None, [], 4):
+            with self.subTest(profile=profile), self.assertRaises(PageConfigError):
+                validate_page({**VALID_PAGE, "resources": [
+                    {**remote, "remote_profile": profile}]})
+        with self.assertRaises(PageConfigError):
+            validate_page({**VALID_PAGE, "resources": [
+                {**VALID_PAGE["resources"][0], "remote_profile": "sony_bravia"}]})
 
     def test_proximity_policy_defaults_and_round_trips(self):
         defaulted = validate_page(VALID_PAGE)

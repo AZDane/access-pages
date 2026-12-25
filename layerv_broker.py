@@ -176,7 +176,7 @@ def create_grant(page_id, grant_id, label, expires_in, target_path="", one_time_
         # At-start/catch-up creation has only an absolute end. Network latency
         # must not make the original session duration invalid; expires_at still
         # terminates that session, both upstream and in the Gateway.
-        admission_limit = int((end - start).total_seconds()) if not_before is not None else 86400
+        admission_limit = min(86400, int((end - start).total_seconds())) if not_before is not None else 86400
     else:
         admission_limit = min(86400, lifetime_seconds)
     if not 1 <= seconds <= admission_limit or (not scheduled and one_time_use and lifetime_seconds > 86400):

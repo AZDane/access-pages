@@ -1,8 +1,9 @@
 """Saved-page action validation and dispatch for administrative preview."""
 
+import json
 import math
 
-from ha import HomeAssistantError, validate_action_state
+from ha import HomeAssistantError, validate_action_state, device_control_data, home_assistant_service
 
 
 def _matches_step(value, minimum, maximum, step):
@@ -73,7 +74,19 @@ def execute_public_action(
 
     # Only accept tightly-scoped parameters for approved climate actions.
     # The client can never choose an entity, domain, or arbitrary service.
-    if resource["domain"] == "climate":
+    try:
+        device_data = device_control_data(
+            resource["domain"], action["service"], payload,
+            normalize_capabilities(resource["domain"], state.get("state"),
+                                   state.get("attributes") or {},
+                                   {item["service"] for item in resource["actions"]}),
+        )
+    except HomeAssistantError as error:
+        handler._send_json(error.status or 400, {"error": str(error)})
+        return
+    if device_data is not None:
+        service_data = device_data
+    elif resource["domain"] == "climate":
         attributes = state.get("attributes") or {}
         capabilities = normalize_capabilities(
             "climate",
@@ -197,21 +210,6 @@ def execute_public_action(
             return
         service_data["percentage"] = percentage
 
-    elif resource["domain"] == "light" and action["service"] == "turn_on":
-        if "brightness_pct" in payload:
-            try:
-                brightness = int(payload["brightness_pct"])
-            except (TypeError, ValueError, OverflowError):
-                handler._send_json(400, {"error": "A brightness percentage is required"})
-                return
-            if brightness < 1 or brightness > 100:
-                handler._send_json(
-                    400,
-                    {"error": "Brightness must be between 1 and 100"},
-                )
-                return
-            service_data["brightness_pct"] = brightness
-
     elif resource["domain"] == "media_player" and action["service"] == "volume_set":
         try:
             volume = float(payload.get("volume_level"))
@@ -226,6 +224,33 @@ def execute_public_action(
             return
         service_data["volume_level"] = volume
 
+    elif resource["domain"] == "media_player" and action["service"] in {"turn_on", "turn_off"}:
+        if payload:
+            handler._send_json(400, {"error": "This action takes no parameters"})
+            return
+
+    elif resource["domain"] == "media_player" and action["service"] == "volume_mute":
+        if set(payload) != {"is_volume_muted"} or type(payload["is_volume_muted"]) is not bool:
+            handler._send_json(400, {"error": "A boolean mute setting is required"})
+            return
+        service_data["is_volume_muted"] = payload["is_volume_muted"]
+
+    elif resource["domain"] == "media_player" and action["service"] == "select_source":
+        capability = normalize_capabilities(
+            "media_player",
+            state.get("state"),
+            state.get("attributes") or {},
+            {item["service"] for item in resource["actions"]},
+        ).get("source", {})
+        source = payload.get("source")
+        if set(payload) != {"source"} or type(source) is not str or source not in capability.get("options", []):
+            handler._send_json(400, {"error": "Unsupported media source"})
+            return
+        service_data["source"] = source
+
+    elif resource["domain"] == "media_player" and payload:
+        handler._send_json(400, {"error": "This action takes no parameters"})
+
     try:
         deadline = getattr(handler, "action_deadline", None)
         if deadline:
@@ -233,7 +258,7 @@ def execute_public_action(
             validate_dispatch_deadline(deadline)
         ha_client.call_service(
             resource["domain"],
-            action["service"],
+            home_assistant_service(resource["domain"], action["service"]),
             resource["entity_id"],
             service_data,
             page_id=page["id"],
@@ -242,6 +267,23 @@ def execute_public_action(
             **({"grant_deadline": deadline} if deadline else {}),
         )
     except HomeAssistantError as error:
+        if (resource["domain"] == "remote"
+                and str(error) == "Home Assistant broker rejected the request"):
+            try:
+                broker_error = json.loads(error.detail or "")
+            except (TypeError, ValueError):
+                broker_error = {}
+            ha_status = broker_error.get("ha_status") if isinstance(broker_error, dict) else None
+            if type(ha_status) is int and 400 <= ha_status <= 599:
+                message = (f"Home Assistant rejected this remote command (HTTP {ha_status}). "
+                           "Check the selected Remote integration and Home Assistant logs.")
+            elif error.status == 502:
+                message = ("Home Assistant could not send this remote command. "
+                           "Check the selected Remote integration and Home Assistant logs.")
+            else:
+                message = f"Access Pages blocked this remote command (HTTP {error.status})."
+            handler._send_json(502, {"error": message})
+            return
         handler._send_ha_error(error)
         return
 

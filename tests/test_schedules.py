@@ -56,7 +56,9 @@ class CalendarTests(unittest.TestCase):
 
     def test_long_dst_window_skipped_and_leap_date_supported(self):
         d = definition(timezone="America/New_York", start_time="12:00", end_time="12:00", next_day=True)
-        self.assertIn("duration", occurrence_window(d, date(2026, 10, 31))["reason"])
+        self.assertFalse(occurrence_window(d, date(2026, 10, 31))["reason"])
+        with patch("schedules.QURL_MAX_LIFETIME_DAYS", 1):
+            self.assertIn("duration", occurrence_window(d, date(2026, 10, 31))["reason"])
         d = definition(kind="once", date="2028-02-29")
         self.assertEqual(upcoming(d, instant("2026-01-01T00:00:00+00:00"))[0]["local_date"], "2028-02-29")
 
@@ -64,7 +66,7 @@ class CalendarTests(unittest.TestCase):
         for changes in ({"email": "bad"}, {"timezone": "../UTC"}, {"start_time": "24:00"},
                         {"end_time": "08:00"}, {"next_day": "false"}, {"weekdays": [True]},
                         {"first_date": "2026-02-30"}, {"weekdays": []}, {"label": ""},
-                        {"end_time": "10:00", "next_day": True}):
+                        {"end_time": "10:00", "end_day_offset": 30}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 definition(**changes)
 
@@ -76,6 +78,11 @@ class SchedulerFixture:
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.now = instant("2026-11-14T08:59:00+00:00")
+        # Scheduling and activity retention must advance on the same test clock.
+        self.enterContext(patch(
+            "activity._now",
+            side_effect=lambda: datetime.fromtimestamp(self.now, timezone.utc),
+        ))
         pages = PageStore(self.root / "pages")
         pages.create(VALID_PAGE)
         self.store = ScheduleStore(self.root / "admin" / "schedules.sqlite3")
@@ -107,6 +114,15 @@ class SchedulerFixture:
 
 
 class SchedulerTests(SchedulerFixture, unittest.TestCase):
+    def test_invitation_language_persists_and_formats_email(self):
+        from localization import translate
+        self.store.save("cat-sitter", definition(language="th"), self.now, schedule_id=self.schedule_id)
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        self.assertEqual(self.grants()[0]["language"], "th")
+        self.assertEqual(self.sender.call_args.args[2], translate("Your scheduled Access Pages invitation", "th"))
+        self.assertIn("2026-11-14 09:00", self.sender.call_args.args[3])
+
     def test_fresh_grant_at_start_exact_end_and_new_grant_next_day(self):
         self.scheduler.tick()
         self.client.create_qurl.assert_not_called()
@@ -172,6 +188,108 @@ class SchedulerTests(SchedulerFixture, unittest.TestCase):
         self.assertEqual(first, self.sender.call_args)
         self.client.create_qurl.assert_called_once()
         self.assertEqual(self.row()["state"], "accepted")
+
+    def test_replacement_revokes_old_qurl_and_emails_new_link_with_original_end(self):
+        self.client.create_qurl.side_effect = lambda **kwargs: {
+            **self.mint(**kwargs), "qurl_link": f'https://qurl.invalid/{kwargs["grant_id"]}'}
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        original = self.grants()[0]
+        occurrence_id = self.row()["id"]
+        self.now += 61
+        reserved = self.store.replace_invitation("cat-sitter", occurrence_id, self.now, "layerv", {original["id"]})
+        self.scheduler.deny(reserved)
+        self.assertEqual(self.grants(), [])
+        self.scheduler = Scheduler(self.r, ScheduleStore(self.store.path), clock=lambda: self.now)
+        self.scheduler.tick()
+        self.client.retire_grant.assert_called_once_with(page_id="cat-sitter", grant_id=original["id"])
+        self.scheduler.tick()
+        replacement = self.grants()[0]
+        self.assertNotEqual(replacement["id"], original["id"])
+        self.assertEqual(replacement["expires_at"], original["expires_at"])
+        self.assertEqual(self.client.create_qurl.call_count, 2)
+        self.assertEqual(self.client.create_qurl.call_args.kwargs["expires_at"], original["expires_at"])
+        self.scheduler.tick(delivery=True)
+        self.assertEqual(self.sender.call_count, 2)
+        self.assertNotEqual(self.sender.call_args_list[0].args[3], self.sender.call_args_list[1].args[3])
+        self.assertNotEqual(self.sender.call_args_list[0].kwargs["message_id"], self.sender.call_args_list[1].kwargs["message_id"])
+        self.assertIn("Nov 14, 2026 at 12:00 PM UTC", self.sender.call_args.args[3])
+        guest = self.store.get(self.schedule_id)["guest_id"]
+        events = self.store.timeline(self.r.ACTIVITY_STORE, "cat-sitter", guest, kind="delivery", now=self.now)["events"]
+        self.assertEqual(len(events), 2)
+        self.assertTrue(all(event["state"] == "accepted" for event in events))
+        self.assertFalse(any("qurl.invalid" in json.dumps(event) for event in events))
+
+    def test_replacement_requires_accepted_live_grant_and_cannot_repeat_while_pending(self):
+        self.start_window()
+        occurrence = self.row()
+        with self.assertRaises(ValueError):
+            self.store.replace_invitation("cat-sitter", occurrence["id"], self.now, "layerv", {occurrence["record"]["grant_id"]})
+        self.scheduler.tick(delivery=True)
+        self.now += 61
+        with self.assertRaises(ValueError):
+            self.store.replace_invitation("other-page", occurrence["id"], self.now, "layerv", {occurrence["record"]["grant_id"]})
+        with self.assertRaises(ValueError):
+            self.store.replace_invitation("cat-sitter", occurrence["id"], self.now, "local", {occurrence["record"]["grant_id"]})
+        self.store.replace_invitation("cat-sitter", occurrence["id"], self.now, "layerv", {occurrence["record"]["grant_id"]})
+        with self.assertRaises(ValueError):
+            self.store.replace_invitation("cat-sitter", occurrence["id"], self.now, "layerv", {occurrence["record"]["grant_id"]})
+
+    def test_replacement_waits_for_old_remote_retirement_and_retries_same_new_email(self):
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        old = self.grants()[0]
+        self.now += 61
+        reserved = self.store.replace_invitation("cat-sitter", self.row()["id"], self.now, "layerv", {old["id"]})
+        self.scheduler.deny(reserved)
+        self.client.retire_grant.side_effect = LayerVError("temporarily unavailable", status=503)
+        self.scheduler.tick()
+        self.assertEqual(self.row()["state"], "replacing")
+        self.assertEqual(self.client.create_qurl.call_count, 1)
+        self.client.retire_grant.side_effect = None
+        self.scheduler.tick()
+        self.scheduler.tick()
+        self.assertEqual(self.client.create_qurl.call_count, 2)
+        self.sender.side_effect = EmailConfigError("uncertain delivery")
+        self.scheduler.tick(delivery=True)
+        first = self.sender.call_args
+        self.now += 100
+        self.sender.side_effect = None
+        self.scheduler.tick(delivery=True)
+        self.assertEqual(self.sender.call_args, first)
+        self.assertEqual(self.row()["state"], "accepted")
+
+    def test_replacement_after_contact_edit_uses_original_recipient(self):
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        old = self.grants()[0]
+        self.now += 61
+        updated = definition(email="new@example.test")
+        self.store.save("cat-sitter", updated, self.now, self.schedule_id)
+        row = self.store.replace_invitation("cat-sitter", self.row()["id"], self.now, "layerv", {old["id"]})
+        self.scheduler.deny(row)
+        self.scheduler.tick()
+        self.scheduler.tick()
+        self.scheduler.tick(delivery=True)
+        self.assertEqual(self.row()["state"], "accepted")
+        self.assertEqual(self.sender.call_args.args[1], "guest@example.test")
+        guest = self.store.get(self.schedule_id)["guest_id"]
+        event = self.store.delivery_timeline("cat-sitter", guest, None, (1e12, ""), now=self.now)[0]
+        self.assertNotIn("guest@example.test", json.dumps(event))
+
+    def test_paused_schedule_can_replace_its_still_active_invitation(self):
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        old = self.grants()[0]
+        self.now += 61
+        self.store.status(self.schedule_id, "paused", self.now)
+        row = self.store.replace_invitation("cat-sitter", self.row()["id"], self.now, "layerv", {old["id"]})
+        self.scheduler.deny(row)
+        self.scheduler.tick()
+        self.scheduler.tick()
+        self.scheduler.tick(delivery=True)
+        self.assertEqual(self.row()["state"], "accepted")
+        self.assertEqual(self.sender.call_count, 2)
 
     def test_permanent_email_failure_revokes_before_remote_cleanup(self):
         self.start_window()
@@ -410,6 +528,24 @@ class LocalSchedulerTests(SchedulerFixture, unittest.TestCase):
         self.assertNotEqual(self.grants()[0]["id"], first["id"])
         self.r.LAYERV_CLIENT.create_qurl.assert_not_called()
 
+    def test_replacement_rotates_local_link_without_layer_v_or_extending_access(self):
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        old = self.grants()[0]
+        self.now += 61
+        row = self.store.replace_invitation("cat-sitter", self.row()["id"], self.now, "local", {old["id"]})
+        self.scheduler.deny(row)
+        self.scheduler.tick()
+        self.scheduler.tick()
+        replacement = self.grants()[0]
+        self.assertEqual(replacement["transport"], "local")
+        self.assertNotEqual(replacement["id"], old["id"])
+        self.assertEqual(replacement["expires_at"], old["expires_at"])
+        self.r.LAYERV_CLIENT.create_qurl.assert_not_called()
+        self.r.LAYERV_CLIENT.retire_grant.assert_not_called()
+        self.scheduler.tick(delivery=True)
+        self.assertIn(replacement["id"], self.sender.call_args.args[3])
+
     def test_layer_v_cleanup_waits_without_blocking_local_occurrence(self):
         self.r.GUEST_ACCESS.set_mode("layerv")
         self.r.GUEST_MODE = "layerv"
@@ -459,6 +595,7 @@ class ScheduleRoutesTests(unittest.TestCase):
     mint = SchedulerTests.mint
     start_window = SchedulerTests.start_window
     grants = SchedulerTests.grants
+    row = SchedulerTests.row
 
     def route(self, payload=None, suffix="", authorized=True):
         import schedule_routes
@@ -479,6 +616,18 @@ class ScheduleRoutesTests(unittest.TestCase):
     def test_admin_authentication_required(self):
         reply = self.route(authorized=False)
         reply.assert_not_called()
+
+    def test_owner_replacement_denies_old_access_before_reply(self):
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        old = self.grants()[0]
+        self.now += 61
+        reply = self.route({"action": "replace_invitation", "occurrence_id": self.row()["id"]})
+        self.assertEqual(reply.call_args.args[0], 200)
+        self.assertEqual(self.grants(), [])
+        self.r.cleanup_guest_sessions.assert_called_with("cat-sitter", old["id"])
+        self.assertEqual(self.row()["state"], "replacing")
+        self.assertEqual(self.route({"action": "replace_invitation", "occurrence_id": self.row()["id"]}).call_args.args[0], 400)
 
     def test_listing_never_exposes_pending_outbox_secret(self):
         self.start_window()

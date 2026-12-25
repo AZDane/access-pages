@@ -9,6 +9,14 @@ on:
         description: Version matching homeassistant-app/config.yaml
         required: true
         type: string
+      channel:
+        description: Publish a stable image from main or an isolated preview image from a feature branch
+        required: true
+        default: stable
+        type: choice
+        options:
+          - stable
+          - preview
   pull_request:
     paths:
       - .github/workflows/publish-ha-app.yml
@@ -42,7 +50,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install the release signing tool
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign and verify a synthetic digest without uploading
         run: bash tests/check_cosign.sh
 
@@ -68,6 +76,7 @@ jobs:
         env:
           REQUESTED_VERSION: ${{ inputs.version || github.event.release.tag_name }}
           EVENT_NAME: ${{ github.event_name }}
+          RELEASE_CHANNEL: ${{ inputs.channel || 'stable' }}
         run: |
           python3 - <<'PY'
           import os, re
@@ -80,7 +89,12 @@ jobs:
               print(f'value={expected}', file=output)
           PY
           if [[ "$EVENT_NAME" != pull_request ]]; then
-            git merge-base --is-ancestor HEAD origin/main
+            if [[ "$RELEASE_CHANNEL" == preview ]]; then
+              [[ "$EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/codex/* ]] || exit 1
+            else
+              [[ "$RELEASE_CHANNEL" == stable ]] || exit 1
+              git merge-base --is-ancestor HEAD origin/main
+            fi
           fi
 
       - name: Retain OCI images and attestations locally
@@ -95,7 +109,7 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Install provenance verification tool
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.4
       - name: Verify signed base, both architectures and original qURL source
@@ -208,13 +222,14 @@ jobs:
 
       - name: Prepare existing Cosign signing
         if: github.event_name != 'pull_request'
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: Publish retained images and sign their index
         if: github.event_name != 'pull_request'
         env:
           VERSION: ${{ steps.version.outputs.value }}
           UPDATE_LATEST: ${{ github.event_name == 'release' && !github.event.release.prerelease }}
+          ACCESS_PAGES_PUBLISH_IMAGE: ${{ inputs.channel == 'preview' && 'ghcr.io/azdane/access-pages-app-preview' || 'ghcr.io/azdane/access-pages-app' }}
         run: |
           options=()
           if [[ "$UPDATE_LATEST" == true ]]; then options+=(--latest); fi
@@ -254,3 +269,78 @@ jobs:
     # Publishing steps also require a non-PR event. This job has neither
     # package-write nor OIDC permissions, including for same-repository PRs.
     steps: *release-steps
+
+  announce:
+    name: Share release highlights on Discord
+    needs: release
+    if: github.event_name == 'release' && github.event.action == 'published' && !github.event.release.prerelease && !github.event.release.draft && github.repository == 'AZDane/access-pages'
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Post a release card to announcements
+        env:
+          DISCORD_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+        run: |
+          python3 - <<'PY'
+          import http.client
+          import json
+          import os
+          import re
+          import textwrap
+          from pathlib import Path
+
+          # Use the ordinary Discord endpoint, without the GitHub adapter suffix.
+          webhook = os.environ['DISCORD_URL'].strip()
+          if not re.fullmatch(r'https://discord\.com/api/webhooks/[0-9]+/[\w.-]+', webhook):
+              raise SystemExit('Missing or invalid DISCORD_RELEASE_WEBHOOK')
+
+          release = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())['release']
+          tag = release['tag_name']
+          if not re.fullmatch(r'v?[0-9]+\.[0-9]+\.[0-9]+', tag):
+              raise SystemExit('Unexpected stable release tag')
+          repo = 'https://github.com/AZDane/access-pages'
+          url = f'{repo}/releases/tag/{tag}'
+          changelog = f'{repo}/blob/{tag}/homeassistant-app/CHANGELOG.md'
+
+          # Treat the notes as data. Omit fenced blocks, image digests and build details.
+          summary, bullets = '', []
+          fenced = False
+          for raw in (release.get('body') or '').splitlines():
+              line = raw.strip()
+              if line.startswith(('`' * 3, '~~~')):
+                  fenced = not fenced
+                  continue
+              if fenced or not line or line.startswith(('!', '[', 'http', 'Published image', 'Signed index')):
+                  continue
+              item = re.match(r'^(?:[-*+] |[0-9]+[.)] )(.+)', line)
+              plain = re.sub(r'\[([^]]+)\]\([^)]+\)', r'\1', item[1] if item else line)
+              plain = plain.strip('# *').replace('**', '').replace('`', '').replace('@', '@\u200b')
+              if item and plain:
+                  bullets.append('• ' + textwrap.shorten(plain, width=280, placeholder='…'))
+                  if len(bullets) == 3:
+                      break
+              elif not summary and not bullets and plain:
+                  summary = textwrap.shorten(plain, width=160, placeholder='…')
+
+          sections = [f'**{summary}**' if summary else '', '\n'.join(bullets),
+                      f'[Full release notes]({url})  ·  [Changelog]({changelog})']
+          card = {'title': 'Access Pages ' + tag.removeprefix('v'), 'url': url,
+                  'description': '\n\n'.join(filter(None, sections)), 'color': 0x18bcad,
+                  'footer': {'text': 'Access Pages for Home Assistant'}}
+          payload = {'allowed_mentions': {'parse': []}, 'embeds': [card]}
+          conn = http.client.HTTPSConnection('discord.com', timeout=20)
+          try:
+              conn.request('POST', webhook.removeprefix('https://discord.com') + '?wait=true',
+                           json.dumps(payload), {'Content-Type': 'application/json',
+                                                 'User-Agent': 'AccessPages-Release/1.0'})
+              response = conn.getresponse()
+              if response.status != 200:
+                  raise SystemExit(f'Discord returned HTTP {response.status}')
+              message = json.load(response)
+              if message.get('channel_id') != '1583747740943384587' or not message.get('id'):
+                  raise SystemExit('Discord did not confirm delivery to announcements')
+              print('Posted', tag, 'to #announcements')
+          finally:
+              conn.close()
+          PY

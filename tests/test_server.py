@@ -13,7 +13,7 @@ os.environ.setdefault("HA_TOKEN", "test-ha-token")
 os.environ.setdefault("ADMIN_TOKEN", "test-admin-token")
 
 from layerv import LayerVError
-from ha import BrokerHomeAssistantClient
+from ha import BrokerHomeAssistantClient, HomeAssistantError
 from pages import PageConfigError
 from pages import PageStore
 import server as gateway_server
@@ -146,6 +146,8 @@ class IndividualRevokeTests(unittest.TestCase):
         responses = []
         with tempfile.TemporaryDirectory() as temporary:
             state = GuestAccessState(Path(temporary))
+            page_store = FakePageStore(events)
+            page_store.directory = Path(temporary)
             broker = Mock(spec=BrokerLayerVClient)
             broker.queue_revocation.side_effect = lambda **kwargs: (
                 events.append(('queued', kwargs['page_id'], kwargs['grant_id']))
@@ -154,7 +156,7 @@ class IndividualRevokeTests(unittest.TestCase):
                 patch('server.GUEST_ACCESS', state),
                 patch('server.GUEST_MODE', 'layerv'),
                 patch('server.MANAGED_GUEST_MODE', True),
-                patch('server.PAGE_STORE', FakePageStore(events)),
+                patch('server.PAGE_STORE', page_store),
                 patch('server.SCHEDULE_STORE') as schedules,
                 patch('server.LAYERV_CLIENT', broker),
                 patch('server.cleanup_guest_sessions', side_effect=lambda page, grant:
@@ -713,6 +715,26 @@ class AuthorizationBoundaryTests(unittest.TestCase):
         self.assertEqual(responses, [(404, {"error": "Action not permitted"})])
         client.call_service.assert_not_called()
 
+    def test_remote_preview_reports_upstream_status_without_private_detail(self):
+        responses = []
+        page = self.page()
+        resource = page["resources"][0]
+        resource.update(domain="remote", entity_id="remote.sony_tv")
+        resource["actions"] = [{"id": "command_up", "name": "Up", "service": "command_up"}]
+        client = Mock()
+        client.get_states.return_value = [{
+            "entity_id": "remote.sony_tv", "state": "on", "attributes": {},
+        }]
+        client.call_service.side_effect = HomeAssistantError(
+            "Home Assistant broker rejected the request", status=502,
+            detail='{"error":"Home Assistant failed","ha_status":400,"detail":"private-token"}',
+        )
+        with patch("server.HA_CLIENT", client):
+            self.handler(responses)._execute_public_action(page, "kitchen", "command_up", {})
+        self.assertEqual(responses[0][0], 502)
+        self.assertIn("HTTP 400", responses[0][1]["error"])
+        self.assertNotIn("private-token", str(responses))
+
     def test_ignores_entity_service_and_unknown_parameter_substitution(self):
         responses = []
         client = Mock()
@@ -890,6 +912,21 @@ class ParameterValidationTests(unittest.TestCase):
 
         with patch("server.HA_CLIENT", client):
             result = object.__new__(Handler)._public_page(page)
+            compact_result = object.__new__(Handler)._public_page({
+                **page, "compact_cards": True, "columns": "4",
+                "show_branding": False, "expandable_details": True,
+                "guest_language": "th", "show_language_selector": False,
+            })
+        self.assertFalse(result["compact_cards"])
+        self.assertTrue(compact_result["compact_cards"])
+        self.assertEqual(result["columns"], "auto")
+        self.assertTrue(result["show_branding"])
+        self.assertFalse(result["expandable_details"])
+        self.assertEqual(compact_result["columns"], "4")
+        self.assertFalse(compact_result["show_branding"])
+        self.assertEqual(compact_result["guest_language"], "th")
+        self.assertFalse(compact_result["show_language_selector"])
+        self.assertTrue(compact_result["expandable_details"])
 
         camera_page = {
             **page,
@@ -908,6 +945,34 @@ class ParameterValidationTests(unittest.TestCase):
         self.assertEqual(
             camera_result["resources"][0]["camera_refresh_interval"], 120
         )
+        self.assertFalse(result["group_by_area"])
+        with patch("server.HA_CLIENT", client):
+            client.get_page_areas.return_value = {
+                "fan.test": {"area_id": "office", "area_name": "Office"},
+            }
+            grouped_result = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+        self.assertTrue(grouped_result["group_by_area"])
+        self.assertEqual(grouped_result["resources"][0]["area_name"], "Office")
+        client.get_page_areas.return_value = {
+            "fan.test": {"area_id": "", "area_name": ""},
+        }
+        with patch("server.HA_CLIENT", client):
+            unassigned_result = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+        self.assertTrue(unassigned_result["group_by_area"])
+        self.assertEqual(unassigned_result["resources"][0]["area_name"], "")
+        for failure in (HomeAssistantError("template failed"), OSError("broker failed"),
+                        RuntimeError("unexpected broker failure")):
+            with self.subTest(failure=failure), patch("server.HA_CLIENT", client):
+                client.get_page_areas.side_effect = failure
+                fallback = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+                self.assertFalse(fallback["group_by_area"])
+                self.assertNotIn("area_name", fallback["resources"][0])
+                self.assertEqual(fallback["resources"][0]["id"], "fan")
+        client.get_page_areas.side_effect = None
+        client.get_page_areas.return_value = None
+        with patch("server.HA_CLIENT", client):
+            malformed = object.__new__(Handler)._public_page({**page, "group_by_area": True})
+        self.assertFalse(malformed["group_by_area"])
         self.assertNotIn(
             "camera_refresh_interval", camera_result["resources"][1]
         )
@@ -1217,6 +1282,57 @@ class ParameterValidationTests(unittest.TestCase):
             "error": "A finite volume level is required",
         }))
         client.call_service.assert_not_called()
+
+    def test_media_mute_preview_rejects_non_boolean_and_unknown_parameters(self):
+        responses = []
+        handler = object.__new__(Handler)
+        handler._send_json = lambda status, payload: responses.append((status, payload))
+        page = {"id": "guest", "resources": [{
+            "id": "player", "entity_id": "media_player.test", "domain": "media_player",
+            "actions": [{"id": "volume_mute", "name": "Mute or unmute",
+                         "service": "volume_mute"}],
+        }]}
+        client = Mock()
+        client.get_states.return_value = [{
+            "entity_id": "media_player.test", "state": "on",
+            "attributes": {"supported_features": 8},
+        }]
+        with patch("server.HA_CLIENT", client):
+            for supplied in ({}, {"is_volume_muted": 1},
+                             {"is_volume_muted": True, "extra": "x"}):
+                with self.subTest(supplied=supplied):
+                    handler._execute_public_action(page, "player", "volume_mute", supplied)
+                    self.assertEqual(responses[-1][0], 400)
+            client.call_service.assert_not_called()
+
+    def test_media_source_preview_accepts_only_current_reported_options(self):
+        responses = []
+        handler = object.__new__(Handler)
+        handler._send_json = lambda status, payload: responses.append((status, payload))
+        handler.client_address = ("127.0.0.1", 1234)
+        page = {"id": "guest", "resources": [{
+            "id": "player", "entity_id": "media_player.test", "domain": "media_player",
+            "actions": [{"id": "select_source", "name": "Choose source",
+                         "service": "select_source"}],
+        }]}
+        client = Mock()
+        client.get_states.return_value = [{
+            "entity_id": "media_player.test", "state": "on", "attributes": {
+                "supported_features": 2048, "source_list": ["AUX1", "HDMI 1"],
+            },
+        }]
+        with patch("server.HA_CLIENT", client):
+            for supplied in ({}, {"source": "Other"}, {"source": 1},
+                             {"source": "AUX1", "entity_id": "media_player.other"}):
+                with self.subTest(supplied=supplied):
+                    handler._execute_public_action(page, "player", "select_source", supplied)
+                    self.assertEqual(responses[-1][0], 400)
+            client.call_service.assert_not_called()
+            handler._execute_public_action(page, "player", "select_source", {"source": "HDMI 1"})
+            self.assertEqual(responses[-1][0], 200)
+            self.assertEqual(client.call_service.call_args.args[:4],
+                             ("media_player", "select_source", "media_player.test",
+                              {"source": "HDMI 1"}))
 
     def test_rejects_select_option_not_reported_by_home_assistant(self):
         responses = []

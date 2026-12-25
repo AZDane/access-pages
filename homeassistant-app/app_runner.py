@@ -411,7 +411,7 @@ def _policy_options(options: dict) -> dict:
         "HA_ENTITY_INCLUDE_DOMAINS": str(
             options.get(
                 "include_domains",
-                "light,switch,fan,media_player,climate,vacuum,sensor",
+                "light,switch,fan,media_player,remote,climate,vacuum,sensor",
             )
         ),
         "HA_ENTITY_INCLUDE_AREAS": str(options.get("include_areas", "")),
@@ -911,7 +911,9 @@ def _check_native_backup_generation() -> None:
         page_store = PageStore(DATA_DIR / "pages")
         page_store.revoke_all_access_grants()
         schedule_store = ScheduleStore(ADMIN_RUNTIME_DIR / "schedules.sqlite3")
+        from wall_tablet import TabletStore
         for page in page_store.list_pages():
+            TabletStore(DATA_DIR / "pages").revoke(page["id"])
             schedule_store.pause_page(page["id"], time.time(), revoke=True)
         for suffix in ("", "-wal", "-shm", "-journal"):
             (HA_GUEST_SESSION_DIR / (HA_GUEST_SESSION_DB.name + suffix)).unlink(missing_ok=True)

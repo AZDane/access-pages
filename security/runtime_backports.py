@@ -53,10 +53,12 @@ def apply_diff(original, patch, source_file):
 
 
 BASE_LAYOUTS = {
-    'sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f': '/usr/lib/python3.15',
+    'sha256:1dca1874f8172e0dcd241189a0677e59295b9615983dd29eed68a012d33d3613': '/usr/lib/python3.15',
     'sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd': '/usr/local/lib/python3.15',
 }
 HARDENED_BASE = next(iter(BASE_LAYOUTS))
+VENDOR_FIXED_HTTP_SHA256 = '3fb24aa27018252f986a06f1269b8c8d237d502f6607299efb86d48b136382d5'
+VENDOR_FIXED_IMAP_SHA256 = 'dfeb79a229189a75fc14c9d22bc544f3930dd48dd7543508d57c32b3b8a0305e'
 
 
 def validate_manifest(manifest, now=None, *, expected_base=HARDENED_BASE):
@@ -71,8 +73,14 @@ def validate_manifest(manifest, now=None, *, expected_base=HARDENED_BASE):
     if (deadline - reviewed).total_seconds() > 90 * 86400:
         raise ValueError('Backport review exceeds 90 days')
     entries = manifest['patches']
-    scope = ({'CVE-2026-115559'} if expected_base == HARDENED_BASE
-             else {'CVE-2026-103995', 'CVE-2026-115559', 'GH-161104'})
+    fixed = [{'cve': 'CVE-2026-115559', 'installed_path': '/usr/lib/python3.15/imaplib.py',
+              'sha256': VENDOR_FIXED_IMAP_SHA256},
+             {'cve': 'CVE-2026-147483', 'installed_path': '/usr/lib/python3.15/http/client.py',
+              'sha256': VENDOR_FIXED_HTTP_SHA256}] if expected_base == HARDENED_BASE else []
+    if manifest.get('vendor_fixes', []) != fixed:
+        raise ValueError('Unexpected vendor fix scope')
+    scope = (set() if expected_base == HARDENED_BASE
+             else {'CVE-2026-103995', 'CVE-2026-115559', 'GH-161104', 'CVE-2026-147483'})
     if {e['cve'] for e in entries} != scope or len(entries) != len(scope):
         raise ValueError('Unexpected backport scope')
     for entry in entries:
@@ -95,6 +103,10 @@ def prepare(root, patch_dir, now=None, *, expected_base=HARDENED_BASE):
     manifest_bytes = (patch_dir / 'manifest.json').read_bytes()
     manifest = json.loads(manifest_bytes)
     validate_manifest(manifest, now, expected_base=expected_base)
+    for entry in manifest.get('vendor_fixes', []):
+        target = root / entry['installed_path'].lstrip('/')
+        if target.is_symlink() or not target.is_file() or digest(target.read_bytes()) != entry['sha256']:
+            raise ValueError('Vendor fix changed; fresh review required')
     changes, removed = {}, {}
     for entry in manifest['patches']:
         target = root / entry['installed_path'].lstrip('/')

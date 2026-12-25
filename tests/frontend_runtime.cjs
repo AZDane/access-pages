@@ -45,7 +45,7 @@ class Element {
   constructor() {
     this.children = [];
     this.dataset = {};
-    this.style = {};
+    this.style = {setProperty(name, value) { this[name] = value; }};
     this.listeners = new Map();
     this.attributes = new Map();
     const classes = new Set();
@@ -62,12 +62,22 @@ class Element {
     this.value = "";
     this.open = false;
   }
-  addEventListener(name, callback) { this.listeners.set(name, callback); }
+  addEventListener(name, callback) {
+    const previous = this.listeners.get(name);
+    this.listeners.set(name, previous ? (...args) => Promise.all([previous(...args), callback(...args)]) : callback);
+  }
   checkValidity() { return this.value.includes("@"); }
   appendChild(child) { this.children.push(child); return child; }
   append(...children) { this.children.push(...children); }
-  replaceChildren(...children) { this.children = children; }
+  prepend(...children) { this.children.unshift(...children); }
+  replaceChildren(...children) {
+    this.children = children.flatMap(child => child.isFragment ? child.children : [child]);
+  }
   setAttribute(name, value) { this.attributes.set(name, value); }
+  contains(element) { return this === element || this.children.some(child => child?.contains?.(element)); }
+  querySelector() { return new Element(); }
+  closest() { return new Element(); }
+  querySelectorAll() { return []; }
   getAttribute(name) { return name === "src" ? this.src || null : this.attributes.get(name) || null; }
   removeAttribute(name) { this.attributes.delete(name); if (name === "src") this.src = ""; }
   insertAdjacentElement(_position, element) { this.adjacent = element; }
@@ -81,6 +91,7 @@ class Element {
 function harness(name, api) {
   const clock = new Clock();
   const elements = new Map();
+  const shell = new Element();
   const documentEvents = new Map();
   const windowEvents = new Map();
   const navigations = [];
@@ -89,10 +100,20 @@ function harness(name, api) {
     baseURI: "https://ha.example/api/hassio_ingress/session/",
     documentElement: {dataset: {pageId: "fixture"}},
     getElementById(id) {
-      if (!elements.has(id)) { const element = new Element(); element.id = id; elements.set(id, element); }
+      if (!elements.has(id)) {
+        const element = new Element();
+        element.id = id;
+        if (id === "resources") element.closest = selector => selector === ".shell" ? shell : null;
+        elements.set(id, element);
+      }
       return elements.get(id);
     },
     createElement() { return new Element(); },
+    createDocumentFragment() {
+      const fragment = new Element();
+      fragment.isFragment = true;
+      return fragment;
+    },
     querySelectorAll() { return []; },
     addEventListener(event, callback) { documentEvents.set(event, callback); },
   };
@@ -105,22 +126,33 @@ function harness(name, api) {
   };
   const window = {
     location,
+    scrollY: 0,
+    scrollTo() {},
+    requestAnimationFrame(callback) { callback(); },
     setTimeout: clock.setTimeout,
     addEventListener(event, callback) { windowEvents.set(event, callback); },
   };
   class FakeDate extends Date { static now() { return clock.now; } }
   const context = vm.createContext({
-    document, window, navigator: {onLine: true}, URL, URLSearchParams,
-    Date: FakeDate, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
+    document, window, navigator: {onLine: true}, URL, URLSearchParams, structuredClone,
+    Date: FakeDate, performance: {now: () => clock.now}, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     sessionStorage: {getItem() { return null; }, setItem() {}},
     history: {replaceState() {}},
+    MutationObserver: class MutationObserver { observe() {} },
+    ResizeObserver: class ResizeObserver { observe() {} disconnect() {} },
     createAdminApi: () => api,
     createAccessApi: () => api,
+    t: (key, values = {}) => key.replace(/\{([a-z_]+)\}/g, (match, name) => values[name] ?? match),
+    translatedPage: page => page,
+    guestLanguage: () => "en",
+    configureGuestLanguage: () => {},
+    initializeLanguages: () => Promise.resolve(),
     AccessConnectionError: class AccessConnectionError extends Error {},
   });
   let source = fs.readFileSync(path.join(root, "static", `${name}.js`), "utf8");
-  source = source.replace(/^import .*;\n/, "");
+  source = source.replace(/^import .*;\n/gm, "");
   source = source.replace(name === "admin" ? "\nloadApplication();" : "\nload();", "");
+  source = source.replace(/\ninitializeLanguages\(\(\) => \{[\s\S]*?\}\)\.finally\(load\);/, "");
   vm.runInContext(source, context, {filename: `${name}.js`});
   return {clock, context, document, documentEvents, windowEvents, elements, navigations};
 }
@@ -231,6 +263,49 @@ async function testAdminModeTransition() {
   };
   await fixture.elements.get("switch-guest-access").listeners.get("click")();
   assert.match(confirmation, /disable the 8443\/tcp mapping/);
+}
+
+async function testLocalToLayerVOnboarding() {
+  for (const postStatus of [202, 401, 404, 503, "interrupted"]) {
+    let healthReads = 0;
+    const fixture = harness("admin", {
+      async fetch(route, options = {}) {
+        if (route === "api/admin/guest-access/mode") {
+          assert.equal(options.method, "POST");
+          assert.deepEqual(JSON.parse(options.body), {mode: "layerv", confirmation: "SWITCH"});
+          if (postStatus === "interrupted") throw new Error("Upstream switched");
+          return jsonResponse(postStatus, {success: postStatus === 202});
+        }
+        assert.ok(route.startsWith("health?mode-transition="));
+        healthReads++;
+        // Neither a stale local gateway nor an unsuccessful setup response is ready.
+        if (healthReads === 1) return jsonResponse(200, {status: "ok", guest_mode: "local"});
+        if (healthReads === 2) return jsonResponse(503, {status: "setup_required"});
+        return jsonResponse(200, {status: "setup_required"});
+      },
+    });
+    vm.runInContext("activeGuestMode = 'local'", fixture.context);
+    fixture.context.confirmAction = async () => true;
+    const switching = fixture.elements.get("switch-guest-access").listeners.get("click")();
+    await settle();
+    assert.equal(fixture.navigations.length, 0);
+    await fixture.clock.advance(500);
+    assert.equal(fixture.navigations.length, 0);
+    await fixture.clock.advance(500);
+    assert.equal(fixture.navigations.length, 1, `Setup must open after POST ${postStatus}`);
+    await switching;
+    const destination = new URL(fixture.navigations[0]);
+    assert.equal(destination.pathname, "/api/hassio_ingress/session/admin");
+    assert.ok(destination.searchParams.has("mode"));
+  }
+
+  const local = harness("admin", {async fetch() {
+    return jsonResponse(200, {status: "setup_required"});
+  }});
+  const waiting = vm.runInContext("waitForGuestMode('local', 1000)", local.context);
+  await settle();
+  await local.clock.advance(1000);
+  assert.equal(await waiting, false, "LayerV setup must not complete a switch to local mode");
 }
 
 async function testGuestVisibility() {
@@ -419,7 +494,7 @@ async function assertBodyTimeoutKeepsRequestId() {
   const clock = new Clock();
   let calls = 0;
   const context = vm.createContext({
-    AbortController, URLSearchParams, Response,
+    AbortController, URLSearchParams, Response, guestLanguage: () => "en",
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
     window: {fetch: async (_url, options) => {
       calls++;
@@ -427,7 +502,7 @@ async function assertBodyTimeoutKeepsRequestId() {
         arrayBuffer: () => new Promise((_resolve, reject) => options.signal.addEventListener("abort", () => reject(new Error("aborted"))))};
     }},
   });
-  const source = fs.readFileSync(path.join(root, "static/access-api.js"), "utf8").replaceAll("export ", "");
+  const source = fs.readFileSync(path.join(root, "static/access-api.js"), "utf8").replace(/^import .*;\n/gm, "").replaceAll("export ", "");
   vm.runInContext(source, context);
   const pending = vm.runInContext('boundedRequest("synthetic")', context);
   const caught = pending.catch(error => error);
@@ -455,6 +530,37 @@ function prepareGuest(api) {
 }
 
 const executeAction = "runAction('fixture', 'light', 'turn_on', actionButton, {}, {onSuccess: () => succeeded++})";
+
+async function testFailedActionKeepsControlsAndFeedback() {
+  const retry = deferred();
+  let reads = 0;
+  const fixture = prepareGuest({
+    async fetchPage() {
+      return ++reads === 1
+        ? jsonResponse(200, {title: "Before"})
+        : retry.promise;
+    },
+    async runAction() { return jsonResponse(502, {error: "Remote key rejected"}); },
+  });
+  const button = fixture.context.actionButton;
+  button.textContent = "Play / pause";
+  fixture.document.querySelectorAll = () => [button];
+  const resources = fixture.elements.get("resources");
+  resources.appendChild(new Element());
+  await vm.runInContext("fetchPage()", fixture.context);
+  await vm.runInContext("runAction('fixture', 'remote', 'command_play_pause', actionButton)", fixture.context);
+  assert.equal(resources.children.length, 1, "A failed command must not collapse the page");
+  assert.equal(button.disabled, true, "Stale remote controls remain disabled during recovery");
+  assert.match(fixture.elements.get("action-feedback-message").textContent, /Play \/ pause failed: Remote key rejected/);
+  assert.equal(fixture.elements.get("action-feedback").classList.contains("hidden"), false);
+  retry.resolve(jsonResponse(200, {title: "Recovered"}));
+  await settle();
+  assert.equal(button.disabled, false);
+  assert.equal(fixture.elements.get("action-feedback").classList.contains("hidden"), false,
+    "A status refresh must not erase the command error");
+  fixture.elements.get("action-feedback-dismiss").listeners.get("click")();
+  assert.equal(fixture.elements.get("action-feedback").classList.contains("hidden"), true);
+}
 
 async function testActionFreshState() {
   for (const status of [200, 401, 403, 410, 502]) {
@@ -589,6 +695,71 @@ async function testInterruptedActionsAndCamera() {
   image.resolve(jsonResponse(410, {}));
   await settle();
   assert.equal(vm.runInContext("accessEnded", camera.context), false, "Obsolete camera failure cannot end renewed access");
+}
+
+function testAreaGroupingPreservesOrderAndFallback() {
+  const fixture = harness("access", {});
+  const makeResource = (id, areaId, areaName) => ({
+    id, name: id, entity_id: `sensor.${id}`, domain: "sensor",
+    state: "on", actions: [{id: "view", service: "view", name: "Display"}],
+    area_id: areaId, area_name: areaName,
+  });
+  const page = {id: "fixture", title: "Fixture", group_by_area: true,
+    resources: [makeResource("first", "office", "Office"),
+      makeResource("second", "kitchen", "Kitchen"),
+      makeResource("third", "office", "Office"),
+      makeResource("fourth", "", "")]};
+  fixture.context.page = page;
+  vm.runInContext("render(page)", fixture.context);
+  const groups = fixture.elements.get("resources").children;
+  assert.equal(groups.length, 3);
+  assert.equal(groups[0].children[0].textContent, "Office");
+  assert.deepEqual(groups[0].children[1].children.map(card => card.children[0].children[0].children[0].textContent),
+    ["first", "third"]);
+  assert.equal(groups[1].children[0].textContent, "Kitchen");
+  assert.equal(groups[2].children[0].textContent, "Unassigned");
+  page.resources[1].area_id = undefined;
+  vm.runInContext("render(page)", fixture.context);
+  assert.equal(fixture.elements.get("resources").children.length, 4);
+  page.resources = [makeResource("only", "", "")];
+  vm.runInContext("render(page)", fixture.context);
+  assert.equal(fixture.elements.get("resources").children[0].children[0].textContent,
+    "Unassigned");
+}
+
+function testAreaGroupingLimitWarning() {
+  const fixture = harness("admin", {});
+  const checkbox = fixture.elements.get("group-by-area");
+  const warning = fixture.elements.get("area-grouping-warning");
+  checkbox.checked = true;
+  vm.runInContext("for (let n = 0; n < 257; n++) selections.set(`sensor.entity_${n}`, new Set(['view'])); updateSelectionSummary()", fixture.context);
+  assert.equal(warning.classList.contains("hidden"), false);
+  vm.runInContext("selections.delete('sensor.entity_256'); updateSelectionSummary()", fixture.context);
+  assert.equal(warning.classList.contains("hidden"), true);
+  vm.runInContext("selections.set('sensor.entity_256', new Set(['view']))", fixture.context);
+  checkbox.checked = false;
+  checkbox.listeners.get("change")();
+  assert.equal(warning.classList.contains("hidden"), true);
+}
+
+function testCompactCardsSettingKeepsControls() {
+  const fixture = harness("access", {});
+  const page = {id: "fixture", title: "Fixture", compact_cards: true,
+    resources: [{id: "lamp", name: "Lamp", entity_id: "switch.lamp",
+      domain: "switch", state: "off", actions: [
+        {id: "turn_on", name: "Turn on", service: "turn_on"},
+      ]}]};
+  fixture.context.page = page;
+  vm.runInContext("render(page)", fixture.context);
+  const container = fixture.elements.get("resources");
+  assert.equal(container.classList.contains("compact-cards"), true);
+  assert.equal(container.children.length, 1);
+  const controlCount = container.children[0].children.at(-1).children.length;
+  assert.ok(controlCount > 0);
+  page.compact_cards = false;
+  vm.runInContext("render(page)", fixture.context);
+  assert.equal(container.classList.contains("compact-cards"), false);
+  assert.equal(container.children[0].children.at(-1).children.length, controlCount);
 }
 
 async function testInvitationAndRevocationFeedback() {
@@ -740,7 +911,7 @@ async function testGuestDraftAndValidation() {
   events = [{value: "initial_login"}];
   await preview(); await close(); assert.equal(confirms, 2, "A preview is not a successful save");
   previewEmpty = true; await preview();
-  assert.equal(e("schedule-date").getAttribute("aria-invalid"), "true");
+  assert.equal(e("schedule-start").getAttribute("aria-invalid"), "true");
   previewEmpty = false;
   overdue = true; await preview();
   const deliveryNotice = e("schedule-preview").children.find(child => child.className === "schedule-delivery-notice");
@@ -823,7 +994,8 @@ async function testScheduledGuestWorkflow() {
         rows.schedules[0].status = "enabled";
         return jsonResponse(200, {success: true});
       }
-      assert.equal(payload.action, "pause_all");
+      assert.equal(payload.action, "pause");
+      assert.ok(route.endsWith("/schedule_test"), "Pause scheduled guests must target only an email schedule");
       if (rows.schedules[0].status !== "revoked") rows.schedules[0].status = "paused";
       return jsonResponse(200, {success: true});
     }
@@ -937,8 +1109,17 @@ async function testScheduledGuestWorkflow() {
   fixture.elements.get("schedule-kind").listeners.get("change")();
   assert.equal(fixture.elements.get("schedule-weekdays").classList.contains("hidden"), false);
   assert.equal(fixture.elements.get("schedule-date").required, false);
+  vm.runInContext(`Intl.DateTimeFormat = function () { return {
+    resolvedOptions: () => ({timeZone: "America/Los_Angeles"}), format: () => "local time"
+  }; };`, fixture.context);
+  rows.schedules.push({...structuredClone(rows.schedules[0]), id: "tablet_visit", guest_id: "tablet_guest", definition: {...rows.schedules[0].definition, channel: "tablet", label: "Room visit", email: ""}});
+  rows.guests.push({id: "tablet_guest", label: "Room visit", email: ""});
+  await vm.runInContext("loadSchedules()", fixture.context);
+  assert.ok(!descendants(fixture.elements.get("schedule-list")).some(e => e.textContent?.startsWith("Room visit")));
+  assert.ok(descendants(fixture.elements.get("tablet-visit-list")).some(e => e.textContent?.startsWith("Room visit")));
   await fixture.elements.get("pause-schedules").listeners.get("click")();
   assert.equal(rows.schedules[0].status, "paused");
+  assert.equal(rows.schedules[1].status, "enabled", "Pausing scheduled guests preserves tablet visits");
 }
 
 async function testExplicitFinishedSharing() {
@@ -1179,6 +1360,9 @@ async function testEntityUnsavedChanges() {
 }
 
 (async () => {
+  testAreaGroupingPreservesOrderAndFallback();
+  testAreaGroupingLimitWarning();
+  testCompactCardsSettingKeepsControls();
   await testEntityUnsavedChanges();
   await testCompatibilityRepairAndTilt();
   await testVerificationOptionAvailability();
@@ -1186,6 +1370,7 @@ async function testEntityUnsavedChanges() {
   await testGuestDraftAndValidation();
   await testExplicitFinishedSharing();
   await testActionFreshState();
+  await testFailedActionKeepsControlsAndFeedback();
   await testPrecommandReadCannotFinalizeAction();
   await testObsoleteResponses();
   await testInterruptedActionsAndCamera();
@@ -1193,6 +1378,7 @@ async function testEntityUnsavedChanges() {
   await assertBodyTimeoutKeepsRequestId();
   await testAdminReset();
   await testAdminModeTransition();
+  await testLocalToLayerVOnboarding();
   await testGuestVisibility();
   await testRevocationOnReturn();
   await testUnavailableOnReturn();

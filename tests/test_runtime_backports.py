@@ -9,8 +9,8 @@ import unittest
 
 from security import runtime_backports as backports
 DIRECTORY = Path(__file__).resolve().parents[1] / 'packaging/minimal/patches'
-NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
-HARDENED_NOW = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
+HARDENED_NOW = datetime(2026, 12, 19, 12, tzinfo=timezone.utc)
 
 
 class RuntimeBackportTests(unittest.TestCase):
@@ -34,9 +34,28 @@ class RuntimeBackportTests(unittest.TestCase):
                      datetime(2027, 2, 26, tzinfo=timezone.utc)):
             with self.assertRaises(ValueError):
                 backports.validate_manifest(manifest, when)
-        manifest['review_before'] = '2027-03-01T00:00:00+00:00'
+        manifest['review_before'] = '2027-03-21T00:00:00+00:00'
         with self.assertRaises(ValueError):
             backports.validate_manifest(manifest, HARDENED_NOW)
+
+    def test_hardened_vendor_fixes_require_exact_unmodified_modules(self):
+        manifest = json.loads((DIRECTORY / 'manifest.json').read_text())
+        self.assertEqual(manifest['patches'], [])
+        self.assertEqual(len(manifest['vendor_fixes']), 2)
+        for fix in manifest['vendor_fixes']:
+            altered = deepcopy(manifest)
+            altered['vendor_fixes'].remove(fix)
+            with self.assertRaisesRegex(ValueError, 'vendor fix scope'):
+                backports.validate_manifest(altered, HARDENED_NOW)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / manifest['vendor_fixes'][0]['installed_path'].lstrip('/')
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b'changed upstream')
+            with self.assertRaisesRegex(ValueError, 'Vendor fix changed'):
+                backports.prepare(root, DIRECTORY, HARDENED_NOW)
+            self.assertEqual(target.read_bytes(), b'changed upstream')
+            self.assertFalse((root / 'usr/share/access-pages/runtime-backports.json').exists())
 
     def test_standalone_manifest_cannot_replace_hardened_base_or_paths(self):
         manifest = json.loads((DIRECTORY.parents[1] / 'standalone/manifest.json').read_text())
@@ -87,31 +106,35 @@ class RuntimeBackportTests(unittest.TestCase):
             root = Path(directory)
             patch_dir = root / 'patches'
             patch_dir.mkdir()
-            manifest = deepcopy(json.loads((DIRECTORY / 'manifest.json').read_text()))
-            targets = []
-            for entry in manifest['patches']:
+            manifest = json.loads((DIRECTORY.parents[1] / 'standalone/manifest.json').read_text())
+            targets = {}
+            for index, entry in enumerate(manifest['patches']):
                 target = root / entry['installed_path'].lstrip('/')
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(b'old = True\n')
-                targets.append(target)
-                patch = f"--- a/{entry['source_file']}\n+++ b/{entry['source_file']}\n@@ -1 +1 @@\n-old = True\n+new = True\n".encode()
+                before = targets.get(target, b'old = True\n')
+                if target not in targets:
+                    target.write_bytes(before)
+                targets[target] = f'new = {index}\n'.encode()
+                patch = (f"--- a/{entry['source_file']}\n+++ b/{entry['source_file']}\n"
+                         f"@@ -1 +1 @@\n-{before.decode()}+{targets[target].decode()}").encode()
                 (patch_dir / entry['patch_file']).write_bytes(patch)
-                entry.update(before_sha256=backports.digest(b'old = True\n'),
-                             after_sha256=backports.digest(b'new = True\n'),
+                entry.update(before_sha256=backports.digest(before),
+                             after_sha256=backports.digest(targets[target]),
                              patch_sha256=backports.digest(patch))
             manifest_path = patch_dir / 'manifest.json'
             manifest_path.write_text(json.dumps(manifest))
-            targets[0].write_bytes(b'vendor drift\n')
+            first = next(iter(targets))
+            first.write_bytes(b'vendor drift\n')
             with self.assertRaises(ValueError):
-                backports.prepare(root, patch_dir, HARDENED_NOW)
-            self.assertEqual(targets[0].read_bytes(), b'vendor drift\n')
-            targets[0].write_bytes(b'old = True\n')
-            cache = targets[0].parent / '__pycache__' / (targets[0].stem + '.cpython-315.pyc')
+                backports.prepare(root, patch_dir, NOW, expected_base=manifest['base_index'])
+            self.assertEqual(first.read_bytes(), b'vendor drift\n')
+            first.write_bytes(b'old = True\n')
+            cache = first.parent / '__pycache__' / (first.stem + '.cpython-315.pyc')
             cache.parent.mkdir()
             cache.write_bytes(b'stale bytecode')
-            backports.prepare(root, patch_dir, HARDENED_NOW)
+            backports.prepare(root, patch_dir, NOW, expected_base=manifest['base_index'])
             self.assertFalse(cache.exists())
-            self.assertTrue(all(target.read_bytes() == b'new = True\n' for target in targets))
+            self.assertTrue(all(target.read_bytes() == data for target, data in targets.items()))
             retained = json.loads((root / 'usr/share/access-pages/runtime-backports.json').read_text())
             self.assertEqual(retained['manifest'], manifest)
             self.assertIn(str(cache.relative_to(root)), retained['removed_bytecode'])

@@ -63,7 +63,7 @@ if not 1 <= QURL_MAX_LIFETIME_DAYS <= 30:
 # all domains. Other configured filters still apply, and exclusions always win.
 HA_ENTITY_INCLUDE_DOMAINS = csv_env(
     "HA_ENTITY_INCLUDE_DOMAINS",
-    "light,switch,fan,media_player,climate,vacuum,sensor",
+    "light,switch,fan,media_player,remote,climate,vacuum,sensor",
 )
 HA_ENTITY_INCLUDE_AREAS = csv_env("HA_ENTITY_INCLUDE_AREAS")
 HA_ENTITY_INCLUDE_DEVICE_CLASSES = csv_env(

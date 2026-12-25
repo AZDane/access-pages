@@ -17,6 +17,60 @@ def cover(flags=112, state="open"):
 
 
 class CompatibilityTests(unittest.TestCase):
+    def test_remote_discovery_uses_send_command_and_saved_keys(self):
+        client = HomeAssistantClient("http://ha.invalid", "test")
+        state = {"entity_id": "remote.tv", "state": "on", "attributes": {}}
+        services = [{"domain": "remote", "services": {
+            "send_command": {"target": {}, "fields": {"command": {}}},
+        }}]
+        with (
+            patch.object(client, "get_states", return_value=[state]),
+            patch.object(client, "get_services", return_value=services),
+            patch.object(client, "get_entity_areas", return_value={}),
+            patch.object(client, "get_entity_names", return_value={}),
+        ):
+            entity = client.discover_entities(force=True)["entities"][0]
+        self.assertEqual(entity["domain"], "remote")
+        self.assertIn("command_select", {item["service"] for item in entity["actions"]})
+        self.assertNotIn("send_command", {item["service"] for item in entity["actions"]})
+        self.assertTrue(all(item["fields"] == {} for item in entity["actions"]))
+
+        resource = {"id": "tv", "entity_id": "remote.tv", "domain": "remote",
+                    "name": "TV", "actions": [
+                        {"id": "command_up", "service": "command_up", "name": "Up"}]}
+        self.assertEqual([item["id"] for item in public_resource_state(resource, state)["actions"]],
+                         ["command_up"])
+        self.assertFalse(action_supported("remote", "send_command", state))
+        state["state"] = "unavailable"
+        self.assertEqual(public_resource_state(resource, state)["actions"], [])
+        state["state"] = "on"
+        services[0]["services"] = {}
+        with (
+            patch.object(client, "get_states", return_value=[state]),
+            patch.object(client, "get_services", return_value=services),
+            patch.object(client, "get_entity_areas", return_value={}),
+            patch.object(client, "get_entity_names", return_value={}),
+        ):
+            self.assertEqual(client.discover_entities(force=True)["entities"][0]["actions"], [
+                {"service": "view", "name": "Display",
+                 "description": "Show this entity as read-only", "fields": {}},
+            ])
+
+    def test_media_controls_require_saved_actions_and_live_feature_bits(self):
+        state = {"entity_id": "media_player.tv", "state": "off",
+                 "attributes": {"supported_features": 128 | 256 | 8,
+                                "media_title": "Private title", "source": "HDMI 1"}}
+        resource = {"id": "tv", "entity_id": "media_player.tv", "domain": "media_player",
+                    "name": "TV", "actions": []}
+        self.assertEqual(public_resource_state(resource, state)["actions"], [])
+        resource["actions"] = [{"id": service, "service": service, "name": service}
+                               for service in ("turn_on", "turn_off", "volume_mute")]
+        self.assertEqual({item["id"] for item in public_resource_state(resource, state)["actions"]},
+                         {"turn_on", "turn_off", "volume_mute"})
+        state["attributes"]["supported_features"] = 128
+        self.assertEqual({item["id"] for item in public_resource_state(resource, state)["actions"]},
+                         {"turn_on"})
+
     def test_names_and_fallbacks_do_not_change_saved_labels(self):
         state = cover()
         for metadata, expected in [
@@ -44,8 +98,34 @@ class CompatibilityTests(unittest.TestCase):
                 for flags, supported in [(flag, True), (0, False), (None, False),
                                          (str(flag), False), (-1, False), (True, False)]:
                     with self.subTest(domain=domain, service=service, flags=flags):
-                        state = {"state": "on", "attributes": {"supported_features": flags}}
+                        state = {"state": "on", "attributes": {
+                            "supported_features": flags, "source_list": ["AUX 1"],
+                            "fan_modes": ["auto"], "preset_modes": ["none"],
+                            "swing_modes": ["off"],
+                        }}
                         self.assertEqual(action_supported(domain, service, state), supported)
+
+    def test_media_sources_and_mute_state_require_explicit_grants(self):
+        state = {"entity_id": "media_player.receiver", "state": "playing", "attributes": {
+            "supported_features": 2048 | 8 | 16 | 32,
+            "source_list": ["AUX 1", "HDMI 1", "AUX 1", 7],
+            "source": "AUX 1", "is_volume_muted": False,
+        }}
+        resource = {"id": "receiver", "entity_id": state["entity_id"],
+                    "domain": "media_player", "name": "Receiver", "actions": []}
+        self.assertNotIn("source", public_resource_state(resource, state)["capabilities"])
+        self.assertNotIn("muted", public_resource_state(resource, state)["capabilities"])
+        resource["actions"] = [{"id": service, "name": service, "service": service}
+                               for service in ("select_source", "volume_mute",
+                                               "media_previous_track", "media_next_track")]
+        view = public_resource_state(resource, state)
+        self.assertEqual(view["capabilities"]["source"], {
+            "options": ["AUX 1", "HDMI 1"], "value": "AUX 1",
+        })
+        self.assertIs(view["capabilities"]["muted"], False)
+        self.assertEqual(len(view["actions"]), 4)
+        self.assertNotIn("source_list", view["state_attributes"])
+        self.assertNotIn("is_volume_muted", view["state_attributes"])
 
     def test_missing_unavailable_and_changed_capabilities_fail_before_dispatch(self):
         for states in [[], [cover(0)], [cover(112, "unavailable")], [cover(112, "unknown")]]:
@@ -108,6 +188,29 @@ class CompatibilityTests(unittest.TestCase):
         for malformed in [{}, [row, row], [{"entity_id": "cover.blind"}], [None]]:
             with patch.object(client, "_request", return_value=malformed), self.assertRaises(HomeAssistantError):
                 client.get_entity_areas()
+
+    def test_selected_area_lookup_filters_response_and_uses_bounded_cache(self):
+        client = HomeAssistantClient("http://ha.invalid", "test")
+        requested = {"cover.blind", "light.kitchen"}
+        rows = [
+            {"entity_id": "cover.blind", "area_id": "office", "area_name": "Office"},
+            {"entity_id": "light.kitchen", "area_id": "", "area_name": ""},
+        ]
+        with patch.object(client, "_request", return_value=rows) as request:
+            self.assertEqual(client.get_selected_entity_areas(requested)["cover.blind"]["area_name"], "Office")
+            self.assertEqual(client.get_selected_entity_areas(requested)["light.kitchen"]["area_id"], "")
+            self.assertEqual(request.call_count, 1)
+            template = request.call_args.args[2]["template"]
+            self.assertIn('"cover.blind"', template)
+            self.assertNotIn("states %}", template)
+        with patch.object(client, "_request", return_value=rows + [
+            {"entity_id": "sensor.private", "area_id": "bedroom", "area_name": "Bedroom"},
+        ]), self.assertRaises(HomeAssistantError):
+            client.get_selected_entity_areas({"cover.blind"})
+        self.assertLessEqual(len(client._selected_area_cache), 32)
+        with patch.object(client, "_request") as request, self.assertRaises(HomeAssistantError):
+            client.get_selected_entity_areas({f"sensor.entity_{n}" for n in range(257)})
+        request.assert_not_called()
 
     def test_optional_naming_failure_keeps_discovery_and_identity(self):
         client = HomeAssistantClient("http://ha.invalid", "test")

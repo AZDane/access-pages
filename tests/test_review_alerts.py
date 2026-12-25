@@ -29,11 +29,13 @@ class ReviewAlertTests(unittest.TestCase):
 
     def test_hardened_and_both_backport_reviews_follow_approved_dates(self):
         entries = hardened_reviews(Path('packaging'))
-        self.assertEqual(len(entries), 26)
+        self.assertEqual(len(entries), len(REVIEWED_CVES) + 6)
         self.assertEqual({e['id'] for e in entries if e['type'] == 'hardened-runtime'},
                          REVIEWED_CVES)
         self.assertEqual({e['review_due'] for e in entries}, {'2027-02-26'})
         self.assertEqual(sum(e['type'].endswith('-backport') for e in entries), 4)
+        self.assertEqual([e['id'] for e in entries if e['type'] == 'hardened-vendor-fix'],
+                         ['CVE-2026-115559', 'CVE-2026-147483'])
         planned = alerts({'dispositions': entries}, date(2027, 2, 12))
         self.assertEqual(len(planned), 1)
         body = '\n'.join(item['body'] for item in planned.values())
@@ -41,7 +43,7 @@ class ReviewAlertTests(unittest.TestCase):
         for entry in entries:
             self.assertIn(entry['id'], body)
         self.assertIn('standalone Python backport', body)
-        self.assertIn('hardened Python backport', body)
+        self.assertIn('hardened Python vendor fix', body)
 
     def test_groups_dates_and_includes_all_due_findings(self):
         second = deepcopy(self.baseline["dispositions"][0])

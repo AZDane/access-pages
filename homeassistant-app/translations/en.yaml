@@ -4,7 +4,8 @@ configuration:
     description: >-
       Appearance for the admin interface and all guest pages. Midnight keeps
       the original look; Aurora is teal, Ember is copper, Amethyst is violet,
-      and Daylight is light. Save and restart the App to apply.
+      Daylight is light, and Home Assistant follows the device's light or dark
+      appearance. Save and restart the App to apply.
   diagnostic_logging:
     name: Temporary diagnostic capture request
     description: >-
@@ -20,7 +21,7 @@ configuration:
     name: Included domains
     description: >-
       Comma-separated Home Assistant domains enabled in the entity picker.
-      Defaults to light,switch,fan,media_player,climate,vacuum,sensor.
+      Defaults to light,switch,fan,media_player,remote,climate,vacuum,sensor.
       Leave empty to allow all domains, subject to other filters and exclusions.
       Domains are not safety classifications.
   include_areas:

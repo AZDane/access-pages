@@ -11,10 +11,11 @@ import unittest
 from unittest.mock import patch
 
 from security.advisory_scope import advisory_fingerprint
-from security.backport_evidence import PATCHED_IDS, PATCHED_PUBLISHER_SHA256, ROOT, VENDOR_FIXED_HTTP_SHA256, verify
+from security.backport_evidence import PATCHED_IDS, PATCHED_PUBLISHER_SHA256, PATCHED_PUBLISHER_PRE_CLOSURE_SHA256, ROOT, VENDOR_FIXED_HTTP_SHA256, verify
 from security.check_runtime_advisories import EXPECTED
+from security.runtime_backports import VENDOR_FIXED_IMAP_SHA256
 
-NOW = datetime(2026, 11, 28, 18, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 19, 18, tzinfo=timezone.utc)
 IMAGE = 'sha256:' + 'a' * 64
 
 
@@ -27,12 +28,11 @@ class BackportEvidenceTests(unittest.TestCase):
         manifest = json.loads(raw)
         self.inventory = {'runtime_backports': {'manifest': manifest,
             'manifest_sha256': hashlib.sha256(raw).hexdigest()},
-            'files': {**{p['installed_path']: p['after_sha256'] for p in manifest['patches']},
+            'files': {'/usr/lib/python3.15/imaplib.py': VENDOR_FIXED_IMAP_SHA256,
                       '/usr/lib/python3.15/http/client.py': VENDOR_FIXED_HTTP_SHA256}}
-        modules = {'CVE-2026-103995': 'http.client', 'CVE-2026-115559': 'imaplib'}
-        self.observations = {'schema': 1, 'machine': 'x86_64', 'python': '3.15.2',
-            'checks': dict.fromkeys(EXPECTED, True),
-            'library_sha256': {**{modules[p['cve']]: p['after_sha256'] for p in manifest['patches']},
+        self.observations = {'schema': 1, 'machine': 'x86_64', 'python': '3.15.3',
+            'checks': dict.fromkeys(EXPECTED, True), 'http_length_consistency': True,
+            'library_sha256': {'imaplib': VENDOR_FIXED_IMAP_SHA256,
                                'http.client': VENDOR_FIXED_HTTP_SHA256}}
         self.decision = {'image_id': IMAGE, 'architecture': 'amd64', 'complete': True,
             'promotion_allowed': True, 'failed_checks': [], 'collected_at': NOW.isoformat(),
@@ -96,6 +96,17 @@ class BackportEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.verify()
 
+    def test_conflicting_lengths_need_independent_runtime_proof(self):
+        del self.observations['http_length_consistency']
+        self.write_evidence()
+        with self.assertRaisesRegex(ValueError, 'Content-Length'):
+            self.verify()
+        for invalid in (False, 'true', 1, None):
+            self.observations['http_length_consistency'] = invalid
+            self.write_evidence()
+            with self.assertRaisesRegex(ValueError, 'Content-Length'):
+                self.verify()
+
     def test_publisher_scope_changes_require_new_review(self):
         for key in self.publisher:
             altered = deepcopy(self.publisher)
@@ -109,6 +120,61 @@ class BackportEvidenceTests(unittest.TestCase):
             altered[key]['affected'][0]['package']['name'] = 'different-package'
             with self.assertRaises(ValueError):
                 self.verify(publisher=altered)
+
+    def test_only_reviewed_preclosure_and_closure_records_are_accepted(self):
+        advisory_id = 'CGA-p76g-c237-jqf3'
+        closed = deepcopy(self.publisher)
+        closed[advisory_id]['affected'][0]['ranges'] = [
+            {'type': 'ECOSYSTEM', 'events': [{'introduced': '0'}, {'fixed': 'reviewed-version'}]}]
+        current = {key: advisory_fingerprint(value) for key, value in closed.items()}
+        previous = {advisory_id: advisory_fingerprint(self.publisher[advisory_id])}
+        with patch.dict(PATCHED_PUBLISHER_SHA256['amd64'], current), patch.dict(
+                PATCHED_PUBLISHER_PRE_CLOSURE_SHA256['amd64'], previous, clear=True):
+            for records in (self.publisher, closed):
+                result = verify(self.inventory, IMAGE, 'amd64', self.directory, records, now=NOW)
+                self.assertEqual(result['advisory_ids'], sorted(PATCHED_IDS['amd64']))
+            closed[advisory_id]['affected'][0]['ranges'][0]['events'][1]['fixed'] = 'unreviewed-version'
+            with self.assertRaisesRegex(ValueError, 'publisher advisory changed'):
+                verify(self.inventory, IMAGE, 'amd64', self.directory, closed, now=NOW)
+
+    def test_closed_fix_still_requires_original_publisher_record(self):
+        del self.publisher['CGA-p76g-c237-jqf3']
+        with self.assertRaisesRegex(ValueError, 'Missing original publisher record'):
+            self.verify()
+
+    def test_retained_imap_closure_requires_exact_reviewed_scope_on_both_architectures(self):
+        for architecture, machine, advisory_id in (
+                ('amd64', 'x86_64', 'CGA-m8px-jh69-pj3g'),
+                ('arm64', 'aarch64', 'CGA-6xgj-68hx-crr2')):
+            record = json.loads((ROOT / 'tests/fixtures/publisher-2026-12-22' /
+                                 (advisory_id + '.json')).read_text())
+            self.assertEqual(advisory_fingerprint(record),
+                             PATCHED_PUBLISHER_SHA256[architecture][advisory_id])
+            records = {key: {'id': key, 'upstream': [cve],
+                            'affected': [{'package': {'name': 'python-3.15'}}]}
+                       for key, cve in PATCHED_IDS[architecture].items()}
+            records[advisory_id] = record
+            self.decision['architecture'] = architecture
+            self.observations['machine'] = machine
+            self.write_evidence()
+            other_records = {key: advisory_fingerprint(value) for key, value in records.items()
+                             if key != advisory_id}
+            with patch.dict(PATCHED_PUBLISHER_SHA256[architecture], other_records):
+                verify(self.inventory, IMAGE, architecture, self.directory, records, now=NOW)
+                previous = deepcopy(record)
+                for affected in previous['affected']:
+                    affected['ranges'][0]['events'] = [{'introduced': '0'}]
+                    for component in affected['ecosystem_specific']['components']:
+                        component['latest_event_status'] = 'unfixed'
+                self.assertEqual(advisory_fingerprint(previous),
+                                 PATCHED_PUBLISHER_PRE_CLOSURE_SHA256[architecture][advisory_id])
+                verify(self.inventory, IMAGE, architecture, self.directory,
+                       {**records, advisory_id: previous}, now=NOW)
+                changed = deepcopy(record)
+                changed['affected'][0]['ranges'][0]['events'][1]['fixed'] = 'unreviewed-version'
+                with self.assertRaisesRegex(ValueError, 'publisher advisory changed'):
+                    verify(self.inventory, IMAGE, architecture, self.directory,
+                           {**records, advisory_id: changed}, now=NOW)
 
     def test_expired_or_modified_manifest_is_not_a_resolution(self):
         with self.assertRaises(ValueError):

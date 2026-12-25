@@ -32,6 +32,19 @@ with untested future releases or every third-party integration.
 - Tilt-only covers offer Open tilt, Close tilt, and Stop tilt. Tilt position and
   movement are distinct from lift position and movement. New controls require
   owner selection; an existing Open grant is never converted to Open tilt.
+- Media-player Previous, Next, and Choose source require their respective live
+  feature flags and explicit page grants. Source choices are limited to the
+  current player's reported source list and rechecked immediately before
+  dispatch. The guest receives that list and mute state only when the matching
+  action is granted. Existing pages gain no new media permissions.
+- TV remote controls are separate `remote` entity grants. The owner chooses
+  Android TV Remote, Sony Bravia TV, or Apple TV for each entity, then approves navigation,
+  playback, and volume keys individually. Discovery requires Home Assistant's
+  targeted `remote.send_command` service; each guest action sends one fixed key
+  for the saved integration with no guest supplied command, text, activity, or
+  long press. A saved grant works only while that same remote entity remains
+  available. Individual commands may vary by TV model. The Apple TV profile
+  excludes mute because that integration does not list a mute command.
 - Every action fetches current entity state before dispatch, including basic
   switch/light actions. Missing/unavailable entities and unsupported actions
   fail closed. Guest grant, expiry, policy, and request-deadline rechecks still
@@ -149,3 +162,28 @@ exit and do not mount any existing HA configuration.
   [media players](https://github.com/home-assistant/core/blob/2026.11.0/homeassistant/components/media_player/const.py),
   [vacuums](https://github.com/home-assistant/core/blob/2026.11.0/homeassistant/components/vacuum/const.py),
   and [climate entities](https://github.com/home-assistant/core/blob/2026.11.0/homeassistant/components/climate/const.py)
+
+### Additional climate and light controls
+
+Climate preset, fan and swing choices come from the entity's reported option
+lists and feature flags (16, 8 and 32). Each is a separately saved action grant.
+Display labels are formatted independently; commands use the exact reported
+value. No vendor integration or guessed service-value translation is installed.
+The supplied LocalThings/WindFree attribute snapshot is a regression fixture,
+including `nano`, `nanosleep` and `drycomfort`; it is not a physical-device test.
+
+Light dimming capability uses `supported_color_modes`, including when off or
+when brightness is absent. Legacy integrations without that attribute retain
+the existing valid-brightness fallback. Unknown brightness remains null. A
+plain on/off light does not acquire a dimmer.
+
+Colour and colour-temperature grants are separate from on/off. Their Access
+Pages action identifiers, `set_color` and `set_color_temperature`, map to HA
+`light.turn_on` only after saved-grant and live-capability validation. The guest
+cannot add a colour parameter to an existing on/off command. RGB is sent through
+HA's standard conversion to supported HS/XY/RGB/RGBW/RGBWW modes; white colour
+temperature uses reported kelvin bounds. Missing current colour is not invented.
+Additional settings open on demand; existing everyday controls stay visible.
+
+References: [HA light entity contract](https://contributors.home-assistant.io/core/entities/light/)
+and [HA climate entity contract](https://contributors.home-assistant.io/core/entities/climate/).
