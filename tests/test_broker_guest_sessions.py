@@ -171,6 +171,41 @@ class BrokerGuestSessionTests(unittest.TestCase):
             self.assertIsNone(ha_broker._guest_session_status("page-a", self.grant_a, session))
         ha_broker.HA_CLIENT.call_service.assert_not_called()
 
+    def test_early_local_invitation_discloses_only_start_to_valid_holder(self):
+        from guest_access import GuestAccessState
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        state = GuestAccessState(self.pages.directory)
+        state.set_local_config(dict(hostname='test.duckdns.org', private_ip='192.168.1.5', host_port=8443,
+            source_networks=['192.168.1.0/24'], acme_email='owner@example.test', accept_lets_encrypt_terms=True))
+        state.set_mode('local')
+        page = self.pages.load('page-a')
+        grant = next(g for g in page['access_grants'] if g['id'] == self.grant_a)
+        grant.update(transport='local', not_before=(now+timedelta(minutes=1)).isoformat(), one_time_use=True)
+        self.pages.replace('page-a', page)
+        self.registry.write_text(json.dumps({'page-a': {'hash':sha256(self.cap_a.encode()).hexdigest(), 'transport':'local'}}))
+        with (patch('ha_broker.time.time', return_value=now.timestamp()),
+              patch('ha_broker.local_dns_allowed', return_value=True),
+              patch('ha_broker.local_certificate_allowed', return_value=True)):
+            for _ in range(2):
+                status, result = self.exchange(self.cap_a, 'page-a', self.grant_a, self.secret_a)
+                self.assertEqual(status, 200)
+                self.assertEqual(result, {'status':'not_started','starts_at':int(now.timestamp()+60),'language':'en'})
+            for cap, page_id, grant_id, secret in ((self.cap_a,'page-a',self.grant_a,self.secret_b),
+                    (self.cap_b,'page-b',self.grant_a,self.secret_a)):
+                self.assertNotEqual(self.exchange(cap,page_id,grant_id,secret)[0], 200)
+            self.assertIsNone(ha_broker._current_guest_grant('page-a', self.grant_a))
+            ha_broker.HA_CLIENT.call_service.assert_not_called()
+            state.set_mode('layerv')
+            self.assertNotEqual(self.exchange(self.cap_a,'page-a',self.grant_a,self.secret_a)[0],200)
+            state.set_mode('local')
+            with patch('ha_broker.time.time', return_value=now.timestamp()+60):
+                status, result = self.exchange(self.cap_a,'page-a',self.grant_a,self.secret_a)
+                self.assertEqual(status, 200)
+                self.assertIn('session', result)
+                self.assertNotEqual(self.exchange(self.cap_a,'page-a',self.grant_a,self.secret_a)[0],200)
+            with patch('ha_broker.time.time', return_value=self.expiry.timestamp()+1):
+                self.assertNotEqual(self.exchange(self.cap_a,'page-a',self.grant_a,self.secret_a)[0],200)
+
     def test_local_capability_cannot_admit_layerv_grant_or_wrong_mode(self):
         from guest_access import GuestAccessState
         state = GuestAccessState(self.pages.directory)
@@ -792,6 +827,10 @@ class BrokerGuestSessionTests(unittest.TestCase):
         )
 
     def test_page_view_and_camera_are_session_and_policy_bound(self):
+        page = self.policy.load("page-a")
+        page.update(columns="3", show_branding=False, expandable_details=True,
+                    guest_language="da", show_language_selector=False)
+        self.policy.replace("page-a", page)
         session = self.exchange(self.cap_a, "page-a", self.grant_a, self.secret_a)[1]["session"]
         ha_broker.HA_CLIENT.get_states.return_value = [
             {"entity_id": "sensor.temperature", "state": "72",
@@ -803,6 +842,11 @@ class BrokerGuestSessionTests(unittest.TestCase):
         })
         self.assertEqual(status, 200)
         self.assertEqual(view["id"], "page-a")
+        self.assertEqual(view["columns"], "3")
+        self.assertFalse(view["show_branding"])
+        self.assertEqual(view["guest_language"], "da")
+        self.assertFalse(view["show_language_selector"])
+        self.assertTrue(view["expandable_details"])
         self.assertEqual({item["id"] for item in view["resources"]},
                          {"temperature", "front_camera", "garden", "level"})
         self.assertEqual(view["resources"][0]["state_attributes"]["unit_of_measurement"], "F")
@@ -978,6 +1022,49 @@ class BrokerGuestSessionTests(unittest.TestCase):
         )[0], 200)
         self.assertEqual(ha_broker.HA_CLIENT.call_service.call_args.args,
                          ("number", "set_value", "number.level", {"value": 6.0}))
+
+    @patch("ha_broker.GUEST_ACTION_RATE_LIMITER", SlidingWindowRateLimiter(100, 60))
+    def test_new_device_controls_need_saved_grants_and_live_support(self):
+        from test_device_controls import PETER_CLIMATE
+        session = self.exchange(self.cap_a, "page-a", self.grant_a, self.secret_a)[1]["session"]
+        page = self.policy.load("page-a")
+        light = {"id": "light", "name": "Light", "domain": "light", "entity_id": "light.test",
+                 "actions": [{"id": "turn_on", "service": "turn_on", "name": "On"}]}
+        climate = {"id": "air", "name": "Air", "domain": "climate", "entity_id": "climate.test",
+                   "actions": [{"id": "set_temperature", "service": "set_temperature", "name": "Temperature"}]}
+        page["resources"].extend([light, climate])
+        self.policy.replace("page-a", page)
+        light_state = {"entity_id": "light.test", "state": "off", "attributes": {
+            "supported_color_modes": ["rgb", "color_temp"],
+            "min_color_temp_kelvin": 2200, "max_color_temp_kelvin": 6500,
+        }}
+        ha_broker.HA_CLIENT.get_states.return_value = [light_state, PETER_CLIMATE]
+        cases = [("light", "set_color", {"rgb_color": [12, 34, 56]}, "turn_on"),
+                 ("light", "set_color_temperature", {"color_temp_kelvin": 2700}, "turn_on"),
+                 ("air", "set_preset_mode", {"preset_mode": "nano"}, "set_preset_mode"),
+                 ("air", "set_fan_mode", {"fan_mode": "turbo"}, "set_fan_mode"),
+                 ("air", "set_swing_mode", {"swing_mode": "both"}, "set_swing_mode")]
+        for rid, service, payload, _ in cases:
+            self.assertEqual(self.action(session, resource_id=rid, action_id=service, parameters=payload)[0], 404)
+        self.assertEqual(self.action(session, resource_id="light", parameters={"rgb_color": [12, 34, 56]})[0], 400)
+        ha_broker.HA_CLIENT.call_service.assert_not_called()
+        for rid, service, payload, actual_service in cases:
+            resource = light if rid == "light" else climate
+            resource["actions"].append({"id": service, "service": service, "name": service})
+            self.policy.replace("page-a", page)
+            self.assertEqual(self.action(session, resource_id=rid, action_id=service, parameters=payload)[0], 200)
+            self.assertEqual(ha_broker.HA_CLIENT.call_service.call_args.args,
+                             (resource["domain"], actual_service, resource["entity_id"], payload))
+            self.assertEqual(self.action(session, resource_id=rid, action_id=service,
+                                         parameters={**payload, "entity_id": "light.private"})[0], 400)
+        light_state["attributes"]["supported_color_modes"] = ["onoff"]
+        self.assertEqual(self.action(session, resource_id="light", action_id="set_color",
+                                    parameters={"rgb_color": [12, 34, 56]})[0], 409)
+        self.assertEqual(self.action(session, resource_id="light", parameters={"brightness_pct": 50})[0], 400)
+        climate["actions"] = climate["actions"][:1]
+        self.policy.replace("page-a", page)
+        self.assertEqual(self.action(session, resource_id="air", action_id="set_preset_mode",
+                                    parameters={"preset_mode": "nano"})[0], 404)
 
     def test_verification_required_action_is_individual(self):
         first = self.exchange(

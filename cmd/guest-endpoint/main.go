@@ -31,13 +31,19 @@ type endpoint struct {
 	slots      chan struct{}
 }
 
+var tabletID = regexp.MustCompile(`^tablet_[A-Za-z0-9_-]{16}$`)
 var grantID = regexp.MustCompile(`^grant_[A-Za-z0-9_-]{16}$`)
 var routeID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 var staticPaths = map[string]bool{
+	"/static/vendor/qrcodegen.js":               true,
 	"/static/access.css":                        true,
 	"/static/access.js":                         true,
 	"/static/access-api.js":                     true,
+	"/static/guest-i18n.js":                     true,
+	"/static/guest-translations.json":           true,
+	"/static/themes.css":                        true,
+	"/static/noto-sans-thai.ttf":                true,
 	"/static/home-assistant.png":                true,
 	"/static/access-pages-mark.png":             true,
 	"/static/access-pages-wordmark.png":         true,
@@ -70,6 +76,17 @@ func fatalStartup(message string) {
 }
 
 func allowedGuestServicePath(pageID, path string) bool {
+	if strings.HasPrefix(path, "/t/"+pageID+"/") {
+		parts := strings.Split(strings.TrimPrefix(path, "/t/"+pageID+"/"), "/")
+		if len(parts) < 2 || !tabletID.MatchString(parts[0]) {
+			return false
+		}
+		suffix := strings.Join(parts[1:], "/")
+		if suffix == "pair" || suffix == "static/tablet-pair.js" || suffix == "static/vendor/qrcodegen.js" {
+			return true
+		}
+		return allowedGuestServicePath(pageID, "/g/"+pageID+"/grant_"+strings.TrimPrefix(parts[0], "tablet_")+"/"+suffix)
+	}
 	if staticPaths[path] {
 		return true
 	}
@@ -225,10 +242,10 @@ func (e *endpoint) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func guestOperation(method, path string, bootstrap bool) string {
 	parts := strings.Split(path, "/")
 	if method == http.MethodGet && ((len(parts) == 3 && parts[1] == "static") ||
-		(len(parts) == 6 && parts[1] == "g" && parts[4] == "static")) {
+		(len(parts) == 6 && (parts[1] == "g" || parts[1] == "t") && parts[4] == "static")) {
 		return "asset"
 	}
-	if len(parts) < 5 || parts[1] != "g" {
+	if len(parts) < 5 || (parts[1] != "g" && parts[1] != "t") {
 		return "other"
 	}
 	if len(parts) == 5 && parts[4] == "" {

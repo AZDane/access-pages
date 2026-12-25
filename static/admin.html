@@ -155,6 +155,39 @@
                     placeholder="Front-door and cat-feeding access while we are away."></textarea>
         </label>
 
+        <label>
+          <span>Default guest language</span>
+          <select id="default-guest-language" aria-label="Default guest language">
+            <option value="auto">Automatic (guest's browser)</option>
+            <option value="en">English</option><option value="th">Thai — ไทย</option>
+            <option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option>
+            <option value="fr">French — Français</option><option value="de">German — Deutsch</option>
+            <option value="da">Danish — Dansk</option>
+          </select>
+          <small>Used unless the guest chooses another language. When the selector is hidden, this setting always applies.</small>
+        </label>
+        <label class="proximity-toggle">
+          <input id="show-language-selector" type="checkbox">
+          <span>Show language selector on guest page<small>Let guests choose their language.</small></span>
+        </label>
+
+        <section class="wide" id="wall-tablet-settings">
+          <label class="proximity-toggle"><input id="wall-tablet" type="checkbox"><span>Wall Tablet mode <small>Local-only access</small></span></label>
+          <div id="wall-tablet-options" class="tablet-options hidden"><h3>Wall Tablet settings</h3>
+          <p>Wall Tablet mode is intended for local access in trusted environments. Anyone who can use the tablet or scan its access QR code is trusted to use the controls shared on this page.</p>
+          <p><strong>One tablet, one guest stay at a time.</strong> A guest entry can represent one person, a family, or a group. Everyone scanning the tablet’s QR receives the same shared controls until that stay ends. Guest stays cannot overlap.</p><p>The tablet and phones must reach the local Access Pages HTTPS endpoint. Guest stays use the configured qURL lifetime limit.</p><label class="proximity-toggle"><input id="tablet-qr-expanded" type="checkbox"><span>Show QR codes expanded by default<small>Otherwise guests tap Join Wi-Fi or Use controls on your phone to show a QR. They can collapse it again.</small></span></label>
+          <label class="proximity-toggle"><input id="tablet-wifi-enabled" type="checkbox"><span>Show a Join Wi-Fi card on the tablet</span></label>
+          <p>QR cards and Wi-Fi details are available only during an active guest stay.</p>
+          <button id="manage-tablets" type="button" class="secondary">Open Tablet setup</button>
+          <small>Save this page, then open Tablet setup to pair one tablet. Manage stays under Guests. You can also open it directly from the page list. Arrange QR cards alongside controls below or in Preview.</small></div>
+        </section>
+        <details id="guest-translations-editor" class="wide">
+          <summary>Optional guest translations</summary>
+          <p>The guest interface supports English, Thai, Dutch, Spanish, French, German and Danish. Add your own translated names and welcome text here. Empty fields use the original wording above.</p>
+          <label>Translation language<select id="translation-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
+          <div id="translation-fields" class="form-grid"></div>
+        </details>
+
         <label class="wide proximity-toggle">
           <input id="group-by-area" type="checkbox">
           <span>Group guest cards by Area<small>Use Home Assistant Area assignments. Entities without an Area appear under Unassigned.</small></span>
@@ -165,6 +198,26 @@
         <label class="wide proximity-toggle">
           <input id="compact-cards" type="checkbox">
           <span>Use compact guest cards<small>Fit more cards on wide screens and reduce scrolling on phones.</small></span>
+        </label>
+
+        <label>
+          <span>Maximum guest columns</span>
+          <select id="guest-columns">
+            <option value="auto">Auto (existing layout)</option>
+            <option value="1">1 column</option>
+            <option value="2">2 columns</option>
+            <option value="3">3 columns</option>
+            <option value="4">4 columns</option>
+          </select>
+          <small>Fewer columns are used when space is limited. Card order stays the same.</small>
+        </label>
+        <label class="proximity-toggle">
+          <input id="show-branding" type="checkbox" checked>
+          <span>Show Access Pages branding<small>Show the logo at the top of the guest page. The small footer logo is always shown.</small></span>
+        </label>
+        <label class="wide proximity-toggle">
+          <input id="expandable-details" type="checkbox">
+          <span>Open additional settings on demand<small>Move media input/source into a More settings dialog. Everyday controls stay visible.</small></span>
         </label>
 
         <div class="wide proximity-settings">
@@ -427,7 +480,8 @@
             <span><strong>Email guest invitation</strong><small id="invitation-email-help">Send the link without requiring email verification.</small></span>
             <input id="send-invitation" type="checkbox">
           </label>
-          <label id="verification-email-field" class="wide hidden">
+  <label>Invitation language<select id="invitation-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select><small>Used for invitation and verification emails. Guests can change the page language on their device.</small></label>
+        <label id="verification-email-field" class="wide hidden">
             <span>Guest email</span>
             <input id="verification-email" type="email" maxlength="254"
                    autocomplete="email" placeholder="guest@example.com">
@@ -605,26 +659,69 @@
     </div>
   </dialog>
 
+  <dialog id="tablet-share-dialog" class="user-dialog" aria-labelledby="tablet-share-title"><div class="panel"><div class="secure-access-heading"><h2 id="tablet-share-title">Share guest access</h2><button type="button" id="close-tablet-share" class="secondary">Close</button></div><div id="tablet-share-content" class="tablet-pair-result"></div></div></dialog>
+  <dialog id="tablet-dialog" class="user-dialog" aria-labelledby="tablet-title">
+    <div class="panel">
+      <div class="secure-access-heading"><div><p class="eyebrow">Local-only access</p><h2 id="tablet-title">Tablet setup</h2><p id="tablet-page-name"></p></div><button type="button" id="close-tablets" class="secondary">Close</button></div>
+      <p>Tablets and phones must reach your local Access Pages HTTPS address. One tablet can be paired with this page. Pairing stays in place between guest stays.</p>
+      <nav class="tablet-tabs" aria-label="Wall Tablet setup">
+        <button type="button" class="secondary" data-tablet-tab="pair" aria-pressed="true">Tablet</button>
+        <button type="button" class="secondary" data-tablet-tab="wifi" aria-pressed="false">Wi-Fi (optional)</button>
+      </nav>
+      <p id="tablet-status" role="status"></p>
+      <section id="tablet-panel-pair">
+        <div id="tablet-pair-form"><h3>Set up tablet</h3>
+        <p>Give the tablet a name, then send its setup link or scan its QR code. No Home Assistant app or administrator login is needed on the tablet. Setup works before a guest stay starts.</p>
+        <label>Tablet name<input id="tablet-name" maxlength="80" autocomplete="off" placeholder="For example, Guestroom iPad"></label>
+        <button type="button" id="pair-new-tablet" class="primary">Set up tablet</button></div>
+        <div id="tablet-pair-result" class="tablet-pair-result" aria-live="polite"></div>
+        <h3>Tablet authorization</h3><p>Only one tablet can use this page. Replacing it ends the old tablet’s access immediately. Clearing browser data requires pairing again.</p><div id="tablet-list"></div>
+      </section>
+      <section id="tablet-panel-wifi" class="hidden">
+        <h3>Wi-Fi card (optional)</h3><p>These details are shown only on paired tablets. Enable the card in Wall Tablet settings. It is shown only during an active guest stay. A Wi-Fi QR joins the network; it does not pair a tablet.</p>
+        <label>Network name (SSID)<input id="tablet-ssid" autocomplete="off"></label>
+        <label>Security<select id="tablet-security"><option value="WPA">WPA / WPA2 Personal</option><option value="nopass">Open network</option></select></label>
+        <label>Password<input id="tablet-password" type="password" autocomplete="new-password"><small>Leave blank to keep the saved password.</small></label>
+        <label class="tablet-check"><input id="tablet-hidden" type="checkbox"><span>Hidden network</span></label>
+        <button type="button" id="save-tablet-wifi" class="primary">Save Wi-Fi details</button><button type="button" id="remove-tablet-wifi" class="secondary">Remove Wi-Fi details</button>
+      </section>
+    </div>
+  </dialog>
+<dialog id="tablet-guests-dialog" class="user-dialog" aria-labelledby="tablet-guests-title"><div class="panel"><div class="secure-access-heading"><h2 id="tablet-guests-title">Guests</h2><button type="button" id="close-tablet-guests" class="secondary">Close</button></div><p id="tablet-guests-status" role="status"></p>      <section id="tablet-panel-visits">
+        <h3>Guest stays</h3><p>During a guest stay, the tablet shows room controls and an “Open room controls” QR for phones. Access ends with the stay; the tablet stays enrolled. A guest can be a person, family, or group. Stays cannot overlap.</p>
+        <button type="button" id="add-tablet-visit" class="primary">Add guest</button><button type="button" id="refresh-tablet-visits" class="secondary">Refresh guests</button>
+        <div id="tablet-guest-calendar" class="occupancy-calendar"></div><p id="tablet-guest-summary"></p><p id="tablet-legacy-warning" class="hidden"></p><button type="button" id="tablet-legacy-access" class="secondary hidden">Review previous regular access</button><p id="tablet-visit-help" role="status"></p><div id="tablet-visit-list"></div>
+      </section>
+</div></dialog>
   <dialog id="schedule-dialog" class="user-dialog" aria-labelledby="schedule-title">
     <form id="schedule-form" class="panel" novalidate>
       <div class="secure-access-heading"><h2 id="schedule-title">Schedule guest</h2><button id="close-schedule" class="secondary" type="button">Close</button></div>
-      <p>A fresh invitation is emailed at your chosen delivery time. Access opens only at the scheduled start. Permissions and proximity follow this Access Page. Delivery may arrive late; access always ends at the original time.</p>
+      <p id="schedule-delivery-help">A fresh invitation is emailed at your chosen delivery time. Access opens only at the scheduled start. Permissions and proximity follow this Access Page. Delivery may arrive late; access always ends at the original time.</p>
+        <label><span id="schedule-name-label">Guest name</span><input id="schedule-name" required maxlength="120" autocomplete="name"></label>
+      <div id="schedule-occupied-calendar" class="occupancy-calendar hidden"></div><p id="schedule-conflict" role="status"></p>
       <div class="schedule-fields">
         <label class="wide">Guest<select id="schedule-guest"><option value="">New guest</option></select><small id="schedule-guest-help">Choose an existing guest to add another schedule to their timeline.</small></label>
-        <label>Guest name<input id="schedule-name" required maxlength="120" autocomplete="name"></label>
-        <label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>
+        <label>Email language<select id="schedule-language"><option value="en">English</option><option value="th">Thai — ไทย</option><option value="nl">Dutch — Nederlands</option><option value="es">Spanish — Español</option><option value="fr">French — Français</option><option value="de">German — Deutsch</option><option value="da">Danish — Dansk</option></select></label>
+<label class="wide hidden">Invitation delivery<select id="schedule-channel" disabled><option value="email">Email invitation</option><option value="tablet">Wall Tablet QR</option></select><small>Wall Tablet QR appears during the visit. Anyone scanning it can use the shared controls until the scheduled end.</small></label>
+<label>Guest email<input id="schedule-email" required type="email" maxlength="254" autocomplete="email"></label>
         <label>Schedule<select id="schedule-kind"><option value="once">One-time date</option><option value="weekly">Repeat weekly</option></select></label>
         <label>Send invitation<select id="schedule-delivery"><option value="day_before">24 hours before</option><option value="hour_before">1 hour before</option><option value="at_start">When access starts</option><option id="schedule-immediate" value="immediate">Immediately after saving</option></select><small>Email timing does not change the access window. If the chosen email time has already passed, the invitation is queued after saving. The configured invitation lifetime horizon applies; LayerV account limits apply in LayerV mode.</small></label>
-        <label>Timezone<select id="schedule-timezone" required aria-describedby="schedule-timezone-help"></select><small id="schedule-timezone-help"></small></label>
-        <label id="schedule-date-field">Date<input id="schedule-date" type="date"></label>
+        <label class="wide">Timezone<select id="schedule-timezone" required aria-describedby="schedule-timezone-help"></select><small id="schedule-timezone-help"></small></label>
+        <label id="schedule-date-field">Start date<input id="schedule-date" type="date"></label>
+        <label id="schedule-start-field">Start time<input id="schedule-start" type="time" required></label>
+        <label id="schedule-end-date-field">End date<input id="schedule-end-date" type="date"><small>Leave blank to end on the start date.</small></label>
+        <label id="schedule-end-field">End time<input id="schedule-end" type="time" required></label>
+        <label id="schedule-now-field" class="wide schedule-check hidden"><input id="schedule-now" type="checkbox">Start now when saved</label>
+        <p id="schedule-selection" class="wide" role="status"></p>
         <fieldset id="schedule-weekdays" class="wide hidden"><legend>Access starts on</legend>
           <label><input type="checkbox" name="schedule-weekday" value="0">Mon</label><label><input type="checkbox" name="schedule-weekday" value="1">Tue</label>
           <label><input type="checkbox" name="schedule-weekday" value="2">Wed</label><label><input type="checkbox" name="schedule-weekday" value="3">Thu</label>
           <label><input type="checkbox" name="schedule-weekday" value="4">Fri</label><label><input type="checkbox" name="schedule-weekday" value="5">Sat</label>
           <label><input type="checkbox" name="schedule-weekday" value="6">Sun</label>
         </fieldset>
-        <label>Start time<input id="schedule-start" type="time" required></label><label>End time<input id="schedule-end" type="time" required></label>
-        <label class="wide schedule-check"><input id="schedule-next-day" type="checkbox">Ends next day</label>
+
+        <label id="schedule-end-days-field" class="hidden">End days after start<input id="schedule-end-days" type="number" min="0" max="30" step="1" value="0"><small>0 means the same day, 1 the next day, 7 one week later.</small></label>
+        <p id="schedule-limit-help" class="wide"></p>
         <label id="schedule-first-field" class="hidden">First start date (optional)<input id="schedule-first" type="date"></label>
         <label id="schedule-last-field" class="hidden">Last start date (optional)<input id="schedule-last" type="date"></label>
         <label class="wide schedule-check"><input id="schedule-verification" type="checkbox" checked>Require a verification code when the guest opens controls</label>
@@ -635,7 +732,7 @@
           <label><input type="checkbox" name="schedule-event" value="failed_action">Failed or blocked actions</label>
         </fieldset>
       </div>
-      <p>Weekly times follow this timezone. Ambiguous or nonexistent daylight-saving times are skipped. An offline App may send up to 15 minutes late, with at least one minute remaining. Editing, pausing, or deleting cancels invitations whose access has not started. Currently active invitations continue to their original end unless revoked.</p>
+      <p>Weekly times follow this timezone. Ambiguous or nonexistent daylight-saving times are skipped. An offline App may prepare invitations up to 15 minutes late, with at least one minute remaining. Editing cancels invitations whose access has not started; active invitations keep their original end. Pausing or deleting a Wall Tablet schedule also ends its active access. On ordinary pages, active invitations continue unless revoked.</p>
       <p id="schedule-form-status" tabindex="-1" class="status" role="status" aria-live="polite"></p><div id="schedule-preview" class="activity-list"></div>
       <div class="editor-actions"><button id="preview-schedule" class="secondary" type="button">Review upcoming times</button>
         <button id="save-schedule" class="primary" type="submit">Save schedule</button></div>

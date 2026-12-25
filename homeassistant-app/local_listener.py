@@ -29,7 +29,7 @@ CONFIG = validate_local_config(json.loads(os.environ["LOCAL_GUEST_CONFIG_JSON"])
 HOSTNAME = CONFIG["hostname"]
 PORT = CONFIG["host_port"]
 NETWORKS = tuple(ipaddress.ip_network(item) for item in CONFIG["source_networks"])
-GUEST_PATH = re.compile(r"^/g/([a-z0-9][a-z0-9_-]{0,63})/(grant_[A-Za-z0-9_-]{16})/.*$")
+GUEST_PATH = re.compile(r"^/(?:g|t)/([a-z0-9][a-z0-9_-]{0,63})/((?:grant|tablet)_[A-Za-z0-9_-]{16})/.*$")
 REQUEST_SLOTS = threading.BoundedSemaphore(64)
 CONNECTION_SLOTS = threading.BoundedSemaphore(32)
 CONNECTION_LIFETIME_SECONDS = 45
@@ -213,7 +213,7 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
                 self._deny(HTTPStatus.NOT_FOUND)
                 return
             page_id = match.group(1)
-            if "bootstrap=" in parsed.query and not BOOTSTRAP_LIMIT.allow(self.client_address[0]):
+            if ("bootstrap=" in parsed.query or parsed.path.endswith("/pair")) and not BOOTSTRAP_LIMIT.allow(self.client_address[0]):
                 self._deny(HTTPStatus.TOO_MANY_REQUESTS)
                 return
             if self.headers.get("Transfer-Encoding") or self.headers.get("Expect"):
@@ -257,7 +257,7 @@ class LocalGuestHandler(BaseHTTPRequestHandler):
                     self._deny()
                     return
                 location = response.getheader("Location")
-                if location is not None and not location.startswith(f"/g/{page_id}/"):
+                if location is not None and not location.startswith((f"/g/{page_id}/", f"/t/{page_id}/")):
                     self._deny()
                     return
                 response_headers = []

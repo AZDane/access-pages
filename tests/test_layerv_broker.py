@@ -195,6 +195,30 @@ class LayerVBrokerPolicyTests(unittest.TestCase):
             self.assertFalse(layerv_broker._gateway_grant_live("guest", gid))
             self.assertTrue(layerv_broker._live_mapping("guest", gid))
 
+    def test_multi_day_window_keeps_provider_session_limit(self):
+        grant_id = "grant_" + "b" * 16
+        target = f"/g/guest/{grant_id}/?bootstrap=" + "s" * 43
+        start = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(hours=1)
+        end = start + timedelta(days=14)
+        manager = Mock()
+        manager.ensure.return_value = Mock(resource_id="a" * 59, resource_public_key="verification-key")
+        manager.ensure.return_value.create_qurl.return_value = {
+            "qurl_id": "q_created", "qurl_link": "https://qurl.invalid/example",
+            "resource_id": "verification-key", "resource_crid": "a" * 59,
+            "upstream_scope": "guest",
+        }
+        with (patch("layerv_broker.PAGE_STORE", self.store),
+              patch("layerv_broker.DATA_DIR", self.data_dir),
+              patch("layerv_broker.PAGE_CONNECTOR_REGISTRY", self.registry),
+              patch("layerv_broker.GUEST_RESOURCES", manager)):
+            with self.assertRaisesRegex(layerv_broker.PolicyError, "admission duration"):
+                layerv_broker.create_grant("guest", grant_id, "Guest", "15d", target, False, "25h", start.isoformat(), end.isoformat())
+            manager.ensure.assert_not_called()
+            layerv_broker.create_grant("guest", grant_id, "Guest", "15d", target, False, "24h", start.isoformat(), end.isoformat())
+            call = manager.ensure.return_value.create_qurl.call_args.kwargs
+            self.assertEqual(call["expires_at"], end.isoformat())
+            self.assertEqual(call["session_duration"], "24h")
+
     def test_stored_isolation_controls_revocation_after_configuration_changes(self):
         registry = json.loads(self.registry.read_text())
         registry["pages"]["guest"]["target_ip"] = "127.88.0.1"

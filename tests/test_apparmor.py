@@ -27,7 +27,10 @@ class AppArmorProfileTests(unittest.TestCase):
         dockerfile = (ROOT / "Dockerfile.ha-app").read_text(encoding="utf-8")
         self.assertIn('FROM cgr.dev/chainguard/python:latest@sha256:', dockerfile)
         manifest = json.loads((ROOT / 'packaging/minimal/patches/manifest.json').read_text())
-        version = re.search(r'/python(\d+\.\d+)/', manifest['patches'][0]['installed_path']).group(1)
+        modules = manifest['vendor_fixes'] + manifest['patches']
+        versions = {re.search(r'/python(\d+\.\d+)/', m['installed_path']).group(1) for m in modules}
+        self.assertEqual(len(versions), 1)
+        version = versions.pop()
         executable = f"/usr/bin/python{version}"
         python_rules = re.findall(r"(?m)^\s*(/usr/(?:local/)?bin/python\S*)\s+rix,\s*$", self.profile)
         self.assertEqual(python_rules, [executable])

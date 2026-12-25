@@ -90,6 +90,29 @@ NAT, proxies, and unusual Supervisor networking can change that address.
 Verify the guest-device path and host firewall behavior on the actual Home
 Assistant installation before relying on the filter.
 
+## Diagnosing background DNS changes
+
+The local provisioner runs without an administration page open. It checks DNS
+every 15 minutes, reapplies the configured records on startup/configuration
+changes, and attempts repair after a confirmed mismatch. Certificate operations
+also use DuckDNS for domain validation.
+
+App logs use explicit UTC (`Z`) timestamps for provisioner events. Look for
+`local_dns_update_started`, `local_dns_update_accepted`, or
+`local_dns_update_failed`. The reason is `startup`, `configuration_changed`,
+or `dns_mismatch`. Logs show the intended private A record and empty AAAA set,
+plus before/after observations from Cloudflare and Google. These observations
+may be cached; they are not authoritative DuckDNS change history. `null` means
+an observation was unavailable, whereas `[]` means an observed empty answer.
+Provider acceptance alone does not establish propagation; the existing DNS
+verification still determines whether guest access can run.
+
+`local_provisioner_started` and `local_certificate_operation_*` events help
+distinguish worker restarts from certificate activity. Certificate events do
+not assert that the domain's A record changed. Tokens, contact emails, private
+keys, request URLs and certificate-tool output are excluded from these events.
+These logs cannot reconstruct changes made before this logging was installed.
+
 ## Backups and restoration
 
 Native cold-backup restoration is checked using one marker included in the

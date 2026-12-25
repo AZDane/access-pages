@@ -1,0 +1,126 @@
+{
+  "affected": [
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "sqlite",
+            "component_purl": "pkg:apk/sqlite@3.55.0-r0",
+            "component_type": "apk",
+            "component_version": "3.55.0-r0",
+            "latest_event_status": "detection",
+            "latest_event_timestamp": "2026-12-24T11:48:01Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Chainguard",
+        "name": "sqlite",
+        "purl": "pkg:apk/chainguard/sqlite?arch=x86_64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    },
+    {
+      "database_specific": {
+        "chainguard": {
+          "applies_to_subpackages": false
+        }
+      },
+      "ecosystem_specific": {
+        "components": [
+          {
+            "component_location": "/.PKGINFO",
+            "component_name": "sqlite",
+            "component_purl": "pkg:apk/sqlite@3.55.0-r0",
+            "component_type": "apk",
+            "component_version": "3.55.0-r0",
+            "latest_event_status": "detection",
+            "latest_event_timestamp": "2026-12-24T11:48:01Z"
+          }
+        ]
+      },
+      "package": {
+        "ecosystem": "Wolfi",
+        "name": "sqlite",
+        "purl": "pkg:apk/wolfi/sqlite?arch=x86_64"
+      },
+      "ranges": [
+        {
+          "events": [
+            {
+              "introduced": "0"
+            }
+          ],
+          "type": "ECOSYSTEM"
+        }
+      ]
+    }
+  ],
+  "id": "CGA-5j6h-mwpv-5fpm",
+  "modified": "2026-12-24T11:48:01Z",
+  "published": "2026-12-24T11:48:01Z",
+  "references": [
+    {
+      "type": "ADVISORY",
+      "url": "https://github.com/CVEProject/cvelistV5/tree/main/cves/2026/154xxx/CVE-2026-154742.json"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://nvd.nist.gov/vuln/detail/CVE-2026-154742"
+    },
+    {
+      "type": "ADVISORY",
+      "url": "https://www.vulncheck.com/advisories/sqlite-through-3.55.0-heap-buffer-over-read-via-fts5-fts5flushonehash"
+    },
+    {
+      "type": "REPORT",
+      "url": "https://sqlite.org/bugs/forumpost/ea229da1bf"
+    },
+    {
+      "type": "FIX",
+      "url": "https://github.com/sqlite/sqlite/commit/2e21a28e8d6f579abceae3e995797a866e83356e"
+    },
+    {
+      "type": "FIX",
+      "url": "https://sqlite.org/src/info/89c3edfb3a"
+    },
+    {
+      "type": "PACKAGE",
+      "url": "https://github.com/sqlite/sqlite"
+    },
+    {
+      "type": "ARTICLE",
+      "url": "https://github.com/sqlite/sqlite/blob/version-3.55.0/ext/fts5/fts5_index.c#L2296-L2303"
+    },
+    {
+      "type": "ARTICLE",
+      "url": "https://github.com/sqlite/sqlite/blob/version-3.55.0/ext/fts5/fts5_index.c#L6014-L6030"
+    }
+  ],
+  "schema_version": "1.7.5",
+  "severity": [
+    {
+      "score": "CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+      "type": "CVSS_V4"
+    }
+  ],
+  "upstream": [
+    "CVE-2026-154742",
+    "GHSA-xx68-7q25-qx4g"
+  ]
+}

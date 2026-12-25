@@ -1,5 +1,160 @@
 # Changelog
 
+## 0.1.202
+
+- Recover Wall Tablet access automatically after a temporary authorization failure, including when returning to the page. Clear controls and QR codes until a fresh authorized response arrives; retain server-side expiry and revocation checks.
+- Preserve the current stay identifier when submitting tablet controls, so clearing stale display state does not reject valid commands. Never automatically replay a failed command.
+
+## 0.1.201
+
+- Explain that Wall Tablet controls appear automatically when a scheduled guest stay begins, with guidance to add a guest and choose stay dates.
+- Hide the misleading “No controls assigned” message between stays; retain it for genuinely empty active pages. Update all seven guest languages.
+
+## 0.1.200
+
+- Avoid repeated durable writes when Wall Tablet pages remain inactive; preserve active freshness renewal and the first inactive transition.
+- Send shared guest email without holding page or authorization locks, so slow SMTP cannot block tablet renewal or owner revocation. Delivered links still obey server-side expiry and revocation.
+
+- Add local-only Wall Tablet pages for trusted environments: one browser-based tablet per page, one-time setup, persistent enrollment, and owner-controlled replacement or removal.
+- Manage guest stays in a colored availability calendar with date-range selection, exact times, same-day changeovers, and overlap prevention. Allow multi-day schedules within the configured qURL lifetime.
+- Show collapsible, arrangeable phone-access and optional Wi-Fi QR cards during active stays. Keep tablet authorization separate from ordinary phone sessions, and expire guest access at the end of the stay.
+- Share active guest invitations by link, downloadable QR, or configured email without extending access. Explain early local invitations and inactive tablet state.
+- Add a step-by-step Wall Tablet README and clarify calendar colors, local reachability, and the difference between setup and guest links.
+
+## 0.1.199
+
+- Preview: simplify browser-only tablet setup with Send setup link, Show QR code and Copy setup link. Keep existing one-use, ten-minute pairing.
+- Share an active Wall Tablet guest invitation by link, downloadable QR or configured email without creating or extending access. Explain local-network reachability and withhold sharing before the stay starts.
+- Show a helpful enrolled-tablet waiting state between guest stays.
+- Show the start time for valid local invitations opened early without consuming one-time access or creating a session. LayerV admission remains unchanged.
+
+## 0.1.198
+
+- Preview: put the guest name above the booking calendar.
+- Match guest colors across calendar dates, a compact legend and the guest list.
+- Split arrival/departure and changeover days diagonally; retain exact times and distinguish same-day stays.
+- Select a guest below the calendar to open the relevant month and highlight their booked dates.
+
+## 0.1.197
+
+- Preview: use the occupied calendar to select start/end dates and available times, including same-day changeovers and cross-month stays.
+- Add an explicit Start now option for new Wall Tablet guests, preserving the chosen expiry.
+- Hide and group Wall Tablet editor settings when the mode is disabled/enabled.
+- Withhold both QR cards and Wi-Fi details outside active guest stays, including older saved configurations.
+- Use compact phone/Wi-Fi buttons and reorder QR cards in Edit and Preview; assign their area groups in Edit.
+
+## 0.1.196
+
+- Keep Guests as the place to manage Wall Tablet stays; separate Tablet setup handles pairing and Wi-Fi. Explain that one guest can represent a person, family or group.
+- Limit each page to one tablet authorization, with confirmed replacement and removal. Older multi-tablet setups require replacement or removal of extras.
+- Add compact month occupancy calendars with exact times, recurrence/timezone handling, issued-access visibility and overlap feedback. Collapse guest details to keep the list compact.
+- Make tablet QR cards collapsible and default them to collapsed; owners can choose expanded defaults. Retain freshness, expiry and ordinary phone isolation.
+- Require confirmed page-mode transitions that end existing access and stop schedules. Reject regular invitation creation on Wall Tablet pages; retain a review path for legacy regular access.
+
+## 0.1.195
+
+- Give Wall Tablet its own setup entry on the page list, with separate Pair a tablet, Visits and Wi-Fi screens. Keep ordinary email scheduling in Guests.
+- Generate a locally rendered, one-time pairing QR with an expiry countdown and copy/open-link alternatives. Pairing works before a visit is scheduled.
+- Keep tablet visits out of the scheduled guest list and preserve them when pausing scheduled email guests. Clearly label page-wide access revocation.
+- Fix tablet setup button contrast, checkbox sizing and responsive layout. Preserve existing enrollment, visit dates, permissions and guest behavior.
+
+## 0.1.194
+
+- Bring the 0.1.193 guest-loading hotfix and UTC DNS diagnostics into Preview while retaining Wall Tablet mode and multi-day calendar visits.
+- Complete the image-bound SQLite assessment for Preview's tablet and scheduling paths and retain the existing security review deadlines.
+- Fix browser-test cleanup during live refresh without changing guest behavior.
+
+## 0.1.193
+
+- Stable hotfix based on 0.1.189. Does not include Preview's Wall Tablet mode or multi-day calendar changes.
+- Fix guest pages stuck at “Loading available controls…” by allowing the guest language module, translations, theme stylesheet and Thai font through the isolated guest endpoint. Keep owner-only assets blocked.
+- Add UTC-stamped local DuckDNS update and certificate-operation diagnostics, including update triggers and observed DNS values, without logging credentials.
+
+- Refresh reviewed publisher closure records and add an image-bound assessment of the unused SQLite FTS5 path; retain security checks and existing review deadlines.
+
+## 0.1.192
+
+- Fix guest pages stuck at “Loading available controls…” by allowing the guest language module, translations, theme stylesheet and Thai font through the isolated guest endpoint. Keep owner-only assets blocked.
+- Log local DuckDNS update attempts and results with UTC timestamps, the trigger, observed A/AAAA records and intended records. Distinguish unavailable DNS observations from empty answers; never log credentials.
+- Log provisioner startup and certificate-operation start/completion/failure to help investigate unattended DNS activity.
+
+## 0.1.191
+
+- Allow multi-day calendar visits in Local-only and LayerV modes, up to the configured qURL lifetime (default 30 days), instead of a separate 24-hour visit cap.
+- Add an end date for one-time visits and an end-day offset for weekly occurrences. Preserve existing overnight schedules and timezone behavior.
+- Count advance delivery against the invitation lifetime. Keep LayerV's separate per-session limit, exact server-side expiry and revocation unchanged.
+- Reject overlapping multi-day Wall Tablet visits, including recurring visits that overlap themselves and edits that overlap already-issued access. Permit back-to-back visits and restore the same current visit QR after restarts.
+
+## 0.1.190
+
+- Add local-only Wall Tablet pages with one-time pairing and individually revocable persistent tablet enrollment.
+- Display calendar-controlled guest QR invitations, shared by multiple phones with separate guest sessions. Preserve visit expiry, recurrence and existing lifetime limits.
+- Reject overlapping Wall Tablet schedules; keep enrollment between visits and recover current access after restarts.
+- Add optional locally generated Wi-Fi QR cards, including an owner-controlled between-visits option. Keep Wi-Fi credentials out of ordinary guest responses.
+- Arrange tablet QR cards in Preview, support seven guest languages, and clear stale tablet controls/QR data on offline or expired access.
+
+## 0.1.189
+
+- Restore the top guest-page logo under Show Access Pages branding; always keep the small footer logo visible.
+- Choose the default guest language in Edit and optionally show the guest language selector (off by default). A hidden selector always uses the owner's selected language; explicitly enabled selectors stay enabled.
+
+- Keep the Preview toolbar and Arrange layout buttons compact and within the screen on phones and tablets.
+- Dropping on any part of a card now moves the dragged card into that position, including across rows.
+- Replace ambiguous up/down arrows with Earlier/Later ordering controls.
+
+## 0.1.188
+
+- Add owner preview layout arrangement: drag cards within areas, reorder whole areas, and adjust columns and compact cards with Save/Cancel.
+- Preview phone and tablet orientations at their actual viewport sizes; pause device commands while arranging.
+- Enclose grouped areas in subtle boxes and preserve current permissions and guest access when saving layouts.
+- Detect conflicting layout/resource edits before saving.
+
+
+## 0.1.187
+
+**Preview Items 1–3: layout, device controls and guest languages**
+
+- Include the Item 1 responsive layout, source-selector refresh fix and automatic LayerV API-key setup after switching from local-only mode.
+- Offer separately approved climate presets, fan modes and swing modes, plus supported light colour and colour-temperature controls in More settings. Existing pages gain no additional permissions automatically.
+- Keep supported brightness controls available while a light is off, and indicate when its current value is unavailable.
+- Add English, Thai, Dutch, Spanish, French, German and Danish guest interfaces, with automatic browser-language selection and a guest language selector.
+- Offer optional translated page titles, welcome messages and device names, plus selectable invitation and scheduled-email languages. Administration remains in English.
+- These translations are available for testing and still need fluent-speaker review. Wall Tablet and Wi-Fi/guest QR features are not included.
+
+## 0.1.186
+
+**Keep source selection steady during live updates**
+
+- Keep the media source dropdown open while live playback, volume and other device status updates arrive, both inline and inside More settings.
+- Show the latest device source after the guest finishes interacting. Permission changes, changed source options, connection loss and access expiry continue to take effect.
+- Retain the Item 1 layout improvements and Local-to-LayerV setup fix.
+
+## 0.1.185
+
+**Open LayerV setup when switching from local-only mode**
+
+- When no LayerV API key has been configured, switching from local-only mode now opens the API-key setup form directly inside the current Home Assistant view.
+- Handle brief interruptions while the App changes modes without requiring the owner to reopen Open Web UI. Existing guest revocation and schedule pausing are unchanged.
+- Retain the Item 1 guest layout improvements from Preview 0.1.184.
+
+## 0.1.184
+
+**Guest layout preview — Item 1**
+
+- Pack cards into responsive columns without leaving large gaps below shorter cards. Choose automatic layout or up to four columns, with fewer columns on narrow screens.
+- Use a smaller header, hide empty descriptions, and let owners choose whether to show Access Pages branding.
+- Keep supplementary controls in an optional settings dialog that works on phones and tablets.
+- This preview contains Item 1 only; additional device controls, guest languages, and Wall Tablet features are not included.
+
+## 0.1.183
+
+**Security updates and LayerV connection recovery**
+
+- Upgrade the signed LayerV qURL runtime from 4.2.0 to 4.11.2, including improved recovery after controller connection loss and bounded retries for temporary connection-readiness errors.
+- Refresh the signed Chainguard runtime, build the guest endpoint and LEGO with Go 1.27.5, and update LEGO to v5.10.3. Verify installed Python and glibc fixes and reject invalid HTTP content lengths in the standalone runtime.
+- Preserve saved pages, settings, and existing LayerV enrollment. A native backup rollback continues to revoke restored guest grants and sessions.
+- Keep both architecture images subject to fresh, image-bound security evidence. Nine application-specific non-applicability assessments remain bounded through February 25, 2027 and must be reassessed before February 26, 2027; these assessments are not package fixes.
+
 ## 0.1.182
 
 **Clearer guest cards on phones**

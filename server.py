@@ -513,15 +513,17 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _send_guest_invitation(self, page_id, grant, recipient):
+        from localization import translate
         try:
             text, html = guest_invitation_email_content(
                 grant["qurl_link"],
                 verification_required=bool(grant.get("verification_required")),
+                language=grant.get("language", "en"),
             )
             send_email(
                 SMTP_CONFIG_STORE.load(),
                 recipient,
-                "Your Access Pages invitation",
+                translate("Your Access Pages invitation", grant.get("language", "en")),
                 text,
                 html_body=html,
             )
@@ -684,6 +686,12 @@ class Handler(BaseHTTPRequestHandler):
             "description": page["description"],
             "group_by_area": grouped,
             "compact_cards": bool(page.get("compact_cards", False)),
+            "columns": page.get("columns", "auto"),
+            "show_branding": page.get("show_branding", True),
+            "guest_language": page.get("guest_language", "auto"),
+            "show_language_selector": page.get("show_language_selector", False),
+            "expandable_details": page.get("expandable_details", False),
+            "translations": page.get("translations", {}),
             "proximity": {
                 "required": bool(
                     page.get("proximity", {}).get("enabled", False)
@@ -842,6 +850,9 @@ class Handler(BaseHTTPRequestHandler):
         if page is None:
             return
 
+        if page.get("wall_tablet"):
+            self._send_json(400, {"error": "Wall Tablet pages use scheduled guests. Add a guest stay under Guests."})
+            return
         try:
             lifetime, lifetime_delta = parse_qurl_lifetime(
                 payload.get("lifetime", "24h")
@@ -871,6 +882,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_ha_error(error)
                 return
         verification_email = ""
+        from localization import LANGUAGES
+        language = payload.get("language", "en")
+        if language not in LANGUAGES:
+            self._send_json(400, {"error": "Unsupported guest language"})
+            return
         send_invitation = verification_required or payload.get("send_invitation") is True
         invitation_email = ""
         if verification_required:
@@ -928,6 +944,7 @@ class Handler(BaseHTTPRequestHandler):
         grant = invitation_grant(
             qurl, grant_id=grant_id, secret=raw_token, created_at=created_at,
             expires_at=local_expires_at, label=label, lifetime=lifetime,
+            language=language,
             one_time_use=one_time_use, verification_required=verification_required,
             notifications=notifications,
             resource_id="" if GUEST_MODE == "local" else LAYERV_CLIENT.resource_id,
@@ -1345,7 +1362,9 @@ class Handler(BaseHTTPRequestHandler):
                 locks.enter_context(page_action_lock(page_id))
             with GUEST_ACCESS.locked(exclusive=True):
                 GUEST_ACCESS.set_mode("transition")
+            from wall_tablet import TabletStore
             for page_id in page_ids:
+                TabletStore(PAGE_STORE.directory).revoke(page_id)
                 SCHEDULE_STORE.pause_page(page_id, time.time(), revoke=True)
             pages_updated, grants = PAGE_STORE.revoke_all_access_grants()
             for grant in grants:

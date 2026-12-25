@@ -1,4 +1,101 @@
+Proposed Chainguard and qURL refresh, 19 December 2026 UTC
+
+The signed cgr.dev/chainguard/python index is pinned to
+sha256:1dca1874f8172e0dcd241189a0677e59295b9615983dd29eed68a012d33d3613.
+The platform hashes, release identity and signed SPDX checks are in
+packaging/minimal/verify-base.sh. The runtime contains Python 3.15.3,
+glibc 2.44-r38, SQLite 3.55.0-r0 and OpenSSL 4.0.4-r6. See the separate
+qurl-4.11.0-review.md for the signed qURL release and retired 4.2.0 decisions.
+
+The December 19 publisher snapshot contains 22 matching records per platform.
+Fourteen keep their prior application-path decisions with unchanged material
+fingerprints. The application imports and calls are unchanged. The updated
+broker checks the new daemon version. SQLite CVE-2026-119586 no longer matches
+the installed package and its old decision and watch entries are retired.
+
+Two Python records require the exact upstream fixes and installed behavior.
+The vendor IMAP implementation now passes the STARTTLS checks without our
+patch. The HTTP client is byte-identical to Lib/http/client.py at CPython
+095a8c223edea836e093e11c96bbc324a8e73ad8. Both matching and conflicting
+lengths are tested as repeated headers and as lists. The standalone Alpine
+runtime retains its separate patch series. See packaging/minimal/patches.
+
+Six glibc records cover two CVEs across glibc-2.44, glibc-2.44-locale-posix
+and ld-linux-2.44. The feed still matches these packages. Each per-package
+SPDX document in /var/lib/db/sbom identifies recipe revision
+90dac8124b4045b40fd63e3cbd7ea5e506cd8d5b and upstream revision
+ee48e27846ae649d15d995b2acd74449ee697138. The source archive named in
+those documents is
+https://tarballs.cgr.dev/g/9390037ac2ec26cf74ce7c6709d852e0ce67205355e04fbdb9b9549f47a5bb40-ee48e27846ae649d15d995b2acd74449ee697138.tar.gz
+Downloaded archive SHA-256
+14689b4931e80c3a3a47a8b68b8ad269c919de8295a34cb53e981a376e0b24fc
+
+The source tree's NEWS lists both fixes under 2.44.1. Wolfi's package name
+remains 2.44-r38. In posix/regexec.c, re_copy_regs retains successful
+allocations on partial failure (bug 35136, CVE-2026-145112). In
+catgets/catgets.c, locale validation rejects path components before catalog
+lookup (bug 35137, CVE-2026-146837). The archive includes the regression
+tests posix/tst-regexec-regs-free.c and catgets/tst-catopen-path-traversal.c.
+This assessment uses source and binary provenance. We did not execute the
+upstream glibc test programs.
+
+The collector records all three SPDX hashes and source identities. The gate
+requires the exact runtime and native inventories including libc and the
+platform loader, all six matching publisher records, the signed build inputs
+and the existing review deadline. Reclassifying either fix as unreachable,
+dropping a package or changing a reviewed input blocks the review. No global
+CVE exclusion, scanner severity change or expiry extension is proposed.
+
+Local verification used extracted signed filesystems, including emulation
+on arm64. Service file ownership and Unix socket checks require native CI.
+The proposed assessments take effect only after protected review.
+
+Earlier review history follows.
+
 Hardened runtime applicability review — 2026-11-19 UTC
+
+Expat advisory reassessment — 2026-12-15 UTC
+
+Scheduled Security run 49470538502 rejected four new publisher records on
+both architectures, covering CVE-2026-141595 and CVE-2026-141596 in expat
+and libexpat1. Fresh official publisher records have the same material scope
+as those retained in the failed run and still report pending_upstream_fix;
+no fixed package version is published in their affected ranges.
+
+CVE-2026-141595 concerns excessive work in XML start-tag processing with
+many valueless default attribute declarations. CVE-2026-141596 concerns a
+null-pointer dereference when suspending XML parsing in entity-based CDATA.
+The upstream fixes are merged for Expat 2.12.0, but the installed vendor
+library remains 2.11.0-r0. Neither decision claims that library is patched.
+
+The retained image-bound runtime and native inventories on both architectures
+match every existing policy hash. All 33 packaged application source files
+remain unchanged, with no XML/pyexpat import, parser call or dynamic import
+path. Among 144 ELF files, pyexpat is the sole libexpat.so.1 consumer. The
+existing verify_expat_consumers gate therefore bounds both new parser defects
+to unreachable application paths. This assessment covers the exact packaged
+application, not arbitrary Python programs using the installed library.
+
+Evidence image identities:
+amd64 sha256:f23ae05e67308db3757c029da61675ea40242858965cc77be599df1285e65024
+arm64 sha256:f4254e2195569a50e01a07d4f41df4e330aef49d1898d762742eee89960f0e0a
+
+Add only the eight architecture-specific publisher fingerprints, the two
+bounded decisions and their watch entries. Preserve all source, collector,
+runtime/native pins and the February 26, 2027 00:00 UTC expiry. Neither CVE
+appears in the retained unfiltered Trivy reports. The independent HIGH/CRITICAL
+gate remains unchanged and will still reject a new matching scanner finding.
+Changed advisory scope, missing watch records, altered native consumers,
+XML imports and dynamic import paths continue to fail closed. Regression
+coverage also checks parser/dynamic-import rejection after evidence hashes
+are re-bound. Fresh package jobs must validate both final PR images.
+
+Sources and retained evidence:
+https://github.com/AZDane/access-pages/actions/runs/49470538502
+https://github.com/libexpat/libexpat/pull/1535
+https://github.com/libexpat/libexpat/pull/1545
+https://advisories.cgr.dev/chainguard/v3/osv/CGA-q5jg-3m24-m822.json
+https://advisories.cgr.dev/chainguard/v3/osv/CGA-9w7c-fxr5-8gfq.json
 
 Publisher feed reassessment — 2026-12-10 UTC
 

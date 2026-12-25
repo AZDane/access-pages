@@ -385,6 +385,31 @@ An action already dispatched to Home Assistant cannot be undone.
 Revoked and expired guest records move to **Recently ended guests** and
 are retained for 30 days unless deleted earlier.
 
+## Guest-page presentation
+
+Edit a page to change its presentation, then save and use **Preview**.
+An empty description adds no guest-facing message. Existing descriptions and
+custom device names are preserved. The page title is compact; Access Pages
+branding appears in a small footer and can be hidden with **Show Access Pages
+branding**. The connection-provider attribution is separate.
+
+**Maximum guest columns** offers Auto, 1, 2, 3, or 4. Auto retains the existing
+layout, including the existing **Use compact guest cards** option. Choosing a
+number enables a wider responsive grid. It is a maximum: narrower screens and
+larger text reduce the number of columns. Cards remain in the saved order,
+from left to right across the first row, then flowing into the next available
+space beneath shorter cards within the same Area. Cards keep their natural
+height. Document and keyboard order remain unchanged, and later cards are
+never placed above earlier cards.
+Long pages can still require scrolling.
+
+**Open additional settings on demand** is off by default. When enabled, the
+media input/source selector moves into **More settings**. Temperature, HVAC
+mode, brightness, volume, playback, and other everyday controls stay visible.
+The dialog supports keyboard navigation and Escape to close, and appears as a
+bottom sheet on phones. This setting changes presentation only; it does not
+add devices, capabilities, or guest permissions.
+
 ## Configuration reference
 
 ### `theme`
@@ -705,8 +730,13 @@ Changes to the installation or browser timezone do not move existing schedules.
 Weekly schedules follow local wall-clock time. Nonexistent or ambiguous DST
 boundaries are skipped and shown in previews/history. The weekday and final
 recurrence date refer to the start date, including overnight windows. Windows
-must be 2 minutes to 24 hours; a DST transition that makes the elapsed window
-longer than 24 hours is skipped.
+must be at least 2 minutes and fit within the configured qURL lifetime (default
+30 days) in both Local-only and LayerV modes. Set **Start date** and **End date**
+for a one-time stay; a blank end date means the start date. For weekly schedules,
+set **End days after start** (0 = same day, 1 = next day, 7 = one week later).
+Existing overnight schedules keep their timing. Actual elapsed time is checked
+across DST transitions; a window exceeding the lifetime limit is skipped.
+Wall Tablet schedules cannot overlap, including their own weekly occurrences.
 
 **Send invitation** separates email delivery from access. One-time schedules offer
 Immediately after saving, 24 hours before, 1 hour before, and When access starts.
@@ -721,13 +751,18 @@ Saving confirms it is queued; it does not claim email acceptance or change the
 scheduled access window.
 
 The configured invitation lifetime horizon (default 30 days) applies from link
-creation through expiration, separately from the access-window duration. Far-future
+creation through expiration. Advance delivery uses part of that limit: a full
+30-day stay requires delivery when access starts; delivery 24 hours before
+allows at most a 29-day stay with the default limit. Far-future
 dates remain supported when their email is scheduled closer to access. LayerV's
 anonymous/no-sign-up identity has a separate 24-hour lifetime limit; this is not
 imposed on Access Pages' registered-account schedules. If the account or API
 rejects an invitation, delivery stops with a visible error. No access timing is
-silently changed and no immediately usable fallback is created. A registered-account
-25-hour lifetime has not yet been verified by this implementation's live test.
+silently changed and no immediately usable fallback is created. Multi-day behavior is tested with a synthetic provider; live LayerV account
+acceptance still needs testing. Its separate admission/session limit stays at
+24 hours; reusable invitations can renew admission through the same qURL while
+the visit remains active. Single-use invitations cannot be redeemed again;
+use reusable invitations for multi-day stays.
 
 The App creates a fresh LayerV qURL or local HTTPS invitation when delivery
 becomes due. Each grant has absolute UTC `not_before` and `expires_at` values.
@@ -925,3 +960,136 @@ before starting the restored App. Copying the database together with a matching
 permit outside Home Assistant bypasses automatic restore detection. A significant
 backward clock jump also blocks schedules and cancels their outstanding access;
 correct system time before resuming.
+
+#### Additional device settings
+
+When Home Assistant reports support, the page editor offers separate controls
+for climate presets, fan modes and swing modes, and light colour and colour
+temperature. Select and save each additional control deliberately. Existing
+pages do not gain these permissions automatically. Guests open **More settings**
+to use them; temperature, HVAC mode and brightness stay on the main card.
+Mode names follow the integration's reported options.
+
+Dimmable lights keep their brightness control while off. If Home Assistant does
+not report the current value, the page says **Current value unavailable** and
+lets the guest choose a value explicitly. Colour and colour-temperature changes
+can turn a light on, as Home Assistant's light service does.
+
+#### Guest languages
+
+Guest pages support English, Thai, Dutch, Spanish, French, German and Danish.
+The initial choice follows the browser's supported language preferences; the
+owner can choose a default language and optionally enable a guest language
+selector. Administration stays in English.
+
+In the page editor, **Optional guest translations** lets owners provide page
+titles, welcome messages and selected device names in each language. Empty
+translations preserve the original wording; Home Assistant entity names do not
+change. Integration-provided content such as radio station names remains as
+configured in Home Assistant.
+
+Choose **Invitation language** for a manual invitation or **Email language** for
+a schedule. Existing invitations default to English. Translations in Preview
+still need fluent-speaker review, particularly device terminology and Thai tone.
+
+
+## Arrange layout in Preview
+
+Open a saved page's Preview and select **Arrange layout**. Drag cards within
+an area, move whole area sections, or use the Earlier / Later buttons. Adjust Columns
+and Compact cards, and check Phone, Tablet portrait, or Tablet landscape.
+These sizes preview the same responsive layout; they do not create separate
+layouts per device. Device controls pause while arranging. **Save layout**
+applies your changes; **Cancel** discards them. Other page settings and guest
+access stay intact. If another editor changes the layout or controls, cancel
+and reopen before saving. Device selection and permissions stay in the main
+editor. The owner session is required; a preview link alone cannot save.
+
+Turn off **Show arrange handles** to check the final guest spacing before saving.
+
+
+### Guest logo and language
+
+In **Edit**, **Show Access Pages branding** controls the logo at the top of
+the guest page. The small Access Pages logo in the footer is always visible.
+
+**Default guest language** offers Automatic (the guest's browser), English,
+Thai, Dutch, Spanish, French, German and Danish. **Show language selector on
+guest page** lets guests change the language and remember their choice in
+that browser. When hidden, the owner-selected language always applies,
+including when the browser has a previously saved choice. Automatic still
+uses the browser's language when the selector is hidden. The selector is off
+by default for new pages and pages without this setting. An explicitly saved
+choice to show the selector is preserved.
+
+These settings change the interface language. Add translated titles, welcome
+messages and device names under **Optional guest translations** when needed;
+otherwise the original owner wording is used.
+
+## Wall Tablet mode
+
+Local-only pages support one paired tablet and one guest stay at a time. A guest
+entry can represent a person, family or group. Phones scanning its QR share the
+page's controls until the stay ends. The tablet and phones must reach the local
+Access Pages HTTPS endpoint. This mode is intended for trusted environments.
+
+Use **Tablet setup** for a one-time pairing QR, confirmed tablet replacement and
+optional Wi-Fi details. Use **Guests** for arrival/departure dates, the compact
+occupied-date calendar and guest management. Stays cannot overlap; back-to-back
+stays are allowed. Existing qURL lifetime limits apply (default 30 days).
+
+The QR cards start collapsed; tap to show/hide them. The owner can select expanded
+defaults in Edit. Both QR cards and Wi-Fi details are withheld between guests.
+Select start/end days in the calendar, then available times; new guests can Start
+now. QR cards can be reordered in Edit and Preview, with area groups selected in
+Edit. Mode switching requires confirmation and ends old
+access, schedules and enrollment. Older multi-tablet setups require replacement
+or removal of extras. Older mixed regular access has an explicit review path.
+
+See the [owner setup guide and test checklist](https://github.com/AZDane/access-pages/blob/main/docs/wall-tablet.md).
+
+### Reading the guest calendar
+
+Enter the guest or group name above the calendar. Colors match each guest in the
+calendar, legend and guest list. A diagonal split marks partial-day arrival or
+departure; two colors mark a changeover. These halves are indicators, not precise
+duration charts. Tap a date for exact times and all guests, including multiple
+same-day stays. Midnight departures do not occupy the following day.
+
+Select a guest row below the calendar to open the relevant month and highlight
+their booked dates with a gold outline. New date-range selections have a cyan
+outline. Paused or ended stays have no future occupied dates to highlight.
+
+### Tablet setup and guest sharing
+
+In **Tablet setup**, name the device and choose **Set up tablet**. Use **Send
+setup link…** to open supported device sharing (including AirDrop on compatible
+Apple devices), or use **Show QR code** / **Copy setup link**. Sharing availability
+depends on the browser and embedding app; the QR and copy options remain usable.
+Open the link in the browser that will run the tablet and confirm setup within
+ten minutes. No Home Assistant app or administrator login is needed on the
+tablet. Setup works before a stay begins; the tablet then shows “Tablet ready.
+No guest access is currently active.” It updates automatically when a stay starts.
+
+In **Guests**, expand the active guest and select **Share guest access**. Copy
+the link, show/download its QR, or email it when SMTP is configured. These share
+the existing stay invitation, preserving all current phones and the scheduled
+expiry. Sharing is unavailable before the stay starts or after it ends. The
+recipient must be able to reach the local Access Pages HTTPS endpoint; an email
+does not make the endpoint remotely accessible. Wi-Fi credentials and tablet
+authorization are never included in guest sharing.
+
+For ordinary local scheduled invitations sent in advance, a valid link opened
+early displays its start time (explicit UTC), without creating a session or
+consuming a one-time invitation. Reopen the same link at the scheduled time.
+Unknown, revoked and expired invitations remain denied. LayerV continues to
+enforce its own admission window; its hosted early-opening screen is unchanged.
+
+## Local DNS diagnostics
+
+Local-only DuckDNS updates now emit structured App log events with explicit UTC
+timestamps, the reason (`startup`, `configuration_changed`, or `dns_mismatch`),
+observed before/after A and AAAA answers, and the intended records. Unavailable
+observations are `null`; an observed empty answer is `[]`. Resolver caches mean
+these observations are not authoritative DNS history. Provisioner startup and
+certificate operations are logged separately, without credentials or tool output.

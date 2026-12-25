@@ -1,7 +1,7 @@
 """Verify bounded candidate applicability reviews without filtering raw findings.
 
 The owner adopts these proposed assessments through the protected PR workflow.
-This is not a claim that the installed libraries are patched.
+Vendor fixes require separate package and upstream source evidence.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -11,19 +11,25 @@ from pathlib import Path
 import re
 
 try:
+    from .sqlite_fts_review import verify_sqlite_fts
     from .collect_applicability import validate_runtime
-    from .advisory_scope import advisory_fingerprint, finding_fingerprint
+    from .advisory_scope import advisory_fingerprint
 except ImportError:
+    from sqlite_fts_review import verify_sqlite_fts
     from collect_applicability import validate_runtime
-    from advisory_scope import advisory_fingerprint, finding_fingerprint
+    from advisory_scope import advisory_fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
-REVIEWED_CVES = {'CVE-2026-119586', 'CVE-2026-16052', 'CVE-2026-19552',
+GLIBC_FIXES = {'CVE-2026-145112', 'CVE-2026-146837'}
+GLIBC_PACKAGES = {'glibc-2.44', 'glibc-2.44-locale-posix', 'ld-linux-2.44'}
+GLIBC_SOURCE = 'ee48e27846ae649d15d995b2acd74449ee697138'
+GLIBC_RECIPE = '90dac8124b4045b40fd63e3cbd7ea5e506cd8d5b'
+REVIEWED_CVES = GLIBC_FIXES | {'CVE-2026-16052', 'CVE-2026-19552',
                  'CVE-2026-137951', 'CVE-2026-137992', 'CVE-2026-139881',
-                 'CVE-2026-115456', 'CVE-2026-125709'}
-
-QURL_ADVISORIES = {'GO-2026-6860': 'CVE-2026-78661', 'GO-2026-6866': 'CVE-2026-97045',
-                   'GO-2026-5932': 'GO-2026-5932'}
+                 'CVE-2026-115456', 'CVE-2026-125709',
+                 'CVE-2026-141595', 'CVE-2026-141596', 'CVE-2026-152923',
+                 'CVE-2026-154165', 'CVE-2026-154739', 'CVE-2026-154740',
+                 'CVE-2026-154741', 'CVE-2026-154742'}
 
 
 def digest(data):
@@ -32,6 +38,22 @@ def digest(data):
 
 def fingerprint(data):
     return digest(json.dumps(data, sort_keys=True, separators=(',', ':')).encode())
+
+
+def verify_glibc_fixes(runtime, native, architecture):
+    # Full SPDX and ELF identities are also covered by the architecture-specific
+    # runtime.json and native.json pins. Never infer a fix from an APK version.
+    sources = runtime.get('glibc_provenance', {})
+    if set(sources) != GLIBC_PACKAGES:
+        raise ValueError('Incomplete glibc provenance')
+    for package, info in sources.items():
+        expected = sorted([[package, '2.44-r38'], ['glibc-2.44.yaml', GLIBC_RECIPE],
+                           ['gnutools/glibc', GLIBC_SOURCE]])
+        if info.get('components') != expected or not re.fullmatch('[0-9a-f]{64}', info.get('sha256', '')):
+            raise ValueError('Unreviewed glibc package, recipe or source')
+    loader = {'amd64': 'ld-linux-x86-64.so.2', 'arm64': 'ld-linux-aarch64.so.1'}[architecture]
+    if not {'/usr/lib/libc.so.6', '/usr/lib/' + loader} <= {entry['path'] for entry in native}:
+        raise ValueError('Missing glibc native inventory')
 
 
 def verify_glibc_consumers(native):
@@ -91,38 +113,34 @@ def verify_expat_consumers(runtime, native):
         raise ValueError('Missing libexpat inventory')
 
 
-def verify_qurl(report, runtime, policy, advisories):
-    """Called only after verify binds this runtime/policy to fresh image evidence."""
-    if set(advisories) != set(QURL_ADVISORIES) or set(policy['advisories']) != set(QURL_ADVISORIES):
-        raise ValueError('Incomplete official qURL advisory review')
-    for key, finding in QURL_ADVISORIES.items():
-        record = advisories[key]
-        if (record['id'] != key or advisory_fingerprint(record) != policy['advisories'][key]
-                or (finding != key and finding not in record.get('aliases', []))):
-            raise ValueError('Official qURL advisory changed; reassess')
-    if (runtime['qurl']['html_functions'] != [] or runtime['qurl']['openpgp_functions'] != []
-            or runtime['qurl']['function_count'] < 1000):
-        raise ValueError('Affected qURL functions are linked or evidence is incomplete')
-    expected_targets = {'usr/local/bin/qurl',
-                        'app/third_party_licenses/qurl-4.2.0-linux-amd64.spdx.json',
-                        'app/third_party_licenses/qurl-4.2.0-linux-arm64.spdx.json'}
-    if set(policy['findings']) != set(QURL_ADVISORIES.values()):
-        raise ValueError('Unreviewed qURL finding set')
-    matches = []
-    for result in report['Results']:
-        for row in result.get('Vulnerabilities', []):
-            key = row['VulnerabilityID']
-            if (key in policy['findings'] and result['Type'] == 'gobinary'
-                    and result['Target'] in expected_targets):
-                if finding_fingerprint(row) != policy['findings'][key]:
-                    raise ValueError('qURL finding scope or severity changed; reassess')
-                matches.append((result['Target'], key))
-    expected = {(target, key) for target in expected_targets for key in QURL_ADVISORIES.values()}
-    if len(matches) != len(expected) or set(matches) != expected:
-        raise ValueError('Reviewed qURL findings changed or disappeared; reassess')
-    return {'disposition': 'component_absent', 'finding_targets': sorted(matches),
-            'official_advisory_ids': sorted(advisories),
-            'reason': 'Affected HTML/OpenPGP packages are not linked in the exact verified qURL binary'}
+def verify_qurl(report):
+    """Require the signed release's executable and both matching SPDX inventories.
+
+    No 4.2.0 finding or package-absence decision carries over. Trivy records the
+    root module by the release tag in the executable and by commit in SPDX.
+    """
+    executable = 'usr/local/bin/qurl'
+    targets = {executable, 'app/third_party_licenses/qurl-4.11.2-linux-amd64.spdx.json',
+               'app/third_party_licenses/qurl-4.11.2-linux-arm64.spdx.json'}
+    expected = {'stdlib': '1.27.5', 'github.com/layervai/qurl-connector': '0.14.13',
+                'golang.org/x/net': '0.64.0'}
+    inventories = {}
+    for row in report['Results']:
+        target = row.get('Target', '').lstrip('/')
+        if target not in targets:
+            continue
+        if row.get('Type') != 'gobinary' or target in inventories:
+            raise ValueError('Unexpected or duplicate qURL scan')
+        modules = {p['Name']: p['Version'].removeprefix('v') for p in row['Packages']}
+        if len(modules) != len(row['Packages']) or not expected.items() <= modules.items():
+            raise ValueError('Missing or stale qURL dependencies')
+        version = '4.11.2' if target == executable else '1.8.1-0.20261219090131-893c572fcac3'
+        if modules.pop('github.com/layervai/qurl-integrations', None) != version:
+            raise ValueError('Wrong qURL build')
+        inventories[target] = modules
+    if set(inventories) != targets or any(m != inventories[executable] for m in inventories.values()):
+        raise ValueError('Missing or mismatched qURL scan inventory')
+    return {'version': '4.11.2', 'targets': sorted(targets), 'module_count': len(inventories[executable])}
 
 
 def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT):
@@ -138,8 +156,9 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
         raise ValueError('Invalid, future or expired applicability review')
     decisions = policy['decisions']
     if set(decisions) != REVIEWED_CVES or any(
-            row['disposition'] not in {'component_absent', 'unreachable'} or not row['reason']
-            for row in decisions.values()):
+            row['disposition'] not in ({'vendor_fixed'} if cve in GLIBC_FIXES
+                                       else {'component_absent', 'unreachable'}) or not row['reason']
+            for cve, row in decisions.items()):
         raise ValueError('Unreviewed applicability decision set')
     for name, expected in policy['controls_sha256'].items():
         path = Path(name)
@@ -148,7 +167,7 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
     required = {'Dockerfile.ha-app', 'homeassistant-app/apparmor.txt',
                 '.dockerignore', 'packaging/minimal/prepare.py',
                 'packaging/minimal/apparmor.txt', 'security/runtime_backports.py',
-                'packaging/minimal/patches/manifest.json'}
+                'packaging/minimal/patches/manifest.json', 'security/sqlite_fts_review.py'}
     if not required <= set(policy['controls_sha256']):
         raise ValueError('Missing applicability controls')
     observed = json.loads((directory / 'evidence.json').read_text())
@@ -168,8 +187,10 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
     runtime = json.loads((directory / 'runtime.json').read_text())
     native = json.loads((directory / 'native.json').read_text())
     validate_runtime(runtime, architecture)
+    verify_glibc_fixes(runtime, native, architecture)
     verify_glibc_consumers(native)
     verify_expat_consumers(runtime, native)
+    verify_sqlite_fts(runtime, native, root)
     collectors = {'collect_applicability.py', 'runtime_applicability.py', 'verify_unreachable.py'}
     if set(observed['collector_sha256']) != collectors:
         raise ValueError('Incomplete collector provenance')
@@ -178,6 +199,7 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
         if actual != observed['collector_sha256'][name] or actual != expected['collector_sha256'][name]:
             raise ValueError('Applicability collector changed')
     covered, cves = [], set()
+    glibc_packages = {cve: set() for cve in GLIBC_FIXES}
     for advisory_id, reviewed_advisory in expected['advisories'].items():
         record = publisher.get(advisory_id)
         if record is None or advisory_fingerprint(record) != reviewed_advisory['sha256']:
@@ -186,11 +208,17 @@ def verify(image_id, architecture, directory, publisher, *, now=None, root=ROOT)
         upstream_cves = {value for value in record.get('upstream', []) if value.startswith('CVE-')}
         if record['id'] != advisory_id or upstream_cves != {cve} or cve not in REVIEWED_CVES:
             raise ValueError('Applicability advisory scope mismatch')
+        if cve in GLIBC_FIXES:
+            packages = {item['package']['name'] for item in record['affected']}
+            if len(packages) != 1 or not packages <= GLIBC_PACKAGES or packages & glibc_packages[cve]:
+                raise ValueError('Unexpected glibc advisory scope')
+            glibc_packages[cve].update(packages)
         covered.append(advisory_id)
         cves.add(cve)
+    if any(packages != GLIBC_PACKAGES for packages in glibc_packages.values()):
+        raise ValueError('Missing glibc package advisory')
     if cves != REVIEWED_CVES:
         raise ValueError('Incomplete reviewed advisory set')
     return {'advisory_ids': sorted(covered), 'cves': sorted(cves), 'decisions': decisions,
-            'qurl_policy': policy['qurl'],
             'policy_sha256': digest(raw_policy), 'review_before': policy['review_before'],
             'evidence_sha256': digest((directory / 'evidence.json').read_bytes())}

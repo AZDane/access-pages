@@ -57,7 +57,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check ruff==0.15.22 bandit==1.9.4 coverage==7.17.3
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.21.0"
 
@@ -73,6 +73,8 @@ jobs:
           node --check static/admin-api.js
           node --check static/access.js
           node --check static/access-api.js
+          node --check static/preview-layout.js
+          node --check static/tablet-pair.js
 
       - name: Run Python tests including simulated frontend regressions
         run: |
@@ -103,7 +105,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15.2"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.21.0"
           cache: npm
@@ -132,7 +134,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: false
       - run: go test -race -count=1 -timeout=5m -coverprofile=coverage-go.out ./cmd/guest-endpoint
       - name: Retain Go coverage
@@ -275,6 +277,7 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: |
+          bash tests/check_upstream_glibc.sh "access-pages-app:$ARCH" "$ARCH" upstream-glibc
           bash tests/check_upstream_python.sh access-pages:standalone-test "$ARCH" upstream-standalone
           bash tests/check_upstream_python.sh "access-pages-app:$ARCH" "$ARCH" upstream-app
           python3 security/collect_applicability.py "access-pages-app:$ARCH" --architecture "$ARCH" --output applicability-app
@@ -292,6 +295,7 @@ jobs:
             applicability-app/
             upstream-app/
             upstream-standalone/
+            upstream-glibc/
             base-verification/
             runtime-standalone/
             runtime-app/

@@ -1,10 +1,14 @@
 """A candidate cannot pass by dropping inventory, advisory pages or scan targets."""
 
 from copy import deepcopy
+import json
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from security.minimal_advisories import fetch, inventory_matches, query_package, unresolved_high_findings
+from security.minimal_advisories import (
+    collect_publisher_records, fetch, inventory_matches, query_package, unresolved_high_findings,
+)
 
 
 class MinimalAdvisoryTests(unittest.TestCase):
@@ -18,6 +22,20 @@ class MinimalAdvisoryTests(unittest.TestCase):
             {'Type': 'gobinary', 'Target': 'usr/local/bin/access-pages-guest-endpoint'},
             {'Type': 'python-pkg', 'Packages': [{'Name': 'tzdata', 'Version': '2026.6'}]},
         ]}
+
+    def test_closed_applicability_records_are_fetched_when_osv_and_watch_omit_them(self):
+        policy = json.loads(Path('packaging/minimal/applicability.json').read_text())
+        for arch in ('amd64', 'arm64'):
+            with self.subTest(architecture=arch):
+                def response(url):
+                    key = url.rsplit('/', 1)[1].removesuffix('.json')
+                    return {'id': key, 'affected': [{'package': {'name': 'reviewed'}}]}
+                with patch('security.minimal_advisories.fetch', side_effect=response):
+                    records = collect_publisher_records({}, {arch: []}, arch)
+                self.assertTrue(set(policy['architectures'][arch]['advisories']) <= set(records))
+                with patch('security.minimal_advisories.fetch', return_value={'id': 'wrong'}):
+                    with self.assertRaises(ValueError):
+                        collect_publisher_records({}, {arch: []}, arch)
 
     def test_exact_inventory_and_binary_targets_match(self):
         inventory_matches(self.report, self.inventory, 'amd64')
@@ -82,8 +100,8 @@ class MinimalAdvisoryTests(unittest.TestCase):
             {'Type': 'os-pkgs', 'Vulnerabilities': [
                 {'VulnerabilityID': 'CVE-new', 'Severity': 'HIGH'}]},
         ]}
-        unresolved = unresolved_high_findings(report, {('usr/local/bin/qurl', 'GO-reviewed')})
-        self.assertEqual({row['VulnerabilityID'] for row in unresolved}, {'GO-new', 'CVE-new'})
+        unresolved = unresolved_high_findings(report)
+        self.assertEqual({row['VulnerabilityID'] for row in unresolved}, {'GO-new', 'CVE-new', 'GO-reviewed'})
 
 
 if __name__ == '__main__':

@@ -56,7 +56,9 @@ class CalendarTests(unittest.TestCase):
 
     def test_long_dst_window_skipped_and_leap_date_supported(self):
         d = definition(timezone="America/New_York", start_time="12:00", end_time="12:00", next_day=True)
-        self.assertIn("duration", occurrence_window(d, date(2026, 10, 31))["reason"])
+        self.assertFalse(occurrence_window(d, date(2026, 10, 31))["reason"])
+        with patch("schedules.QURL_MAX_LIFETIME_DAYS", 1):
+            self.assertIn("duration", occurrence_window(d, date(2026, 10, 31))["reason"])
         d = definition(kind="once", date="2028-02-29")
         self.assertEqual(upcoming(d, instant("2026-01-01T00:00:00+00:00"))[0]["local_date"], "2028-02-29")
 
@@ -64,7 +66,7 @@ class CalendarTests(unittest.TestCase):
         for changes in ({"email": "bad"}, {"timezone": "../UTC"}, {"start_time": "24:00"},
                         {"end_time": "08:00"}, {"next_day": "false"}, {"weekdays": [True]},
                         {"first_date": "2026-02-30"}, {"weekdays": []}, {"label": ""},
-                        {"end_time": "10:00", "next_day": True}):
+                        {"end_time": "10:00", "end_day_offset": 30}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 definition(**changes)
 
@@ -76,6 +78,11 @@ class SchedulerFixture:
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.now = instant("2026-11-14T08:59:00+00:00")
+        # Scheduling and activity retention must advance on the same test clock.
+        self.enterContext(patch(
+            "activity._now",
+            side_effect=lambda: datetime.fromtimestamp(self.now, timezone.utc),
+        ))
         pages = PageStore(self.root / "pages")
         pages.create(VALID_PAGE)
         self.store = ScheduleStore(self.root / "admin" / "schedules.sqlite3")
@@ -107,6 +114,15 @@ class SchedulerFixture:
 
 
 class SchedulerTests(SchedulerFixture, unittest.TestCase):
+    def test_invitation_language_persists_and_formats_email(self):
+        from localization import translate
+        self.store.save("cat-sitter", definition(language="th"), self.now, schedule_id=self.schedule_id)
+        self.start_window()
+        self.scheduler.tick(delivery=True)
+        self.assertEqual(self.grants()[0]["language"], "th")
+        self.assertEqual(self.sender.call_args.args[2], translate("Your scheduled Access Pages invitation", "th"))
+        self.assertIn("2026-11-14 09:00", self.sender.call_args.args[3])
+
     def test_fresh_grant_at_start_exact_end_and_new_grant_next_day(self):
         self.scheduler.tick()
         self.client.create_qurl.assert_not_called()

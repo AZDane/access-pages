@@ -1,4 +1,4 @@
-from invitations import grant_window_open
+from invitations import grant_window_open, scheduled_timestamp
 from http import HTTPStatus
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +16,8 @@ import stat
 import struct
 import threading
 import time
+import sys
+import wall_tablet
 from pathlib import Path
 from contextvars import ContextVar
 import guest_diagnostics as diagnostics
@@ -32,6 +34,7 @@ from ha import (
     HomeAssistantClient,
     HomeAssistantError,
     normalize_capabilities,
+    device_control_data,
     public_state_fields,
     public_resource_state,
     public_page_area_resources,
@@ -57,6 +60,7 @@ GUEST_CAPABILITY_REGISTRY = Path(os.getenv(
 GUEST_GRANT_STORE = PageStore(Path(os.getenv(
     "HA_GUEST_GRANTS_DIR", "/data/pages"
 )))
+TABLET_CONTEXT = ContextVar("tablet_context", default=None)
 GUEST_TRANSPORT = ContextVar("guest_transport", default="layerv")
 LOCAL_DNS_STATUS = Path(os.getenv("HA_GUEST_DNS_STATUS", "/data/local-guest/dns-status.json"))
 LOCAL_CERT_STATUS = Path(os.getenv("HA_GUEST_CERT_STATUS", "/data/local-guest/certificate-status.json"))
@@ -222,6 +226,12 @@ def _service_data(resource, action, supplied):
         {item["service"] for item in resource["actions"]},
     )
     service = action["service"]
+    try:
+        device_data = device_control_data(domain, service, supplied, capabilities)
+    except HomeAssistantError as error:
+        raise BrokerPolicyError(str(error), error.status) from error
+    if device_data is not None:
+        return device_data
     allowed_keys = set()
     result = {}
 
@@ -270,19 +280,6 @@ def _service_data(resource, action, supplied):
         if value not in capabilities.get("fan_percentage", {}).get("values", []):
             raise BrokerPolicyError("Unsupported fan percentage")
         result["percentage"] = value
-    elif (
-        domain == "light"
-        and service == "turn_on"
-        and "brightness_pct" in supplied
-    ):
-        allowed_keys = {"brightness_pct"}
-        try:
-            value = int(supplied.get("brightness_pct"))
-        except (TypeError, ValueError, OverflowError) as error:
-            raise BrokerPolicyError("Invalid brightness") from error
-        if value < 1 or value > 100:
-            raise BrokerPolicyError("Brightness is outside capability")
-        result["brightness_pct"] = value
     elif domain == "media_player" and service == "volume_set":
         allowed_keys = {"volume_level"}
         value = _finite(supplied.get("volume_level"), "Invalid volume")
@@ -635,7 +632,7 @@ class GuestHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
-        operation = "action" if self.path == "/guest/v1/action" else "other"
+        operation = "action" if self.path in {"/guest/v1/action", "/guest/v1/tablet-action"} else "other"
         try:
             timing = lifetime.timing_from_headers(
                 self.headers, operation, required=operation == "action", internal_rpc=True,
@@ -671,6 +668,7 @@ class GuestHandler(BaseHTTPRequestHandler):
 
     def _scoped_POST(self):
         if self.path not in {
+            "/guest/v1/tablet", "/guest/v1/tablet-action",
             "/guest/v1/page-identity",
             "/guest/v1/bootstrap",
             "/guest/v1/bootstrap-resume",
@@ -716,6 +714,20 @@ class GuestHandler(BaseHTTPRequestHandler):
             payload = json.loads(
                 self.rfile.read(length), object_pairs_hook=_unique_object_pairs,
             )
+            if self.path in {"/guest/v1/tablet", "/guest/v1/tablet-action"}:
+                if not isinstance(payload, dict) or (payload.get("operation") == "action") != (self.path == "/guest/v1/tablet-action"):
+                    raise ValueError("Invalid tablet request")
+                try:
+                    result = wall_tablet.tablet_dispatch(sys.modules[__name__], page_id, payload)
+                    if result is None:
+                        self._send_denial(HTTPStatus.UNAUTHORIZED, "access_ended")
+                    else:
+                        self._send_result(result)
+                except (OSError, sqlite3.Error, HomeAssistantError):
+                    self._send_denial(HTTPStatus.SERVICE_UNAVAILABLE, "temporarily_unavailable")
+                except (ValueError, PageNotFoundError):
+                    self._send_denial(HTTPStatus.FORBIDDEN, "access_denied")
+                return
             fields = {
                 "/guest/v1/bootstrap": {"grant_id", "bootstrap"},
                 "/guest/v1/bootstrap-resume": {"grant_id", "session", "bootstrap"},
@@ -778,6 +790,8 @@ class GuestHandler(BaseHTTPRequestHandler):
         try:
             if self.path == "/guest/v1/bootstrap":
                 result = _exchange_guest_bootstrap(page_id, grant_id, secret)
+                if result is None:
+                    result = _pending_guest_invitation(page_id, grant_id, secret)
             elif self.path == "/guest/v1/bootstrap-resume":
                 result = _resume_guest_bootstrap(
                     page_id, grant_id, secret, payload["bootstrap"]
@@ -891,7 +905,7 @@ def _guest_page_identity(capability):
     return matches[0][0]
 
 
-def _current_guest_grant(page_id, grant_id):
+def _configured_guest_grant(page_id, grant_id):
     """Read current admin-owned grant definitions; never copy their authority."""
     try:
         mode = _guest_access().mode()
@@ -920,13 +934,44 @@ def _current_guest_grant(page_id, grant_id):
                 or grant.get("credential_flow") != "bootstrap-v1"
                 or grant.get("transport", "layerv") != transport):
             continue
+        if grant.get("wall_tablet"):
+            if not page.get("wall_tablet"):
+                return None
+            projected = wall_tablet.active_projection(wall_tablet.TabletStore(GUEST_GRANT_STORE.directory).load(page_id), page, time.time())
+            if not projected or projected["grant_id"] != grant_id:
+                return None
         expiry = int(datetime.fromisoformat(
             grant["expires_at"].replace("Z", "+00:00")
         ).timestamp())
-        if not grant_window_open(grant, datetime.fromtimestamp(time.time(), timezone.utc)):
-            return None
         return grant, expiry
     return None
+
+
+def _current_guest_grant(page_id, grant_id):
+    current = _configured_guest_grant(page_id, grant_id)
+    if current and grant_window_open(current[0], datetime.fromtimestamp(time.time(), timezone.utc)):
+        return current
+    return None
+
+
+def _pending_guest_invitation(page_id, grant_id, bootstrap):
+    # Only disclose a start time to the holder of a valid local invitation.
+    # This response contains no session and is never used for admission.
+    if GUEST_TRANSPORT.get() != 'local':
+        return None
+    current = _configured_guest_grant(page_id, grant_id)
+    if not current:
+        return None
+    grant, expiry = current
+    if grant.get('wall_tablet') or not hmac.compare_digest(sha256(bootstrap.encode()).hexdigest(), grant['token_hash']):
+        return None
+    try:
+        start = scheduled_timestamp(grant.get('not_before')).timestamp()
+    except (ValueError, TypeError):
+        return None
+    if not time.time() < start < expiry:
+        return None
+    return {'status': 'not_started', 'starts_at': int(start), 'language': grant.get('language', 'en')}
 
 
 def _guest_session_result(page_id, grant_id, expiry, grant, session):
@@ -979,6 +1024,18 @@ def _exchange_guest_bootstrap(page_id, grant_id, bootstrap):
 
 
 def _guest_session_status(page_id, grant_id, session):
+    if TABLET_CONTEXT.get() is not None:
+        tablet, visit = TABLET_CONTEXT.get()
+        context = wall_tablet.tablet_context(sys.modules[__name__], page_id, tablet, session)
+        if not context:
+            return None
+        projected = wall_tablet.active_projection(context[1], context[0], time.time())
+        current = _current_guest_grant(page_id, grant_id)
+        if not projected or projected["visit"] != visit or projected["grant_id"] != grant_id or not current:
+            return None
+        if current[0]["verification_required"] or current[0]["one_time_use"]:
+            return None
+        return {"page_id": page_id, "grant_id": grant_id, "expires_at": current[1], "status": "session_ready"}
     info = GUEST_SESSION_STORE.guest_session_info(session, page_id)
     if not info or info[0] != grant_id:
         return None
@@ -1136,6 +1193,12 @@ def _guest_page_view(page_id, grant_id, session):
         "description": page["description"],
         "group_by_area": grouped,
         "compact_cards": bool(page.get("compact_cards", False)),
+        "columns": page.get("columns", "auto"),
+        "show_branding": page.get("show_branding", True),
+        "guest_language": page.get("guest_language", "auto"),
+        "show_language_selector": page.get("show_language_selector", False),
+        "expandable_details": page.get("expandable_details", False),
+        "translations": page.get("translations", {}),
         "proximity": {
             "required": bool(page.get("proximity", {}).get("enabled", False)),
             "radius_meters": int(page.get("proximity", {}).get("radius_meters", 500)),

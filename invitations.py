@@ -18,8 +18,8 @@ def scheduled_timestamp(value):
 def scheduled_window(not_before, expires_at, now, max_days=30):
     start = scheduled_timestamp(not_before) if not_before is not None else now
     end = scheduled_timestamp(expires_at)
-    if not 0 < (end - start).total_seconds() <= 86400:
-        raise ValueError("Scheduled access must last at most 24 hours")
+    if not 0 < (end - start).total_seconds() <= min(30, max_days) * 86400:
+        raise ValueError(f"Scheduled access must last at most {min(30, max_days)} days")
     if not 0 < (end - now).total_seconds() <= min(30, max_days) * 86400:
         raise ValueError(f"Invitation expiration must be within {min(30, max_days)} days of creation")
     return start, end
@@ -41,13 +41,14 @@ def grant_window_open(grant, now):
 
 def invitation_grant(qurl, *, grant_id, secret, created_at, expires_at,
                      label, lifetime, one_time_use, verification_required,
-                     notifications, resource_id="", not_before=None):
+                     notifications, resource_id="", not_before=None, language="en"):
     upstream = qurl.get("expires_at")
     if upstream:
         expires_at = min(expires_at, datetime.fromisoformat(upstream.replace("Z", "+00:00")))
     return {
         **({"not_before": scheduled_timestamp(not_before).isoformat(timespec="seconds")} if not_before is not None else {}),
         "id": grant_id, "token_hash": sha256(secret.encode()).hexdigest(),
+        "language": language,
         "created_at": created_at.astimezone(timezone.utc).isoformat(),
         "expires_at": expires_at.astimezone(timezone.utc).isoformat(),
         "label": label, "lifetime": lifetime, "one_time_use": one_time_use,

@@ -9,7 +9,7 @@ RUN python /opt/build/backports.py --base sha256:0f9552bb28711333da16915ec146f5e
 WORKDIR /app
 
 COPY server.py .
-COPY schedules.py schedule_routes.py invitations.py ./
+COPY schedules.py schedule_routes.py invitations.py wall_tablet.py ./
 COPY actions.py .
 COPY admin.py .
 COPY access.py .
@@ -17,6 +17,7 @@ COPY upstream_cleanup.py .
 COPY guest_resources.py .
 COPY internal.py .
 COPY config.py .
+COPY localization.py ./
 COPY themes.py .
 COPY ha.py .
 COPY guest_diagnostics.py .
