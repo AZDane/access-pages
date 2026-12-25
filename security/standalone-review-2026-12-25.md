@@ -3,6 +3,8 @@
 The standalone image now uses the official `python:3.15.3-alpine` index
 `sha256:13776e2caf0d34b5e76aedb7cec8682d4912b694e2cfda15ec7391124c1d211b`.
 This change does not replace the Home Assistant runtime image.
+The CI standalone smoke check now requires Python 3.15.3 exactly. Historical
+Trixie probes and dated reviews retain their original version references.
 
 The installed HTTP and IMAP modules were compared byte for byte with the
 corresponding files in CPython v3.15.3. Their original SHA-256 values are
