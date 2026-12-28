@@ -8,7 +8,7 @@ ADD --checksum=sha256:44fd17d2a0c7f08948ac6c5382d48d45c026b0c92bfcdbe8724fbf0673
 FROM qurl-${TARGETARCH} AS qurl
 RUN mkdir -p /usr/local/bin && tar -xzf /qurl.tar.gz -C /usr/local/bin qurl
 
-FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d1bc0f00c05a24cd683dedbfc646002be4721ad993f09ea3f3188e55c2bfe319 AS guest-endpoint
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS guest-endpoint
 WORKDIR /src
 COPY go.mod ./
 COPY cmd/guest-endpoint ./cmd/guest-endpoint
@@ -20,7 +20,7 @@ RUN go test ./cmd/guest-endpoint \
     go build -trimpath -ldflags="-s -w" -o /out/access-pages-guest-endpoint ./cmd/guest-endpoint
 
 # Pin the audited ACME client source; Go verifies module sums through sumdb.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d1bc0f00c05a24cd683dedbfc646002be4721ad993f09ea3f3188e55c2bfe319 AS lego
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS lego
 ARG TARGETOS
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} \
